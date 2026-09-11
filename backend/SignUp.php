@@ -87,10 +87,13 @@ $stmt->bind_param(
     $hashedPassword
 );
 
-if ($stmt->execute()) {
-    echo "success : true";
-} else {
-    // This includes duplicate-email errors because email is UNIQUE.
+try {
+    if ($stmt->execute()) {
+        echo "success : true";
+    } else {
+        echo "success : false";
+    }
+} catch (mysqli_sql_exception $e) {
     echo "success : false";
 }
 
