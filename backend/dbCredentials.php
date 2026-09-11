@@ -2,10 +2,18 @@
 
 declare(strict_types=1);
 
-$dbHost = 'localhost';
-$dbName = 'cse442_2026_fall_team_e_db';
-$dbUser = 'YOUR_DATABASE_USERNAME';
-$dbPass = 'YOUR_DATABASE_PASSWORD';
+$configPath = __DIR__ . '/config.local.php';
+
+if (!file_exists($configPath)) {
+    throw new RuntimeException('Missing database config file: ' . $configPath);
+}
+
+$config = require $configPath;
+
+$dbHost = $config['dbHost'];
+$dbName = $config['dbName'];
+$dbUser = $config['dbUser'];
+$dbPass = $config['dbPass'];
 
 function getDatabaseConnection(): PDO
 {
