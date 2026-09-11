@@ -1,0 +1,16 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/dbCredentials.php';
+require_once __DIR__ . '/Auth.php';
+require_once __DIR__ . '/Response.php';
+
+try {
+	$success = deleteSession(getDatabaseConnection(), getSessionToken());
+	clearSessionCookie();
+	sendTextResponse(['success : ' . ($success ? 'true' : 'false')]);
+} catch (Throwable $exception) {
+	clearSessionCookie();
+	sendTextResponse(['success : false']);
+}
