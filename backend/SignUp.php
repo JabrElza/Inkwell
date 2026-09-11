@@ -3,7 +3,7 @@
 // Database configuration.
 // Replace these with the correct values on Aptitude.
 // Ideally move these into a separate config file that is NOT committed to Git.
-require_once "dbCredentails.php";
+require_once "dbCredentials.php";
 
 $conn = new mysqli(
     $dbHost,
