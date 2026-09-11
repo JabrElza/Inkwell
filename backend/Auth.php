@@ -61,7 +61,6 @@ function setSessionCookie(string $token): void
 {
     setcookie('AHAAuthCookie', $token, [
         'expires' => time() + 10800,
-        'max-age' => 10800,
         'path' => '/',
         'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
         'httponly' => true,
@@ -73,7 +72,6 @@ function clearSessionCookie(): void
 {
     setcookie('AHAAuthCookie', '', [
         'expires' => time() - 3600,
-        'max-age' => 0,
         'path' => '/',
         'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
         'httponly' => true,

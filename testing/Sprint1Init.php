@@ -7,7 +7,6 @@ require_once __DIR__ . '/../backend/Response.php';
 
 try {
     $database = getDatabaseConnection();
-    $database->beginTransaction();
 
     $database->exec(
         'CREATE TABLE IF NOT EXISTS users (
@@ -30,6 +29,7 @@ try {
         ) ENGINE=InnoDB'
     );
 
+    $database->beginTransaction();
     $database->exec('DELETE FROM sessions');
     $database->exec("DELETE FROM users WHERE email IN ('Sprint1Tester@gmail.com', 'SecondTester@gmail.com')");
 
