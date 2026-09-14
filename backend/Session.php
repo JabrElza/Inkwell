@@ -9,13 +9,15 @@ require_once __DIR__ . '/Response.php';
 try {
 	$user = findSessionUser(getDatabaseConnection(), getSessionToken());
 	if ($user === null) {
-		sendTextResponse(['guest : true']);
+		sendTextResponse(['success : true', 'guest : true']);
 	}
 
 	sendTextResponse([
+		'success : true',
 		'guest : false',
 		'username : "' . $user['username'] . '"',
 	]);
 } catch (Throwable $exception) {
-	sendTextResponse(['guest : true']);
+	error_log('Session error: ' . $exception->getMessage());
+	sendTextResponse(['success : false', 'guest : true']);
 }
