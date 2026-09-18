@@ -1,0 +1,8 @@
+<IfModule mod_headers.c>
+  # index.html must always be revalidated so route/logic changes show up immediately
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set Pragma "no-cache"
+    Header set Expires 0
+  </FilesMatch>
+</IfModule>

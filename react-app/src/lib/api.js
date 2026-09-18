@@ -1,0 +1,28 @@
+// Backend replies with plain text, newline-separated `key : value` pairs (see backend/Response.php).
+function parseTextResponse(text) {
+  const result = {}
+  for (const line of text.split('\n')) {
+    const separatorIndex = line.indexOf(':')
+    if (separatorIndex === -1) continue
+
+    const key = line.slice(0, separatorIndex).trim()
+    let value = line.slice(separatorIndex + 1).trim()
+
+    if (value === 'true') value = true
+    else if (value === 'false') value = false
+    else if (value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1)
+
+    result[key] = value
+  }
+  return result
+}
+
+// Relative path so this works unmodified regardless of which host/subpath the app is deployed under.
+export async function fetchSession() {
+  const response = await fetch('backend/Session.php', { credentials: 'include' })
+  const data = parseTextResponse(await response.text())
+  return {
+    guest: data.guest !== false,
+    username: typeof data.username === 'string' ? data.username : null,
+  }
+}
