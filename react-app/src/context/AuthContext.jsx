@@ -1,20 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { AuthContext } from './auth-context.js'
 import { fetchSession } from '../lib/api.js'
 
 export function AuthProvider({ children }) {
   const [status, setStatus] = useState({ loading: true, guest: true, username: null })
+  const { pathname } = useLocation()
 
   const refresh = useCallback(() => {
-    // treat a failed session check as guest rather than leaving stale/unknown state
-    return fetchSession()
-      .catch(() => ({ guest: true, username: null }))
+    // defer to a microtask so this isn't a synchronous setState call when invoked from an effect
+    return Promise.resolve()
+      .then(() => setStatus((prev) => ({ ...prev, loading: true })))
+      // treat a failed session check as guest rather than leaving stale/unknown state
+      .then(() => fetchSession().catch(() => ({ guest: true, username: null })))
       .then((session) => setStatus({ loading: false, ...session }))
   }, [])
 
+  // HashRouter navigations don't reload the page, so the cookie/session must be re-checked on every route change
   useEffect(() => {
     refresh()
-  }, [refresh])
+  }, [pathname, refresh])
 
   const value = useMemo(() => ({ ...status, refresh }), [status, refresh])
 
