@@ -26,3 +26,18 @@ export async function fetchSession() {
     username: typeof data.username === 'string' ? data.username : null,
   }
 }
+
+// backend/SignIn.php expects a POST with form-encoded `email` and `password` fields.
+export async function signIn(email, password) {
+  const response = await fetch('backend/SignIn.php', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ email, password }),
+  })
+  const data = parseTextResponse(await response.text())
+  return {
+    success: data.success === true,
+    error: typeof data.error === 'string' ? data.error : null,
+  }
+}

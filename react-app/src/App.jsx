@@ -4,7 +4,10 @@ import { GuestOnlyRoute, AuthOnlyRoute } from './components/RouteGuards.jsx'
 import Layout from './components/Layout.jsx'
 import Landing from './pages/Landing.jsx'
 import SignIn from './pages/SignIn.jsx'
+import SignUp from './pages/SignUp.jsx'
 import Home from './pages/Home.jsx'
+import Search from './pages/Search.jsx'
+import Messages from './pages/Messages.jsx'
 import NotFound from './pages/NotFound.jsx'
 
 export default function App() {
@@ -29,10 +32,34 @@ export default function App() {
             )}
           />
           <Route
+            path="/sign-up"
+            element={(
+              <GuestOnlyRoute>
+                <SignUp />
+              </GuestOnlyRoute>
+            )}
+          />
+          <Route
             path="/home"
             element={(
               <AuthOnlyRoute>
                 <Home />
+              </AuthOnlyRoute>
+            )}
+          />
+          <Route
+            path="/search"
+            element={(
+              <AuthOnlyRoute>
+                <Search />
+              </AuthOnlyRoute>
+            )}
+          />
+          <Route
+            path="/messages"
+            element={(
+              <AuthOnlyRoute>
+                <Messages />
               </AuthOnlyRoute>
             )}
           />
@@ -43,3 +70,4 @@ export default function App() {
     </AuthProvider>
   )
 }
+
