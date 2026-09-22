@@ -41,3 +41,34 @@ export async function signIn(email, password) {
     error: typeof data.error === 'string' ? data.error : null,
   }
 }
+
+// backend/SignUp.php expects a POST with the Sign Up form fields.
+export async function signUp(
+  firstName,
+  lastName,
+  username,
+  email,
+  password,
+  accountType
+) {
+  const response = await fetch('backend/SignUp.php', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      first_name: firstName,
+      last_name: lastName,
+      username,
+      email,
+      password,
+      account_type: accountType,
+    }),
+  })
+
+  const data = parseTextResponse(await response.text())
+
+  return {
+    success: data.success === true,
+    error: typeof data.error === 'string' ? data.error : null,
+  }
+}

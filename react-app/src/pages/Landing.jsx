@@ -61,7 +61,7 @@ export default function Landing() {
             to="/sign-up"
             className="px-8 py-3.5 rounded-xl font-semibold text-base transition-all hover:opacity-90 active:scale-[0.98] bg-foreground text-background"
           >
-            Start Writing Free
+            Create Account
           </Link>
           <Link
             to="/sign-in"
