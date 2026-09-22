@@ -1,103 +1,158 @@
 <?php
 
-// Database configuration.
-// Replace these with the correct values on Aptitude.
-// Ideally move these into a separate config file that is NOT committed to Git.
-require_once "dbCredentials.php";
+declare(strict_types=1);
 
-$conn = new mysqli(
-    $dbHost,
-    $dbUser,
-    $dbPass,
-    $dbName
-);
+require_once __DIR__ . '/dbCredentials.php';
+require_once __DIR__ . '/Auth.php';
+require_once __DIR__ . '/Response.php';
 
-
-if ($conn->connect_error) {
-    echo "success : false";
-    exit;
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    sendTextResponse([
+        'success : false',
+        'error : Request method must be POST'
+    ]);
 }
 
-// Make sure both form-data fields were provided.
-if (!isset($_POST["email"]) || !isset($_POST["password"])) {
-    echo "success : false";
-    $conn->close();
-    exit;
+$firstName = isset($_POST['first_name']) && is_string($_POST['first_name'])
+    ? trim($_POST['first_name'])
+    : '';
+
+$lastName = isset($_POST['last_name']) && is_string($_POST['last_name'])
+    ? trim($_POST['last_name'])
+    : '';
+
+$username = isset($_POST['username']) && is_string($_POST['username'])
+    ? trim($_POST['username'])
+    : '';
+
+$email = isset($_POST['email']) && is_string($_POST['email'])
+    ? trim($_POST['email'])
+    : '';
+
+$password = isset($_POST['password']) && is_string($_POST['password'])
+    ? $_POST['password']
+    : '';
+
+$accountType = isset($_POST['account_type']) && is_string($_POST['account_type'])
+    ? strtolower(trim($_POST['account_type']))
+    : '';
+
+if (
+    $firstName === '' ||
+    $lastName === '' ||
+    $username === '' ||
+    $email === '' ||
+    $password === ''
+) {
+    sendTextResponse([
+        'success : false',
+        'error : All fields are required'
+    ]);
 }
 
-$email = trim($_POST["email"]);
-$password = $_POST["password"];
-
-// Reject empty values.
-if ($email === "" || $password === "") {
-    echo "success : false";
-    $conn->close();
-    exit;
-}
-
-// Reject invalid email addresses.
 if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    echo "success : false";
-    $conn->close();
-    exit;
+    sendTextResponse([
+        'success : false',
+        'error : A valid email address is required'
+    ]);
 }
 
-// Username is everything before the @ sign.
-$username = explode("@", $email)[0];
-
-// Generate a UUID v4.
-function generateUUID()
-{
-    $data = random_bytes(16);
-
-    // Set version to 4.
-    $data[6] = chr((ord($data[6]) & 0x0f) | 0x40);
-
-    // Set variant bits.
-    $data[8] = chr((ord($data[8]) & 0x3f) | 0x80);
-
-    return vsprintf(
-        "%s%s-%s-%s-%s-%s%s%s",
-        str_split(bin2hex($data), 4)
-    );
+if (strlen($password) < 8) {
+    sendTextResponse([
+        'success : false',
+        'error : Password must be at least 8 characters long'
+    ]);
 }
 
-$uuid = generateUUID();
-
-// Hash the password before storing it.
-$hashedPassword = password_hash($password, PASSWORD_DEFAULT);
-
-// Use a prepared statement so user input is not inserted directly into SQL.
-$stmt = $conn->prepare(
-    "INSERT INTO users (uuid, email, username, password)
-     VALUES (?, ?, ?, ?)"
-);
-
-if ($stmt === false) {
-    echo "success : false";
-    $conn->close();
-    exit;
+if ($accountType !== 'author' && $accountType !== 'reader') {
+    sendTextResponse([
+        'success : false',
+        'error : Invalid account type'
+    ]);
 }
-
-$stmt->bind_param(
-    "ssss",
-    $uuid,
-    $email,
-    $username,
-    $hashedPassword
-);
 
 try {
-    if ($stmt->execute()) {
-        echo "success : true";
-    } else {
-        echo "success : false";
+    $database = getDatabaseConnection();
+
+    // Check whether this email already belongs to an account.
+    $statement = $database->prepare(
+        'SELECT uuid FROM users WHERE email = :email LIMIT 1'
+    );
+
+    $statement->execute([
+        ':email' => $email
+    ]);
+
+    if ($statement->fetch() !== false) {
+        sendTextResponse([
+            'success : false',
+            'error : Email address is already in use'
+        ]);
     }
-} catch (mysqli_sql_exception $e) {
-    echo "success : false";
+
+    // Check whether this username already belongs to an account.
+    $statement = $database->prepare(
+        'SELECT uuid FROM users WHERE username = :username LIMIT 1'
+    );
+
+    $statement->execute([
+        ':username' => $username
+    ]);
+
+    if ($statement->fetch() !== false) {
+        sendTextResponse([
+            'success : false',
+            'error : Username is already in use'
+        ]);
+    }
+
+    // Generate UUID v4.
+    $data = random_bytes(16);
+
+    $data[6] = chr((ord($data[6]) & 0x0f) | 0x40);
+    $data[8] = chr((ord($data[8]) & 0x3f) | 0x80);
+
+    $uuid = vsprintf(
+        '%s%s-%s-%s-%s-%s%s%s',
+        str_split(bin2hex($data), 4)
+    );
+
+    // Never store the plain-text password.
+    $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
+
+    if ($hashedPassword === false) {
+        throw new RuntimeException('Unable to hash password');
+    }
+
+    // Current Sprint 1 database stores these four account fields.
+    $statement = $database->prepare(
+        'INSERT INTO users (uuid, email, username, password)
+         VALUES (:uuid, :email, :username, :password)'
+    );
+
+    $statement->execute([
+        ':uuid' => $uuid,
+        ':email' => $email,
+        ':username' => $username,
+        ':password' => $hashedPassword
+    ]);
+
+    /*
+     * Immediately authenticate the new account.
+     * This lets the frontend enter the protected /home page.
+     */
+    $token = createSession($database, $uuid);
+    setSessionCookie($token);
+
+    sendTextResponse([
+        'success : true'
+    ]);
+
+} catch (Throwable $exception) {
+    error_log('SignUp error: ' . $exception->getMessage());
+
+    sendTextResponse([
+        'success : false',
+        'error : An unexpected error occurred'
+    ]);
 }
-
-$stmt->close();
-$conn->close();
-
-?>

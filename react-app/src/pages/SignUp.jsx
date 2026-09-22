@@ -1,133 +1,462 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { signUp } from '../lib/api.js'
 
 export default function SignUp() {
   const navigate = useNavigate()
+
   const [role, setRole] = useState('author')
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-
-  function handleSubmit(event) {
-    event.preventDefault()
-    navigate('/sign-in')
-  }
+  const [fieldErrors, setFieldErrors] = useState({})
+  const [formError, setFormError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
   const roleButtonClass = (active) =>
-    `px-3 py-3 rounded-xl text-sm font-medium border-[1.5px] transition-all ${
-      active ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-foreground border-border'
+    `px-4 py-3 rounded-xl text-sm font-semibold border-[1.5px] transition-all ${
+      active
+        ? 'bg-primary text-primary-foreground border-primary'
+        : 'bg-card text-foreground border-border hover:border-primary'
     }`
 
+  function validateForm() {
+    const errors = {}
+
+    if (!firstName.trim()) {
+      errors.firstName = 'First name is required'
+    }
+
+    if (!lastName.trim()) {
+      errors.lastName = 'Last name is required'
+    }
+
+    if (!username.trim()) {
+      errors.username = 'Username is required'
+    }
+
+    if (!email.trim()) {
+      errors.email = 'Email is required'
+    } else {
+      const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+      if (!emailPattern.test(email.trim())) {
+        errors.email = 'A valid email address is required'
+      }
+    }
+
+    if (!password) {
+      errors.password = 'Password is required'
+    } else if (password.length < 8) {
+      errors.password = 'Password must be at least 8 characters long'
+    }
+
+    setFieldErrors(errors)
+
+    return Object.keys(errors).length === 0
+  }
+
+  async function handleSubmit(event) {
+  event.preventDefault()
+  setFormError('')
+
+  if (!validateForm()) {
+    return
+  }
+
+  if (submitting) {
+    return
+  }
+
+  setSubmitting(true)
+
+  try {
+    const result = await signUp(
+      firstName.trim(),
+      lastName.trim(),
+      username.trim(),
+      email.trim(),
+      password,
+      role
+    )
+
+    if (!result.success) {
+      const errorMessage = result.error || 'Unable to create account'
+
+      if (errorMessage.toLowerCase().includes('email')) {
+        setFieldErrors((current) => ({
+          ...current,
+          email: errorMessage,
+        }))
+      } else if (errorMessage.toLowerCase().includes('username')) {
+        setFieldErrors((current) => ({
+          ...current,
+          username: errorMessage,
+        }))
+      } else {
+        setFormError(errorMessage)
+      }
+
+      return
+    }
+
+    navigate('/home', { replace: true })
+  } catch {
+    setFormError('Unable to create account. Please try again.')
+  } finally {
+    setSubmitting(false)
+  }
+}
+
   return (
-    <div className="flex-1 flex items-center justify-center p-8 bg-surface-purple">
-      <div className="w-full max-w-md space-y-6 rounded-2xl p-10 bg-background">
-        <div className="space-y-1.5">
-          <span className="font-serif text-xl font-bold text-foreground">inkwell</span>
-          <h1 className="text-2xl font-semibold">Start your journey</h1>
-          <p className="text-muted-foreground">Join a community of authors and readers</p>
+    <div className="flex flex-1 min-h-full bg-background">
+
+      {/* Left side — Sign Up form */}
+      <div className="flex-1 flex items-center justify-center px-6 py-10 lg:px-12">
+        <div className="w-full max-w-md space-y-6">
+
+          <div className="space-y-2">
+            <span className="font-serif text-2xl font-bold tracking-tight text-foreground">
+              inkwell
+            </span>
+
+            <h1 className="text-3xl font-semibold text-foreground">
+              Start your journey
+            </h1>
+
+            <p className="text-muted-foreground">
+              Create your account and begin writing today
+            </p>
+          </div>
+
+          <form
+            className="space-y-4"
+            noValidate
+            onSubmit={handleSubmit}
+          >
+            {formError && (
+  <p
+    className="rounded-lg px-3.5 py-2.5 text-sm bg-danger-bg text-danger"
+    role="alert"
+  >
+    {formError}
+  </p>
+)}
+
+            {/* Account type */}
+            <div
+              className="grid grid-cols-2 gap-2.5"
+              role="radiogroup"
+              aria-label="Account type"
+            >
+              <button
+                type="button"
+                className={roleButtonClass(role === 'author')}
+                aria-pressed={role === 'author'}
+                onClick={() => setRole('author')}
+              >
+                I&apos;m An Author
+              </button>
+
+              <button
+                type="button"
+                className={roleButtonClass(role === 'reader')}
+                aria-pressed={role === 'reader'}
+                onClick={() => setRole('reader')}
+              >
+                I&apos;m A Reader
+              </button>
+            </div>
+
+            {/* First and Last Name */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="signup-first-name"
+                  className="text-sm font-medium text-foreground"
+                >
+                  First name
+                </label>
+
+                <input
+                  id="signup-first-name"
+                  type="text"
+                  value={firstName}
+                  onChange={(event) => {
+                    setFirstName(event.target.value)
+
+                    if (fieldErrors.firstName) {
+                      setFieldErrors((current) => ({
+                        ...current,
+                        firstName: '',
+                      }))
+                    }
+                  }}
+                  aria-invalid={Boolean(fieldErrors.firstName)}
+                  className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all bg-card text-foreground border-[1.5px] border-border focus:border-primary aria-invalid:border-danger"
+                />
+
+                {fieldErrors.firstName && (
+                  <p className="text-xs text-danger" role="alert">
+                    {fieldErrors.firstName}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="signup-last-name"
+                  className="text-sm font-medium text-foreground"
+                >
+                  Last name
+                </label>
+
+                <input
+                  id="signup-last-name"
+                  type="text"
+                  value={lastName}
+                  onChange={(event) => {
+                    setLastName(event.target.value)
+
+                    if (fieldErrors.lastName) {
+                      setFieldErrors((current) => ({
+                        ...current,
+                        lastName: '',
+                      }))
+                    }
+                  }}
+                  aria-invalid={Boolean(fieldErrors.lastName)}
+                  className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all bg-card text-foreground border-[1.5px] border-border focus:border-primary aria-invalid:border-danger"
+                />
+
+                {fieldErrors.lastName && (
+                  <p className="text-xs text-danger" role="alert">
+                    {fieldErrors.lastName}
+                  </p>
+                )}
+              </div>
+
+            </div>
+
+            {/* Username */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="signup-username"
+                className="text-sm font-medium text-foreground"
+              >
+                Username
+              </label>
+
+              <input
+                id="signup-username"
+                type="text"
+                value={username}
+                onChange={(event) => {
+                  setUsername(event.target.value)
+
+                  if (fieldErrors.username) {
+                    setFieldErrors((current) => ({
+                      ...current,
+                      username: '',
+                    }))
+                  }
+                }}
+                aria-invalid={Boolean(fieldErrors.username)}
+                className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all bg-card text-foreground border-[1.5px] border-border focus:border-primary aria-invalid:border-danger"
+              />
+
+              {fieldErrors.username && (
+                <p className="text-xs text-danger" role="alert">
+                  {fieldErrors.username}
+                </p>
+              )}
+            </div>
+
+            {/* Email */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="signup-email"
+                className="text-sm font-medium text-foreground"
+              >
+                Email
+              </label>
+
+              <input
+                id="signup-email"
+                type="email"
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value)
+
+                  if (fieldErrors.email) {
+                    setFieldErrors((current) => ({
+                      ...current,
+                      email: '',
+                    }))
+                  }
+                }}
+                aria-invalid={Boolean(fieldErrors.email)}
+                className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all bg-card text-foreground border-[1.5px] border-border focus:border-primary aria-invalid:border-danger"
+              />
+
+              {fieldErrors.email && (
+                <p className="text-xs text-danger" role="alert">
+                  {fieldErrors.email}
+                </p>
+              )}
+            </div>
+
+            {/* Password */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="signup-password"
+                  className="text-sm font-medium text-foreground"
+                >
+                  Password
+                </label>
+
+                <span className="text-xs text-muted-foreground">
+                  Min. 8 characters
+                </span>
+              </div>
+
+              <input
+                id="signup-password"
+                type="password"
+                value={password}
+                onChange={(event) => {
+                  setPassword(event.target.value)
+
+                  if (fieldErrors.password) {
+                    setFieldErrors((current) => ({
+                      ...current,
+                      password: '',
+                    }))
+                  }
+                }}
+                aria-invalid={Boolean(fieldErrors.password)}
+                className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all bg-card text-foreground border-[1.5px] border-border focus:border-primary aria-invalid:border-danger"
+              />
+
+              {fieldErrors.password && (
+                <p className="text-xs text-danger" role="alert">
+                  {fieldErrors.password}
+                </p>
+              )}
+            </div>
+
+            {/* Author perks */}
+            {role === 'author' && (
+              <div className="rounded-xl p-4 bg-surface-purple border border-border">
+                <p className="text-sm font-semibold text-foreground">
+                  Author perks
+                </p>
+
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  Publish your stories, receive thoughtful reviews, connect
+                  with readers, and grow alongside other authors.
+                </p>
+              </div>
+            )}
+
+            {/* Create Account */}
+            <button
+  type="submit"
+  disabled={submitting}
+  className="w-full mt-2 py-3 rounded-xl font-semibold text-sm transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed bg-primary text-primary-foreground"
+>
+  {submitting ? 'Creating Account…' : 'Create Account'}
+</button>
+
+            {/* Terms */}
+            <p className="text-center text-xs leading-relaxed text-muted-foreground">
+              By creating an account, you agree to our{' '}
+              <Link
+                to="/terms"
+                className="font-medium text-foreground hover:underline"
+              >
+                Terms of Service
+              </Link>{' '}
+              and{' '}
+              <Link
+                to="/privacy"
+                className="font-medium text-foreground hover:underline"
+              >
+                Privacy Policy
+              </Link>
+              .
+            </p>
+          </form>
+
+          <p className="text-center text-sm text-muted-foreground">
+            Already have an account?{' '}
+            <Link
+              to="/sign-in"
+              className="font-semibold text-foreground hover:underline"
+            >
+              Sign in
+            </Link>
+          </p>
+
+        </div>
+      </div>
+
+      {/* Right decorative panel */}
+      <div className="hidden lg:flex w-1/2 relative overflow-hidden bg-surface-yellow">
+
+        <div className="relative z-10 flex flex-col justify-between w-full p-12">
+
+          <div className="grid grid-cols-3 gap-6 text-center">
+            <div>
+              <p className="font-serif text-3xl font-bold text-foreground">
+                122K+
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Stories published
+              </p>
+            </div>
+
+            <div>
+              <p className="font-serif text-3xl font-bold text-foreground">
+                38K
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Active authors
+              </p>
+            </div>
+
+            <div>
+              <p className="font-serif text-3xl font-bold text-foreground">
+                890K+
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Reviews exchanged
+              </p>
+            </div>
+          </div>
+
+          <div className="max-w-md space-y-4">
+            <blockquote className="font-serif text-3xl font-semibold leading-tight text-foreground">
+              &ldquo;Inkwell changed how I think about feedback. I&apos;ve
+              become a stronger writer and found a community that genuinely
+              cares about my work.&rdquo;
+            </blockquote>
+
+            <p className="text-sm text-muted-foreground">
+              — Ava Sinclair, Author
+            </p>
+          </div>
+
         </div>
 
-        <form className="space-y-4" onSubmit={handleSubmit}>
-          <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Account type">
-            <button
-              type="button"
-              className={roleButtonClass(role === 'author')}
-              aria-pressed={role === 'author'}
-              onClick={() => setRole('author')}
-            >
-              I&apos;m An Author
-            </button>
-            <button
-              type="button"
-              className={roleButtonClass(role === 'reader')}
-              aria-pressed={role === 'reader'}
-              onClick={() => setRole('reader')}
-            >
-              I&apos;m A Reader
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <label htmlFor="signup-first-name" className="text-sm font-medium text-foreground">
-                First name
-              </label>
-              <input
-                id="signup-first-name"
-                value={firstName}
-                onChange={(event) => setFirstName(event.target.value)}
-                className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all bg-card text-foreground border-[1.5px] border-border focus:border-primary"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="signup-last-name" className="text-sm font-medium text-foreground">
-                Last name
-              </label>
-              <input
-                id="signup-last-name"
-                value={lastName}
-                onChange={(event) => setLastName(event.target.value)}
-                className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all bg-card text-foreground border-[1.5px] border-border focus:border-primary"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="signup-username" className="text-sm font-medium text-foreground">
-              Username
-            </label>
-            <input
-              id="signup-username"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all bg-card text-foreground border-[1.5px] border-border focus:border-primary"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="signup-email" className="text-sm font-medium text-foreground">
-              Email
-            </label>
-            <input
-              id="signup-email"
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all bg-card text-foreground border-[1.5px] border-border focus:border-primary"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="signup-password" className="text-sm font-medium text-foreground">
-              Password
-            </label>
-            <input
-              id="signup-password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all bg-card text-foreground border-[1.5px] border-border focus:border-primary"
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="w-full mt-2 py-3 rounded-xl font-semibold text-sm transition-all hover:opacity-90 bg-primary text-primary-foreground"
-          >
-            Create Account
-          </button>
-        </form>
-
-        <p className="text-center text-sm text-muted-foreground">
-          Already have an account?{' '}
-          <Link to="/sign-in" className="font-semibold text-foreground hover:underline">
-            Sign in
-          </Link>
-        </p>
+        {/* Decorative turquoise circle */}
+        <div className="absolute -bottom-28 -right-28 w-96 h-96 rounded-full opacity-50 bg-primary" />
       </div>
+
     </div>
   )
 }
-
