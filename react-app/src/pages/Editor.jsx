@@ -42,9 +42,13 @@ export default function Editor({ onNavigate }) {
   const [showSuggestionBox, setShowSuggestionBox] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const saveTimer = useRef(null);
-
+  const editorRef = useRef(null);
   const chapter = chapters.find(c => c.id === activeChapter);
-
+  useEffect(() => {
+  if (!showPreview && editorRef.current) {
+    editorRef.current.innerHTML = chapter?.content ?? '';
+  }
+  }, [activeChapter, showPreview]);
   const updateContent = (text) => {
     setChapters(prev => prev.map(c => c.id === activeChapter ? { ...c, content: text } : c));
     setSaveStatus('unsaved');
@@ -62,7 +66,7 @@ export default function Editor({ onNavigate }) {
   };
 
 const applyFormat = (command, value = null) => {
-  const editor = document.getElementById('editor-content');
+  const editor = editorRef.current;
   if (!editor) return;
 
   editor.focus();
@@ -247,21 +251,22 @@ const applyFormat = (command, value = null) => {
                 ))}
               </div>
             ) : (
-              <textarea
-                id="editor-textarea"
-                value={chapter?.content ?? ''}
-                onChange={e => updateContent(e.target.value)}
-                placeholder="Start writing your chapter…"
-                className="w-full rounded-2xl p-5 text-sm outline-none resize-none min-h-96"
-                style={{
-                  background: 'var(--card)',
-                  border: '1.5px solid var(--border)',
-                  color: 'var(--foreground)',
-                  lineHeight: 1.8,
-                  fontFamily: 'Outfit, sans-serif',
-                }}
-                rows={24}
-              />
+            <div
+            key={activeChapter}
+            id="editor-content"
+            contentEditable
+            suppressContentEditableWarning
+            ref={editorRef}
+            onInput={e => updateContent(e.currentTarget.innerHTML)}
+            className="w-full rounded-2xl p-5 text-sm outline-none min-h-96"
+            style={{
+                background: 'var(--card)',
+                border: '1.5px solid var(--border)',
+                color: 'var(--foreground)',
+                lineHeight: 1.8,
+                fontFamily: 'Outfit, sans-serif',
+            }}
+            />
             )}
 
             <div className="flex items-center justify-between text-xs" style={{ color: 'var(--muted-foreground)' }}>
