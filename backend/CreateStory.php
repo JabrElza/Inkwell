@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Auth.php';
-require_once __DIR__ . '/htmlSantize.php';
+require_once __DIR__ . '/htmlSanitize.php';
 
 header('Content-Type: application/json');
 
