@@ -13,8 +13,19 @@ const SUGGESTIONS = [
 ];
 
 const INITIAL_CHAPTERS = [
-  { id: 1, title: 'The Last Morning', content: 'The morning they stripped Mira Vael of her crown, it rained.\n\nShe had expected silence — the theatrical hush of a court that had rehearsed its betrayal so well it performed it without applause. Instead, the rain drummed against the great windows in long, indifferent curtains, as though the sky had simply had somewhere better to be.\n\nLord Theron read the charges in a voice that had clearly been practised. Conspiracy. Regicide by proxy. The misuse of the Seventh Seal — a law so old that Mira had not known it still existed until the moment it was levelled at her.' },
-  { id: 2, title: 'What the Mirror Kept', content: 'Calla, her chancellor of eight years, stood with her hands clasped at the level of her waist. She was studying the middle distance. It was a diplomat\'s pose — the kind that meant: I see nothing, I hear nothing, and I will remember even less.\n\nSael, her general, had chosen a spot near the door. He was watching Mira, which was worse than not watching her. His expression was the one he wore after a battle he had won at a cost he had not yet calculated.' },
+  {
+    id: 1,
+    title: 'The Last Morning',
+    content: `<p>The morning they stripped Mira Vael of her crown, it rained.</p>
+<p>She had expected silence — the theatrical hush of a court that had rehearsed its betrayal so well it performed it without applause. Instead, the rain drummed against the great windows in long, indifferent curtains, as though the sky had simply had somewhere better to be.</p>
+<p>Lord Theron read the charges in a voice that had clearly been practised. Conspiracy. Regicide by proxy. The misuse of the Seventh Seal — a law so old that Mira had not known it still existed until the moment it was levelled at her.</p>`
+  },
+  {
+    id: 2,
+    title: 'What the Mirror Kept',
+    content: `<p>Calla, her chancellor of eight years, stood with her hands clasped at the level of her waist. She was studying the middle distance. It was a diplomat's pose — the kind that meant: I see nothing, I hear nothing, and I will remember even less.</p>
+<p>Sael, her general, had chosen a spot near the door. He was watching Mira, which was worse than not watching her. His expression was the one he wore after a battle he had won at a cost he had not yet calculated.</p>`
+  },
 ];
 
 export default function Editor({ onNavigate }) {
@@ -50,16 +61,15 @@ export default function Editor({ onNavigate }) {
     setActiveChapter(newId);
   };
 
-  const insertFormat = (before, after = '') => {
-    const ta = document.getElementById('editor-textarea');
-    if (!ta) return;
-    const start = ta.selectionStart;
-    const end = ta.selectionEnd;
-    const sel = ta.value.slice(start, end);
-    const newVal = ta.value.slice(0, start) + before + (sel || 'text') + after + ta.value.slice(end);
-    updateContent(newVal);
-    setTimeout(() => { ta.focus(); ta.setSelectionRange(start + before.length, start + before.length + (sel || 'text').length); }, 0);
-  };
+const applyFormat = (command, value = null) => {
+  const editor = document.getElementById('editor-content');
+  if (!editor) return;
+
+  editor.focus();
+  document.execCommand(command, false, value);
+
+  updateContent(editor.innerHTML);
+};
 
   useEffect(() => { return () => { if (saveTimer.current) clearTimeout(saveTimer.current); }; }, []);
 
@@ -189,37 +199,40 @@ export default function Editor({ onNavigate }) {
 
             {/* Formatting toolbar */}
             {!showPreview && (
-              <div
+            <div
                 className="flex items-center gap-1 px-3 py-2 rounded-xl flex-wrap"
                 style={{ background: 'var(--card)', border: '1px solid var(--border)' }}
-              >
+            >
                 {[
-                  { label: 'H1', action: () => insertFormat('# ') },
-                  { label: 'H2', action: () => insertFormat('## ') },
-                  { label: 'B', action: () => insertFormat('**', '**'), bold: true },
-                  { label: 'I', action: () => insertFormat('_', '_'), italic: true },
-                  { label: 'U', action: () => insertFormat('<u>', '</u>'), underline: true },
-                  { label: '—', action: () => insertFormat('\n---\n') },
-                  { label: '❝', action: () => insertFormat('\n> ') },
-                  { label: '•', action: () => insertFormat('\n- ') },
-                  { label: '1.', action: () => insertFormat('\n1. ') },
+                { label: 'H1', action: () => applyFormat('formatBlock', 'h1') },
+                { label: 'H2', action: () => applyFormat('formatBlock', 'h2') },
+                { label: 'B', action: () => applyFormat('bold'), bold: true },
+                { label: 'I', action: () => applyFormat('italic'), italic: true },
+                { label: 'U', action: () => applyFormat('underline'), underline: true },
+                { label: '—', action: () => applyFormat('insertHorizontalRule') },
+                { label: '❝', action: () => applyFormat('formatBlock', 'blockquote') },
+                { label: '•', action: () => applyFormat('insertUnorderedList') },
+                { label: '1.', action: () => applyFormat('insertOrderedList') },
                 ].map(({ label, action, bold, italic, underline }) => (
-                  <button
+                <button
                     key={label}
-                    onClick={action}
+                    onMouseDown={e => {
+                    e.preventDefault();
+                    action();
+                    }}
                     className="px-2.5 py-1 rounded-lg text-xs transition-all hover:opacity-70"
                     style={{
-                      fontWeight: bold ? 700 : 400,
-                      fontStyle: italic ? 'italic' : 'normal',
-                      textDecoration: underline ? 'underline' : 'none',
-                      color: 'var(--foreground)',
-                      background: 'var(--muted)',
+                    fontWeight: bold ? 700 : 400,
+                    fontStyle: italic ? 'italic' : 'normal',
+                    textDecoration: underline ? 'underline' : 'none',
+                    color: 'var(--foreground)',
+                    background: 'var(--muted)',
                     }}
-                  >
+                >
                     {label}
-                  </button>
+                </button>
                 ))}
-              </div>
+            </div>
             )}
 
             {/* Text area / preview */}
