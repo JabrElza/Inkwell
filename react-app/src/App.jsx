@@ -9,6 +9,7 @@ import Home from './pages/Home.jsx'
 import Search from './pages/Search.jsx'
 import Messages from './pages/Messages.jsx'
 import NotFound from './pages/NotFound.jsx'
+import Editor from './pages/Editor.jsx'
 
 export default function App() {
   return (
@@ -63,6 +64,14 @@ export default function App() {
               </AuthOnlyRoute>
             )}
           />
+          <Route
+          path="/write"
+          element={(
+            <AuthOnlyRoute>
+              <Editor />
+            </AuthOnlyRoute>
+          )}
+        />
           <Route path="/404" element={<NotFound />} />
           <Route path="*" element={<Navigate to="/404" replace />} />
         </Route>

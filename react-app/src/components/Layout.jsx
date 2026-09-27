@@ -5,6 +5,8 @@ const NAV_LINKS = [
   { to: '/home', label: 'Feed' },
   { to: '/search', label: 'Search' },
   { to: '/messages', label: 'Messages' },
+  { to: '/write', label: 'Write' },
+
 ]
 
 export default function Layout() {
