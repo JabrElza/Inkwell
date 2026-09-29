@@ -168,7 +168,7 @@ export default function Editor() {
     setSaveError('');
 
     try {
-      const response = await fetch('/backend/CreateStory.php', {
+      const response = await fetch('backend/CreateStory.php', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
