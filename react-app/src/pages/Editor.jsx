@@ -64,6 +64,35 @@ export default function Editor({ onNavigate }) {
     setChapters(prev => [...prev, { id: newId, title: `Chapter ${newId}`, content: '' }]);
     setActiveChapter(newId);
   };
+const getPlainText = (html) => {
+  const temp = document.createElement('div');
+  temp.innerHTML = html || '';
+  return temp.textContent || '';
+};  
+const normalizeEditorHtml = (editor) => {
+  if (!editor) return;
+
+  editor.querySelectorAll('p').forEach((paragraph) => {
+    const children = Array.from(paragraph.children);
+
+    children.forEach((child) => {
+      if (child.tagName === 'UL' || child.tagName === 'OL') {
+        paragraph.parentNode.insertBefore(child, paragraph);
+
+        if (paragraph.textContent.trim() === '') {
+          paragraph.remove();
+        }
+      }
+    });
+  });
+};
+const syncEditorContent = () => {
+  const editor = editorRef.current;
+  if (!editor) return;
+
+  normalizeEditorHtml(editor);
+  updateContent(editor.innerHTML);
+};
 
 const applyFormat = (command, value = null) => {
   const editor = editorRef.current;
@@ -71,10 +100,26 @@ const applyFormat = (command, value = null) => {
 
   editor.focus();
   document.execCommand(command, false, value);
-
-  updateContent(editor.innerHTML);
+  syncEditorContent();
 };
+const toggleBlockFormat = (tagName) => {
+  const editor = editorRef.current;
+  if (!editor) return;
 
+  editor.focus();
+
+  const currentBlock = document.queryCommandValue('formatBlock')
+    .replace(/[<>]/g, '')
+    .toLowerCase();
+
+  if (currentBlock === tagName.toLowerCase()) {
+    document.execCommand('formatBlock', false, 'p');
+  } else {
+    document.execCommand('formatBlock', false, tagName);
+  }
+
+  syncEditorContent();
+};
   useEffect(() => { return () => { if (saveTimer.current) clearTimeout(saveTimer.current); }; }, []);
 
   return (
@@ -208,13 +253,13 @@ const applyFormat = (command, value = null) => {
                 style={{ background: 'var(--card)', border: '1px solid var(--border)' }}
             >
                 {[
-                { label: 'H1', action: () => applyFormat('formatBlock', 'h1') },
-                { label: 'H2', action: () => applyFormat('formatBlock', 'h2') },
+                { label: 'H1', action: () => toggleBlockFormat('h1') },
+                { label: 'H2', action: () => toggleBlockFormat('h2') },
                 { label: 'B', action: () => applyFormat('bold'), bold: true },
                 { label: 'I', action: () => applyFormat('italic'), italic: true },
                 { label: 'U', action: () => applyFormat('underline'), underline: true },
                 { label: '—', action: () => applyFormat('insertHorizontalRule') },
-                { label: '❝', action: () => applyFormat('formatBlock', 'blockquote') },
+                { label: '❝', action: () => toggleBlockFormat('blockquote') },
                 { label: '•', action: () => applyFormat('insertUnorderedList') },
                 { label: '1.', action: () => applyFormat('insertOrderedList') },
                 ].map(({ label, action, bold, italic, underline }) => (
@@ -258,7 +303,24 @@ const applyFormat = (command, value = null) => {
             suppressContentEditableWarning
             ref={editorRef}
             onInput={e => updateContent(e.currentTarget.innerHTML)}
-            className="w-full rounded-2xl p-5 text-sm outline-none min-h-96"
+            className="
+            w-full rounded-2xl p-5 text-sm outline-none min-h-96
+            [&_h1]:text-2xl
+            [&_h1]:font-bold
+            [&_h1]:mb-3
+            [&_h2]:text-xl
+            [&_h2]:font-semibold
+            [&_h2]:mb-2
+            [&_blockquote]:border-l-4
+            [&_blockquote]:pl-4
+            [&_blockquote]:italic
+            [&_blockquote]:my-3
+            [&_ul]:list-disc
+            [&_ul]:pl-6
+            [&_ol]:list-decimal
+            [&_ol]:pl-6
+            [&_li]:my-1
+            "
             style={{
                 background: 'var(--card)',
                 border: '1.5px solid var(--border)',
@@ -270,8 +332,8 @@ const applyFormat = (command, value = null) => {
             )}
 
             <div className="flex items-center justify-between text-xs" style={{ color: 'var(--muted-foreground)' }}>
-              <span>{(chapter?.content ?? '').split(/\s+/).filter(Boolean).length} words</span>
-              <span>{(chapter?.content ?? '').length} characters</span>
+              <span>  {getPlainText(chapter?.content ?? '').trim().split(/\s+/).filter(Boolean).length} words</span>
+              <span>{getPlainText(chapter?.content ?? '').length} characters</span>
             </div>
           </div>
 
