@@ -1,40 +1,12 @@
-import storyCover from '../assets/story-cover.svg'
-import pendingCover from '../assets/story-cover-pending.svg'
-import placeholderCover from '../assets/story-cover-placeholder.svg'
-
-// Feed previews remain sample data until the Feed has a listing endpoint.
-const stories = [
-  {
-    storyId: 1,
-    storyTitle: 'The Greatest Story You Have Ever Told',
-    author: 'Sprint1Tester1',
-    description: 'No description available.',
-    genre: 'Uncategorized',
-    rating: null,
-    coverUrl: storyCover,
-  },
-  {
-    storyId: 2,
-    storyTitle: 'The Hollow Crown',
-    author: 'Sprint2Tester',
-    description: 'No description available.',
-    genre: 'Uncategorized',
-    rating: null,
-    coverUrl: placeholderCover,
-  },
-  {
-    storyId: 3,
-    storyTitle: 'Meridian',
-    author: 'Sprint2Tester',
-    description: 'No description available.',
-    genre: 'Uncategorized',
-    rating: null,
-    coverUrl: pendingCover,
-  },
-]
-
 export async function listFeedStories() {
-  return stories
+  const response = await fetch('backend/GetStories.php', { credentials: 'include' })
+  const data = await response.json()
+
+  if (!response.ok || data.success !== true || !Array.isArray(data.stories)) {
+    throw new Error(data.error || 'Unable to load stories')
+  }
+
+  return data.stories
 }
 
 async function fetchPublishedResource(endpoint, parameter, id, field) {
