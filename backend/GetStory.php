@@ -28,7 +28,7 @@ if ($storyId === false || $storyId === null) {
 try {
     $database = getDatabaseConnection();
     $statement = $database->prepare(
-        "SELECT stories.storyId, stories.storyTitle, users.username AS author,
+        "SELECT stories.storyId, stories.storyTitle, stories.genre, users.username AS author,
                 (SELECT AVG(storyRatings.rating)
                  FROM storyRatings
                  WHERE storyRatings.storyId = stories.storyId) AS rating
@@ -70,9 +70,9 @@ try {
             'storyId' => (int)$story['storyId'],
             'storyTitle' => $story['storyTitle'],
             'author' => $story['author'],
-            // These fields are not stored in the current stories table yet.
+            // Description and cover are not stored in the current stories table yet.
             'description' => null,
-            'genre' => null,
+            'genre' => $story['genre'],
             'coverUrl' => null,
             'rating' => $story['rating'] === null ? null : round((float)$story['rating'], 1),
             'chapters' => $chapters,

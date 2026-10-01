@@ -45,6 +45,7 @@ try {
     }
 
     $storyTitle = trim((string)($input['storyTitle'] ?? ''));
+    $genre = $input['genre'] ?? null;
     $chapterTitle = trim((string)($input['chapterTitle'] ?? ''));
     $chapterBody = (string)($input['chapterBody'] ?? '');
 
@@ -60,6 +61,16 @@ try {
         ]);
         exit;
     }
+
+    if ($genre !== null && (!is_string($genre) || trim($genre) === '' || strlen(trim($genre)) > 50)) {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'error' => 'Invalid story genre',
+        ]);
+        exit;
+    }
+    $genre = $genre === null ? null : trim($genre);
 
     if ($chapterBody === '') {
         http_response_code(400);
@@ -95,13 +106,14 @@ try {
     try {
         // Create the story.
         $statement = $database->prepare(
-            'INSERT INTO stories (createdBy, storyTitle, status)
-             VALUES (:createdBy, :storyTitle, :status)'
+            'INSERT INTO stories (createdBy, storyTitle, genre, status)
+             VALUES (:createdBy, :storyTitle, :genre, :status)'
         );
 
         $statement->execute([
             ':createdBy' => $user['uuid'],
             ':storyTitle' => $storyTitle,
+            ':genre' => $genre,
             ':status' => $storyStatus,
         ]);
 
