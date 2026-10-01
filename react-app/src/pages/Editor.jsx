@@ -199,7 +199,7 @@ export default function Editor() {
 
       // CreateStory.php only INSERTs a new story.
       // Leave the editor so another click cannot create a duplicate.
-      window.location.assign('/');
+      window.location.assign('/CSE442/2026-Fall/cse-442e/#/home');
     } catch (error) {
       console.error('Save story error:', error);
 
