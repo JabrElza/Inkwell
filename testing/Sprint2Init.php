@@ -67,6 +67,13 @@ try {
         ) ENGINE=InnoDB"
     );
 
+    $userColumns = $database->query('SHOW COLUMNS FROM users')->fetchAll(PDO::FETCH_COLUMN);
+    foreach (['firstName', 'lastName'] as $column) {
+        if (!in_array($column, $userColumns, true)) {
+            $database->exec("ALTER TABLE users ADD COLUMN {$column} VARCHAR(255) NULL");
+        }
+    }
+
     $database->beginTransaction();
 
     $statement = $database->prepare(
