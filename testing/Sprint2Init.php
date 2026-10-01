@@ -13,12 +13,16 @@ try {
     $database->beginTransaction();
 
     $statement = $database->prepare(
-        'SELECT uuid FROM users WHERE email = :email LIMIT 1'
+        'SELECT DISTINCT uuid FROM users
+         WHERE email = :email OR username = :username'
     );
-    $statement->execute([':email' => SPRINT_2_EMAIL]);
-    $existingUuid = $statement->fetchColumn();
+    $statement->execute([
+        ':email' => SPRINT_2_EMAIL,
+        ':username' => SPRINT_2_USERNAME,
+    ]);
+    $existingUuids = $statement->fetchAll(PDO::FETCH_COLUMN);
 
-    if ($existingUuid !== false) {
+    foreach ($existingUuids as $existingUuid) {
         $database->prepare('DELETE FROM sessions WHERE uuid = :uuid')
             ->execute([':uuid' => $existingUuid]);
         $database->prepare('DELETE FROM profiles WHERE uuid = :uuid')
