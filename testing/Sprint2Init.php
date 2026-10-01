@@ -10,6 +10,63 @@ const SPRINT_2_USERNAME = 'Sprint2Tester';
 
 try {
     $database = getDatabaseConnection();
+
+    $database->exec(
+        'CREATE TABLE IF NOT EXISTS users (
+            uuid CHAR(36) NOT NULL PRIMARY KEY,
+            email VARCHAR(255) NOT NULL UNIQUE,
+            username VARCHAR(255) NOT NULL,
+            password VARCHAR(255) NOT NULL,
+            firstName VARCHAR(255) NOT NULL,
+            lastName VARCHAR(255) NOT NULL
+        ) ENGINE=InnoDB'
+    );
+
+    $database->exec(
+        'CREATE TABLE IF NOT EXISTS profiles (
+            uuid CHAR(36) NOT NULL PRIMARY KEY,
+            description TEXT NULL
+        ) ENGINE=InnoDB'
+    );
+
+    $database->exec(
+        'CREATE TABLE IF NOT EXISTS sessions (
+            token_hash CHAR(64) NOT NULL PRIMARY KEY,
+            uuid VARCHAR(255) NOT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            expires_at TIMESTAMP NOT NULL,
+            INDEX sessions_uuid_idx (uuid),
+            INDEX sessions_expires_at_idx (expires_at)
+        ) ENGINE=InnoDB'
+    );
+
+    $database->exec(
+        "CREATE TABLE IF NOT EXISTS stories (
+            storyId INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            createdBy CHAR(36) NOT NULL,
+            storyTitle VARCHAR(225) NOT NULL,
+            genre VARCHAR(50) NULL,
+            status ENUM('draft', 'published') NOT NULL DEFAULT 'draft',
+            createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX stories_created_by_idx (createdBy)
+        ) ENGINE=InnoDB"
+    );
+
+    $database->exec(
+        "CREATE TABLE IF NOT EXISTS chapters (
+            chapterId INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            storyId INT NOT NULL,
+            chapterNum INT NOT NULL,
+            chapterTitle VARCHAR(255) NULL,
+            chapterBody MEDIUMTEXT NOT NULL,
+            status ENUM('draft', 'published') NOT NULL DEFAULT 'draft',
+            createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX chapters_story_id_idx (storyId)
+        ) ENGINE=InnoDB"
+    );
+
     $database->beginTransaction();
 
     $statement = $database->prepare(
@@ -93,7 +150,7 @@ try {
         ':storyId' => $storyIds['The Hollow Crown'],
         ':chapterNum' => 1,
         ':chapterTitle' => 'The Last Morning',
-        ':chapterBody' => 'The morning they stripped Mira Vael of her crown, it rained.',
+        ':chapterBody' => '<p>The morning they stripped Mira Vael of her crown, it rained.</p>',
         ':status' => 'published',
     ]);
 
