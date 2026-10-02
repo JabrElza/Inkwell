@@ -11,6 +11,7 @@ import Messages from './pages/Messages.jsx'
 import NotFound from './pages/NotFound.jsx'
 import Editor from './pages/Editor.jsx'
 import StoryView from './pages/StoryView.jsx'
+import Profile from './pages/Profile.jsx'
 
 export default function App() {
   return (
@@ -54,6 +55,14 @@ export default function App() {
             element={(
               <AuthOnlyRoute>
                 <StoryView />
+              </AuthOnlyRoute>
+            )}
+          />
+                    <Route
+            path="/profile"
+            element={(
+              <AuthOnlyRoute>
+                <Profile />
               </AuthOnlyRoute>
             )}
           />
