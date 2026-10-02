@@ -32,6 +32,8 @@ try {
         $tokenHash = hash('sha256', $token);
         $expiresAt = (new DateTimeImmutable('+24 hours'))->format('Y-m-d H:i:s');
 
+        $database->beginTransaction();
+
         $statement = $database->prepare(
             'INSERT INTO passwordResets (uuid, resetToken, used, createdAt, expiresAt)
              VALUES (:uuid, :resetToken, 0, CURRENT_TIMESTAMP, :expiresAt)'
@@ -58,11 +60,21 @@ try {
         $headers = "From: The Inkwell Team <no-reply@aptitude.cse.buffalo.edu>\r\n"
             . "Content-Type: text/plain; charset=utf-8";
 
-        mail($email, $subject, $body, $headers);
+        if (!mail($email, $subject, $body, $headers)) {
+            $database->rollBack();
+            error_log('RequestPasswordReset error: password reset email could not be sent');
+            sendTextResponse(['success : false', 'error : Unable to send password reset email']);
+        }
+
+        $database->commit();
     }
 
     sendTextResponse(['success : true']);
 } catch (Throwable $exception) {
+    if (isset($database) && $database->inTransaction()) {
+        $database->rollBack();
+    }
+
     error_log('RequestPasswordReset error: ' . $exception->getMessage());
     sendTextResponse(['success : false', 'error : An unexpected error occurred']);
 }

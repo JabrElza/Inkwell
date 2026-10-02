@@ -57,19 +57,6 @@ try {
             sendTextResponse(['success : false', 'error : Password must be at least 8 characters long']);
         }
 
-        $statement = $database->prepare(
-            'SELECT resetId, uuid FROM passwordResets
-             WHERE resetToken = :resetToken AND used = 0 AND expiresAt > CURRENT_TIMESTAMP
-             LIMIT 1'
-        );
-        $statement->execute([':resetToken' => hash('sha256', $token)]);
-        $resetRequest = $statement->fetch();
-
-        if ($resetRequest === false) {
-            clearResetCookie();
-            sendTextResponse(['success : false', 'error : This reset link is invalid or has expired']);
-        }
-
         $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
 
         if ($hashedPassword === false) {
@@ -78,14 +65,39 @@ try {
 
         $database->beginTransaction();
 
+        $statement = $database->prepare(
+            'SELECT resetId, uuid FROM passwordResets
+             WHERE resetToken = :resetToken AND used = 0 AND expiresAt > CURRENT_TIMESTAMP
+             LIMIT 1 FOR UPDATE'
+        );
+        $statement->execute([':resetToken' => hash('sha256', $token)]);
+        $resetRequest = $statement->fetch();
+
+        if ($resetRequest === false) {
+            $database->rollBack();
+            clearResetCookie();
+            sendTextResponse(['success : false', 'error : This reset link is invalid or has expired']);
+        }
+
         $statement = $database->prepare('UPDATE users SET password = :password WHERE uuid = :uuid');
         $statement->execute([
             ':password' => $hashedPassword,
             ':uuid' => $resetRequest['uuid'],
         ]);
 
-        $statement = $database->prepare('UPDATE passwordResets SET used = 1 WHERE resetId = :resetId');
+        if ($statement->rowCount() !== 1) {
+            throw new RuntimeException('Password reset user does not exist');
+        }
+
+        $statement = $database->prepare(
+            'UPDATE passwordResets SET used = 1
+             WHERE resetId = :resetId AND used = 0 AND expiresAt > CURRENT_TIMESTAMP'
+        );
         $statement->execute([':resetId' => $resetRequest['resetId']]);
+
+        if ($statement->rowCount() !== 1) {
+            throw new RuntimeException('Password reset request could not be consumed');
+        }
 
         // Force re-authentication everywhere now that the password has changed.
         deleteAllSessionsForUser($database, $resetRequest['uuid']);
