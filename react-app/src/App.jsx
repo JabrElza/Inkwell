@@ -10,6 +10,7 @@ import Search from './pages/Search.jsx'
 import Messages from './pages/Messages.jsx'
 import NotFound from './pages/NotFound.jsx'
 import Editor from './pages/Editor.jsx'
+import StoryView from './pages/StoryView.jsx'
 
 export default function App() {
   return (
@@ -49,6 +50,14 @@ export default function App() {
             )}
           />
           <Route
+            path="/story/:storyId"
+            element={(
+              <AuthOnlyRoute>
+                <StoryView />
+              </AuthOnlyRoute>
+            )}
+          />
+          <Route
             path="/search"
             element={(
               <AuthOnlyRoute>
@@ -79,4 +88,3 @@ export default function App() {
     </AuthProvider>
   )
 }
-

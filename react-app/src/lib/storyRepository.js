@@ -1,0 +1,36 @@
+export async function listFeedStories() {
+  const response = await fetch('backend/GetStories.php', { credentials: 'include' })
+  const data = await response.json()
+
+  if (!response.ok || data.success !== true || !Array.isArray(data.stories)) {
+    throw new Error(data.error || 'Unable to load stories')
+  }
+
+  return data.stories
+}
+
+async function fetchPublishedResource(endpoint, parameter, id, field) {
+  const query = new URLSearchParams({ [parameter]: String(id) })
+  const response = await fetch(`backend/${endpoint}.php?${query}`, {
+    credentials: 'include',
+  })
+  const data = await response.json()
+
+  if ((response.status === 400 || response.status === 404) && data.success === false) {
+    return null
+  }
+
+  if (!response.ok || data.success !== true || !data[field]) {
+    throw new Error(data.error || `Unable to load ${field}`)
+  }
+
+  return data[field]
+}
+
+export async function getStory(storyId) {
+  return fetchPublishedResource('GetStory', 'storyId', storyId, 'story')
+}
+
+export async function getChapter(chapterId) {
+  return fetchPublishedResource('GetChapter', 'chapterId', chapterId, 'chapter')
+}

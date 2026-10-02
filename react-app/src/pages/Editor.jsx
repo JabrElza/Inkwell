@@ -176,6 +176,7 @@ export default function Editor() {
         credentials: 'include',
         body: JSON.stringify({
           storyTitle,
+          genre,
           storyStatus: status,
           chapterTitle,
           chapterBody,

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 560" role="img" aria-label="Book cover placeholder">
+  <rect width="400" height="560" fill="#e5ccf5"/>
+  <rect x="22" y="22" width="356" height="516" fill="none" stroke="#2a343c" stroke-width="2"/>
+  <path d="M120 172h160v214H120z" fill="none" stroke="#2a343c" stroke-width="6"/>
+  <path d="M150 218h100M150 248h100M150 278h70" stroke="#2a343c" stroke-width="5"/>
+  <text x="200" y="450" text-anchor="middle" fill="#2a343c" font-family="Georgia, serif" font-size="27">INKWELL</text>
+</svg>
