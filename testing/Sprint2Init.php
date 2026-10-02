@@ -41,6 +41,19 @@ try {
     );
 
     $database->exec(
+        'CREATE TABLE IF NOT EXISTS passwordResets (
+            resetId INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            uuid CHAR(36) NOT NULL,
+            resetToken CHAR(64) NOT NULL UNIQUE,
+            used BOOLEAN NOT NULL DEFAULT FALSE,
+            createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            expiresAt DATETIME NOT NULL,
+            INDEX password_resets_uuid_idx (uuid),
+            INDEX password_resets_expiration_idx (expiresAt)
+        ) ENGINE=InnoDB'
+    );
+
+    $database->exec(
         "CREATE TABLE IF NOT EXISTS stories (
             storyId INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
             createdBy CHAR(36) NOT NULL,
@@ -88,6 +101,8 @@ try {
 
     foreach ($existingUuids as $existingUuid) {
         $database->prepare('DELETE FROM sessions WHERE uuid = :uuid')
+            ->execute([':uuid' => $existingUuid]);
+        $database->prepare('DELETE FROM passwordResets WHERE uuid = :uuid')
             ->execute([':uuid' => $existingUuid]);
         $database->prepare('DELETE FROM profiles WHERE uuid = :uuid')
             ->execute([':uuid' => $existingUuid]);

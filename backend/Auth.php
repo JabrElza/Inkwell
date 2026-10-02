@@ -78,3 +78,39 @@ function clearSessionCookie(): void
         'samesite' => 'Lax',
     ]);
 }
+
+function deleteAllSessionsForUser(PDO $database, string $userUuid): void
+{
+    $statement = $database->prepare('DELETE FROM sessions WHERE uuid = :uuid');
+    $statement->execute([':uuid' => $userUuid]);
+}
+
+function setResetCookie(string $token): void
+{
+    setcookie('AHAResetCookie', $token, [
+        // Short lifetime: this only needs to survive the GET-then-POST reset flow.
+        'expires' => time() + 900,
+        'path' => '/',
+        'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
+function clearResetCookie(): void
+{
+    setcookie('AHAResetCookie', '', [
+        'expires' => time() - 3600,
+        'path' => '/',
+        'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
+function getResetToken(): ?string
+{
+    return isset($_COOKIE['AHAResetCookie']) && is_string($_COOKIE['AHAResetCookie'])
+        ? $_COOKIE['AHAResetCookie']
+        : null;
+}

@@ -19,7 +19,8 @@ function parseTextResponse(text) {
 
 // Relative path so this works unmodified regardless of which host/subpath the app is deployed under.
 export async function fetchSession() {
-  const response = await fetch('backend/Session.php', { credentials: 'include' })
+  // Session state is per-user and must never be served from a cached copy (browser or intermediary).
+  const response = await fetch('backend/Session.php', { credentials: 'include', cache: 'no-store' })
   const data = parseTextResponse(await response.text())
   return {
     guest: data.guest !== false,
@@ -32,6 +33,7 @@ export async function signIn(email, password) {
   const response = await fetch('backend/SignIn.php', {
     method: 'POST',
     credentials: 'include',
+    cache: 'no-store',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ email, password }),
   })
@@ -54,6 +56,7 @@ export async function signUp(
   const response = await fetch('backend/SignUp.php', {
     method: 'POST',
     credentials: 'include',
+    cache: 'no-store',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       first_name: firstName,

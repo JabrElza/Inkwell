@@ -98,8 +98,13 @@ select {
   font-family: inherit;
 }
 
-a {
-  color: inherit;
+/* Keep this in Tailwind's base layer so utility classes (e.g. text-white)
+   can still override the inherited link color; unlayered CSS would
+   otherwise always win over Tailwind's layered utilities. */
+@layer base {
+  a {
+    color: inherit;
+  }
 }
 
 .reader-prose {
