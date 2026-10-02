@@ -45,7 +45,7 @@ try {
             resetId INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
             uuid CHAR(36) NOT NULL,
             resetToken CHAR(64) NOT NULL UNIQUE,
-            used TINYINT(1) NOT NULL DEFAULT 0,
+            used BOOLEAN NOT NULL DEFAULT FALSE,
             createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             expiresAt DATETIME NOT NULL,
             INDEX password_resets_uuid_idx (uuid),
