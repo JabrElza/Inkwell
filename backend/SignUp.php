@@ -124,17 +124,18 @@ try {
         throw new RuntimeException('Unable to hash password');
     }
 
-    // Current Sprint 1 database stores these four account fields.
     $statement = $database->prepare(
-        'INSERT INTO users (uuid, email, username, password)
-         VALUES (:uuid, :email, :username, :password)'
+           'INSERT INTO users (uuid, email, username, password, firstName, lastName)
+            VALUES (:uuid, :email, :username, :password, :firstName, :lastName)'
     );
 
     $statement->execute([
         ':uuid' => $uuid,
         ':email' => $email,
         ':username' => $username,
-        ':password' => $hashedPassword
+        ':password' => $hashedPassword,
+        ':firstName' => $firstName,
+        ':lastName' => $lastName
     ]);
 
     /*
