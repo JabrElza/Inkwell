@@ -41,6 +41,19 @@ try {
     );
 
     $database->exec(
+        'CREATE TABLE IF NOT EXISTS passwordResets (
+            resetId INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            uuid CHAR(36) NOT NULL,
+            resetToken CHAR(64) NOT NULL UNIQUE,
+            used BOOLEAN NOT NULL DEFAULT FALSE,
+            createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            expiresAt DATETIME NOT NULL,
+            INDEX password_resets_uuid_idx (uuid),
+            INDEX password_resets_expiration_idx (expiresAt)
+        ) ENGINE=InnoDB'
+    );
+
+    $database->exec(
         "CREATE TABLE IF NOT EXISTS stories (
             storyId INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
             createdBy CHAR(36) NOT NULL,
@@ -89,6 +102,8 @@ try {
     foreach ($existingUuids as $existingUuid) {
         $database->prepare('DELETE FROM sessions WHERE uuid = :uuid')
             ->execute([':uuid' => $existingUuid]);
+        $database->prepare('DELETE FROM passwordResets WHERE uuid = :uuid')
+            ->execute([':uuid' => $existingUuid]);
         $database->prepare('DELETE FROM profiles WHERE uuid = :uuid')
             ->execute([':uuid' => $existingUuid]);
         $database->prepare(
@@ -135,7 +150,6 @@ try {
         ['Meridian', 'published'],
         ['New story idea', 'draft'],
     ];
-    $storyIds = [];
     $insertStory = $database->prepare(
         'INSERT INTO stories (createdBy, storyTitle, status)
          VALUES (:createdBy, :storyTitle, :status)'
@@ -147,19 +161,7 @@ try {
             ':storyTitle' => $storyTitle,
             ':status' => $status,
         ]);
-        $storyIds[$storyTitle] = (int)$database->lastInsertId();
     }
-
-    $database->prepare(
-        'INSERT INTO chapters (storyId, chapterNum, chapterTitle, chapterBody, status)
-         VALUES (:storyId, :chapterNum, :chapterTitle, :chapterBody, :status)'
-    )->execute([
-        ':storyId' => $storyIds['The Hollow Crown'],
-        ':chapterNum' => 1,
-        ':chapterTitle' => 'The Last Morning',
-        ':chapterBody' => '<p>The morning they stripped Mira Vael of her crown, it rained.</p>',
-        ':status' => 'published',
-    ]);
 
     $database->commit();
     sendTextResponse(['success : true']);
