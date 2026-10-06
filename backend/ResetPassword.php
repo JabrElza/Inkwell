@@ -14,13 +14,27 @@ try {
     if ($method === 'GET') {
         $token = isset($_GET['token']) && is_string($_GET['token']) ? trim($_GET['token']) : '';
 
-        // Emailed link: stash the token in a cookie and hand off to the frontend page.
+        // Emailed link: stash the token in a cookie so the follow-up POST can identify the request.
         if ($token !== '') {
+            $state = 'none';
             if (preg_match('/^[a-f0-9]{64}$/', $token)) {
                 setResetCookie($token);
+                $state = getResetTokenState($database, $token);
             }
-            header('Location: ' . getSiteBaseUrl() . 'reset-password');
-            exit;
+
+            // A browser following the emailed link lands on the app's reset page, which
+            // shows the form (valid token) or the expired notice. API clients get text.
+            if (str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'text/html')) {
+                sendNoCacheHeaders();
+                header('Location: ' . getSiteBaseUrl() . '#/reset-password');
+                exit;
+            }
+
+            if ($state === 'valid') {
+                sendTextResponse(['success : true']);
+            }
+
+            sendTextResponse(['success : false', 'error : This reset link is invalid or has expired']);
         }
 
         // Frontend status check for the token currently held in the browser.
