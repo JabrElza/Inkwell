@@ -34,3 +34,22 @@ export async function getStory(storyId) {
 export async function getChapter(chapterId) {
   return fetchPublishedResource('GetChapter', 'chapterId', chapterId, 'chapter')
 }
+
+export async function getEditorChapters(storyId) {
+  const query = new URLSearchParams({
+    storyId: String(storyId),
+  })
+
+  const response = await fetch(`backend/GetChapters.php?${query}`, {
+    credentials: 'include',
+    cache: 'no-store',
+  })
+
+  const data = await response.json()
+
+  if (!response.ok || data.success !== true || !Array.isArray(data.chapters)) {
+    throw new Error(data.error || 'Unable to load chapters')
+  }
+
+  return data.chapters
+}
