@@ -150,7 +150,6 @@ try {
         ['Meridian', 'published'],
         ['New story idea', 'draft'],
     ];
-    $storyIds = [];
     $insertStory = $database->prepare(
         'INSERT INTO stories (createdBy, storyTitle, status)
          VALUES (:createdBy, :storyTitle, :status)'
@@ -162,19 +161,7 @@ try {
             ':storyTitle' => $storyTitle,
             ':status' => $status,
         ]);
-        $storyIds[$storyTitle] = (int)$database->lastInsertId();
     }
-
-    $database->prepare(
-        'INSERT INTO chapters (storyId, chapterNum, chapterTitle, chapterBody, status)
-         VALUES (:storyId, :chapterNum, :chapterTitle, :chapterBody, :status)'
-    )->execute([
-        ':storyId' => $storyIds['The Hollow Crown'],
-        ':chapterNum' => 1,
-        ':chapterTitle' => 'The Last Morning',
-        ':chapterBody' => '<p>The morning they stripped Mira Vael of her crown, it rained.</p>',
-        ':status' => 'published',
-    ]);
 
     $database->commit();
     sendTextResponse(['success : true']);

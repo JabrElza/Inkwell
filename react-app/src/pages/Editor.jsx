@@ -1,4 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { getEditorChapters } from '../lib/storyRepository.js';
 
 const GENRES = [
   'Fantasy',
@@ -50,33 +52,21 @@ const SUGGESTIONS = [
   },
 ];
 
-const INITIAL_CHAPTERS = [
-  {
-    id: 1,
-    title: 'The Last Morning',
-    content: `<p>The morning they stripped Mira Vael of her crown, it rained.</p>
 
-<p>She had expected silence — the theatrical hush of a court that had rehearsed its betrayal so well it performed it without applause. Instead, the rain drummed against the great windows in long, indifferent curtains, as though the sky had simply had somewhere better to be.</p>
-
-<p>Lord Theron read the charges in a voice that had clearly been practised. Conspiracy. Regicide by proxy. The misuse of the Seventh Seal — a law so old that Mira had not known it still existed until the moment it was levelled at her.</p>`,
-  },
-  {
-    id: 2,
-    title: 'What the Mirror Kept',
-    content: `<p>Calla, her chancellor of eight years, stood with her hands clasped at the level of her waist. She was studying the middle distance. It was a diplomat's pose — the kind that meant: I see nothing, I hear nothing, and I will remember even less.</p>
-
-<p>Sael, her general, had chosen a spot near the door. He was watching Mira, which was worse than not watching her. His expression was the one he wore after a battle he had won at a cost he had not yet calculated.</p>`,
-  },
-];
 
 export default function Editor() {
+  const [searchParams] = useSearchParams();
+  const storyId = searchParams.get('storyId');
+
   const [title, setTitle] = useState('The Hollow Crown');
   const [description, setDescription] = useState(
     'A dethroned queen, a false king, and a war fought entirely in whispers.'
   );
   const [genre, setGenre] = useState('Fantasy');
-  const [chapters, setChapters] = useState(INITIAL_CHAPTERS);
-  const [activeChapter, setActiveChapter] = useState(1);
+  const [chapters, setChapters] = useState([]);
+  const [activeChapter, setActiveChapter] = useState(null);
+  const [chaptersLoading, setChaptersLoading] = useState(true);
+  const [chaptersError, setChaptersError] = useState('');
   const [saveStatus, setSaveStatus] = useState('unsaved');
   const [saveError, setSaveError] = useState('');
   const [suggestions, setSuggestions] = useState(SUGGESTIONS);
@@ -87,6 +77,68 @@ export default function Editor() {
   const [showPreview, setShowPreview] = useState(false);
 
   const editorRef = useRef(null);
+
+  useEffect(() => {
+  let cancelled = false;
+
+  async function loadChapters() {
+    if (!storyId) {
+      setChapters([]);
+      setActiveChapter(null);
+      setChaptersLoading(false);
+      setChaptersError('Open the editor with a story ID.');
+      return;
+    }
+
+    setChaptersLoading(true);
+    setChaptersError('');
+
+    try {
+      const loadedChapters = await getEditorChapters(storyId);
+
+      if (cancelled) return;
+
+      const formattedChapters = loadedChapters.map(chapter => ({
+        id: chapter.chapterId,
+        chapterNum: chapter.chapterNum,
+        title: chapter.chapterTitle,
+        content: chapter.chapterBody ?? '',
+        status: chapter.status,
+        isTemporary: false,
+      }));
+
+      setChapters(formattedChapters);
+
+      setActiveChapter(
+        formattedChapters.length > 0
+          ? formattedChapters[0].id
+          : null
+      );
+    } catch (error) {
+      if (cancelled) return;
+
+      console.error('Load chapters error:', error);
+
+      setChapters([]);
+      setActiveChapter(null);
+      setChaptersError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to load chapters.'
+      );
+    } finally {
+      if (!cancelled) {
+        setChaptersLoading(false);
+      }
+    }
+  }
+
+  loadChapters();
+
+  return () => {
+    cancelled = true;
+  };
+}, [storyId]);
 
   const chapter = chapters.find(c => c.id === activeChapter);
 
@@ -123,21 +175,30 @@ export default function Editor() {
   };
 
   const addChapter = () => {
-    const newId = Math.max(...chapters.map(c => c.id)) + 1;
+  const highestChapterNumber = chapters.reduce(
+    (highest, current) =>
+      Math.max(highest, current.chapterNum ?? 0),
+    0
+  );
 
-    setChapters(prev => [
-      ...prev,
-      {
-        id: newId,
-        title: `Chapter ${newId}`,
-        content: '',
-      },
-    ]);
+  const nextChapterNumber = highestChapterNumber + 1;
 
-    setActiveChapter(newId);
-    setSaveStatus('unsaved');
-    setSaveError('');
+  const temporaryId = `new-${Date.now()}`;
+
+  const newChapter = {
+    id: temporaryId,
+    chapterNum: nextChapterNumber,
+    title: `Chapter ${nextChapterNumber}`,
+    content: '',
+    status: 'draft',
+    isTemporary: true,
   };
+
+  setChapters(prev => [...prev, newChapter]);
+  setActiveChapter(temporaryId);
+  setSaveStatus('unsaved');
+  setSaveError('');
+};
 
   const getPlainText = html => {
     const temp = document.createElement('div');
@@ -474,8 +535,11 @@ export default function Editor() {
                 </p>
 
                 <button
+                  type="button"
                   onClick={addChapter}
-                  className="w-5 h-5 rounded flex items-center justify-center"
+                  disabled={chaptersLoading || !storyId}
+                  aria-label="Add chapter"
+                  className="w-5 h-5 rounded flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                   style={{
                     background: 'var(--primary)',
                     color: 'var(--primary-foreground)',
@@ -495,6 +559,35 @@ export default function Editor() {
                   </svg>
                 </button>
               </div>
+              {chaptersLoading && (
+  <p
+    className="px-4 py-3 text-xs"
+    style={{ color: 'var(--muted-foreground)' }}
+  >
+    Loading chapters…
+  </p>
+)}
+
+{!chaptersLoading && chaptersError && (
+  <p
+    className="px-4 py-3 text-xs"
+    style={{ color: '#ef4444' }}
+  >
+    {chaptersError}
+  </p>
+)}
+
+{!chaptersLoading &&
+  !chaptersError &&
+  chapters.length === 0 && (
+    <p
+      className="px-4 py-3 text-xs"
+      style={{ color: 'var(--muted-foreground)' }}
+    >
+      No chapters yet. Click + to add Chapter 1.
+    </p>
+  )}
+
 
               {chapters.map(ch => (
                 <button
@@ -523,7 +616,7 @@ export default function Editor() {
                           : 'var(--muted-foreground)',
                     }}
                   >
-                    {ch.id}
+                    {ch.chapterNum}
                   </span>
 
                   <span className="truncate font-medium">{ch.title}</span>
