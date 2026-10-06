@@ -13,7 +13,7 @@
   --muted-foreground: #5a6b78;
   --border: #d8ecc0;
   --danger: #c73e3e;
-  --warning: #a87400;
+  --warning: #f5b800;
   --danger-bg: #fbe9e9;
   --radius: 12px;
   --surface-purple: #E5CCF5;
@@ -43,7 +43,7 @@
   --border: #4c515c;
   --surface-purple: #463b52;
   --surface-yellow: #35382d;
-  --warning: #f2c230;
+  --warning: #ffd100;
   color-scheme: dark;
 }
 
