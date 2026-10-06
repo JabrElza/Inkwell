@@ -35,6 +35,10 @@ export async function getChapter(chapterId) {
   return fetchPublishedResource('GetChapter', 'chapterId', chapterId, 'chapter')
 }
 
+export async function getTableOfContents(storyId) {
+  return fetchPublishedResource('TableOfContents', 'storyId', storyId, 'chapters')
+}
+
 export async function getEditorChapters(storyId) {
   const query = new URLSearchParams({
     storyId: String(storyId),
