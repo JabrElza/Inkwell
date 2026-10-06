@@ -9,8 +9,8 @@ export async function getProfile() {
   return data
 }
 
-export async function updateDescription(description) {
-  const body = new URLSearchParams({ description })
+export async function updateProfile({ description, email }) {
+  const body = new URLSearchParams({ description, email })
   const response = await fetch('backend/ChangeProfile.php', {
     method: 'POST',
     credentials: 'include',
@@ -19,7 +19,7 @@ export async function updateDescription(description) {
   const data = await response.json()
 
   if (!response.ok || data.success !== true) {
-    throw new Error(data.error || 'Unable to update description')
+    throw new Error(data.error || 'Unable to update profile')
   }
 
   return true
