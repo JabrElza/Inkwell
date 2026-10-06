@@ -87,6 +87,16 @@ export default function StoryView() {
   const blocks = useMemo(() => readableBlocks(chapter?.chapterBody), [chapter?.chapterBody])
   const chapters = story?.chapters ?? []
   const chapterIndex = chapters.findIndex((item) => item.chapterId === selectedChapterId)
+  const hasPreviousChapter = chapterIndex > 0
+  const hasNextChapter = chapterIndex >= 0 && chapterIndex < chapters.length - 1
+
+  function goToPreviousChapter() {
+    if (hasPreviousChapter) setSelectedChapterId(chapters[chapterIndex - 1].chapterId)
+  }
+
+  function goToNextChapter() {
+    if (hasNextChapter) setSelectedChapterId(chapters[chapterIndex + 1].chapterId)
+  }
 
   if (storyStatus === 'loading') {
     return <p className="mx-auto w-full max-w-4xl px-5 py-10 text-muted-foreground">Loading story…</p>
@@ -196,7 +206,29 @@ export default function StoryView() {
             </div>
           )}
 
-          <div className="mt-4 rounded-xl border border-border bg-card p-5 sm:p-6">
+          <div className={`relative mt-4 rounded-xl border border-border bg-card p-5 sm:p-6 ${chapters.length > 1 ? 'px-16 sm:px-20' : ''}`}>
+            {hasPreviousChapter && (
+              <button
+                type="button"
+                aria-label="Previous chapter"
+                title="Previous chapter"
+                onClick={goToPreviousChapter}
+                className="group absolute inset-y-0 left-0 flex w-12 items-center justify-center rounded-l-xl border-r border-transparent text-muted-foreground hover:border-border hover:bg-muted hover:text-foreground focus-visible:border-border focus-visible:bg-muted focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-14"
+              >
+                <span aria-hidden="true" className="text-2xl opacity-50 group-hover:opacity-100 group-focus-visible:opacity-100">‹</span>
+              </button>
+            )}
+            {hasNextChapter && (
+              <button
+                type="button"
+                aria-label="Next chapter"
+                title="Next chapter"
+                onClick={goToNextChapter}
+                className="group absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl border-l border-transparent text-muted-foreground hover:border-border hover:bg-muted hover:text-foreground focus-visible:border-border focus-visible:bg-muted focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-14"
+              >
+                <span aria-hidden="true" className="text-2xl opacity-50 group-hover:opacity-100 group-focus-visible:opacity-100">›</span>
+              </button>
+            )}
             <h2 className="text-lg">Chapter {chapters[chapterIndex]?.chapterNum}: {chapters[chapterIndex]?.chapterTitle}</h2>
             {chapterStatus === 'loading' ? (
             <p className="mt-5 text-muted-foreground">Loading chapter…</p>
@@ -223,8 +255,8 @@ export default function StoryView() {
             <div className="mt-5 flex items-center justify-between gap-3">
               <button
                 type="button"
-                disabled={chapterIndex <= 0}
-                onClick={() => setSelectedChapterId(chapters[chapterIndex - 1].chapterId)}
+                disabled={!hasPreviousChapter}
+                onClick={goToPreviousChapter}
                 className="rounded-md border border-border px-4 py-2 text-sm font-medium disabled:opacity-40"
               >
                 Previous
@@ -232,8 +264,8 @@ export default function StoryView() {
               <span className="text-xs text-muted-foreground">{chapterIndex + 1} / {chapters.length}</span>
               <button
                 type="button"
-                disabled={chapterIndex >= chapters.length - 1}
-                onClick={() => setSelectedChapterId(chapters[chapterIndex + 1].chapterId)}
+                disabled={!hasNextChapter}
+                onClick={goToNextChapter}
                 className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40"
               >
                 Next
