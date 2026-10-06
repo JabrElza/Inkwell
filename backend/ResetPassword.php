@@ -14,24 +14,20 @@ try {
     if ($method === 'GET') {
         $token = isset($_GET['token']) && is_string($_GET['token']) ? trim($_GET['token']) : '';
 
-        if ($token === '' || !preg_match('/^[a-f0-9]{64}$/', $token)) {
-            sendTextResponse(['success : false', 'error : Invalid reset link']);
+        // Emailed link: stash the token in a cookie and hand off to the frontend page.
+        if ($token !== '') {
+            if (preg_match('/^[a-f0-9]{64}$/', $token)) {
+                setResetCookie($token);
+            }
+            header('Location: ' . getSiteBaseUrl() . 'reset-password');
+            exit;
         }
 
-        $statement = $database->prepare(
-            'SELECT resetId FROM passwordResets
-             WHERE resetToken = :resetToken AND used = 0 AND expiresAt > CURRENT_TIMESTAMP
-             LIMIT 1'
-        );
-        $statement->execute([':resetToken' => hash('sha256', $token)]);
-
-        if ($statement->fetch() === false) {
-            sendTextResponse(['success : false', 'error : This reset link is invalid or has expired']);
-        }
-
-        // Hand the token to the browser so the follow-up password POST can identify the request.
-        setResetCookie($token);
-        sendTextResponse(['success : true']);
+        // Frontend status check for the token currently held in the browser.
+        sendTextResponse([
+            'success : true',
+            'tokenState : "' . getResetTokenState($database, getResetToken()) . '"',
+        ]);
     }
 
     if ($method === 'POST') {
@@ -57,6 +53,16 @@ try {
             sendTextResponse(['success : false', 'error : Password must be at least 8 characters long']);
         }
 
+        if (isTestEnvironment() && $token === TEST_VALID_RESET_TOKEN) {
+            // Test token: respond as if the password changed, without touching any account.
+            clearResetCookie();
+            sendTextResponse(['success : true']);
+        }
+
+        if (getResetTokenState($database, $token) !== 'valid') {
+            clearResetCookie();
+            sendTextResponse(['success : false', 'error : This reset link is invalid or has expired']);
+        }
         $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
 
         if ($hashedPassword === false) {

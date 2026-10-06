@@ -1,11 +1,23 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
 import { signIn } from '../lib/api.js'
 
 export default function SignIn() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { refresh } = useAuth()
+  const [showPasswordChanged, setShowPasswordChanged] = useState(Boolean(location.state?.passwordChanged))
+
+  useEffect(() => {
+    if (!location.state?.passwordChanged) return undefined
+    // Drop the navigation state so a refresh doesn't show the notice again.
+    window.history.replaceState({ ...window.history.state, usr: null }, '')
+    const timer = setTimeout(() => setShowPasswordChanged(false), 2000)
+    return () => clearTimeout(timer)
+    // Mount-only: the notice is driven by the state present on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -39,6 +51,14 @@ export default function SignIn() {
 
   return (
     <div className="flex flex-1 min-h-full bg-background">
+      {showPasswordChanged && (
+        <div
+          role="status"
+          className="fixed top-4 right-4 z-50 rounded-xl px-4 py-3 text-sm font-medium shadow-lg bg-primary text-primary-foreground"
+        >
+          Password changed successfully
+        </div>
+      )}
       {/* Left panel — decorative, matches Figma design */}
       <div className="hidden lg:flex flex-col justify-between w-1/2 p-12 relative overflow-hidden bg-surface-purple">
         <span className="relative z-10 font-serif text-2xl font-bold tracking-tight text-foreground">

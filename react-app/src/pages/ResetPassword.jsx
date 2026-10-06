@@ -1,188 +1,148 @@
-﻿import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react'
+import { Navigate, useNavigate } from 'react-router-dom'
+import { fetchResetTokenState, resetPassword } from '../lib/api.js'
+import AuthShell, { BackToSignIn, FieldError } from '../components/AuthShell.jsx'
+import { inputClass, submitClass } from '../components/authFormStyles.js'
+
+function validatePassword(password) {
+  if (!password) return { level: 'warning', message: 'Please enter a password' }
+  if (password.length < 8) return { level: 'danger', message: 'Please enter a password at least 8 characters long' }
+  if (password.length >= 255) return { level: 'danger', message: 'Please enter a password shorter than 255 characters' }
+  return null
+}
+
+function validateConfirm(password, confirmPassword) {
+  if (!confirmPassword) return { level: 'warning', message: 'Please re-enter the password for confirmation' }
+  if (confirmPassword !== password) return { level: 'danger', message: 'Please enter a matching password' }
+  return null
+}
 
 export default function ResetPassword() {
-  const navigate = useNavigate();
-  const onNavigate = page => navigate(page === 'signin' ? '/sign-in' : '/');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const navigate = useNavigate()
+  const [tokenState, setTokenState] = useState('loading')
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [formError, setFormError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
+  useEffect(() => {
+    let cancelled = false
+    fetchResetTokenState()
+      .then((state) => { if (!cancelled) setTokenState(state) })
+      .catch(() => { if (!cancelled) setTokenState('none') })
+    return () => { cancelled = true }
+  }, [])
 
-    if (password !== confirmPassword) return;
+  const passwordError = validatePassword(password)
+  const confirmError = validateConfirm(password, confirmPassword)
 
-    onNavigate('signin');
-  };
+  async function handleSubmit(event) {
+    event.preventDefault()
+    if (passwordError || confirmError || submitting) return
 
-  const passwordsDoNotMatch =
-    confirmPassword.length > 0 && password !== confirmPassword;
+    setSubmitting(true)
+    setFormError('')
+    try {
+      const result = await resetPassword(password, confirmPassword)
+      if (result.success) {
+        navigate('/sign-in', { replace: true, state: { passwordChanged: true } })
+      } else {
+        // The token may have just been consumed or expired.
+        const state = await fetchResetTokenState()
+        if (state === 'valid') setFormError(result.error || 'Unable to reset your password. Please try again.')
+        else setTokenState(state)
+      }
+    } catch {
+      setFormError('Unable to reset your password. Please try again.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  if (tokenState === 'loading') return null
+  if (tokenState === 'none') return <Navigate to="/404" replace />
 
   return (
-    <div className="min-h-screen flex" style={{ background: 'var(--background)' }}>
-      {/* Left panel â€” decorative */}
-      <div
-        className="hidden lg:flex flex-col justify-between w-1/2 p-12 relative overflow-hidden"
-        style={{ background: 'var(--surface-purple)' }}
-      >
-        <div className="relative z-10">
+    <AuthShell
+      quote="A fresh chapter starts with a secure account."
+      blurb="Choose a new password and get back to the stories waiting for you."
+    >
+      {tokenState === 'invalid' ? (
+        <div className="space-y-6">
+          <h1 className="text-3xl font-semibold">Link expired</h1>
+          <p className="text-muted-foreground">
+            This token has either expired or been used already. Try sending another request to reset your password.
+          </p>
           <button
             type="button"
-            onClick={() => onNavigate('landing')}
-            className="text-2xl font-bold tracking-tight"
-            style={{ fontFamily: 'Fraunces, serif', color: 'var(--foreground)' }}
+            onClick={() => navigate('/forgot-password')}
+            className="w-full py-3 rounded-xl font-semibold text-sm transition-all hover:opacity-90 active:scale-[0.98] bg-primary text-primary-foreground"
           >
-            inkwell
+            Send another request
           </button>
         </div>
-        <div className="relative z-10 space-y-6">
-          <blockquote
-            className="text-4xl font-semibold leading-tight"
-            style={{ fontFamily: 'Fraunces, serif', color: 'var(--foreground)' }}
-          >
-            "A fresh chapter starts with a secure account."
-          </blockquote>
-          <p className="text-base" style={{ color: 'var(--muted-foreground)' }}>
-            Choose a new password and get back to the stories waiting for you.
-          </p>
-        </div>
-        <div
-          className="absolute -bottom-24 -right-24 w-80 h-80 rounded-full opacity-40"
-          style={{ background: 'var(--primary)' }}
-        />
-        <div
-          className="absolute top-24 -right-12 w-48 h-48 rounded-full opacity-25"
-          style={{ background: 'var(--surface-yellow)' }}
-        />
-      </div>
-
-      {/* Right panel â€” form */}
-      <div className="flex-1 flex items-center justify-center p-8">
-        <div className="w-full max-w-md space-y-8">
-          <div className="lg:hidden text-center">
-            <button
-              type="button"
-              onClick={() => onNavigate('landing')}
-              className="text-3xl font-bold"
-              style={{ fontFamily: 'Fraunces, serif', color: 'var(--foreground)' }}
-            >
-              inkwell
-            </button>
-          </div>
-
+      ) : (
+        <>
           <div className="space-y-2">
-            <h1
-              className="text-3xl font-semibold"
-              style={{ fontFamily: 'Fraunces, serif', color: 'var(--foreground)' }}
-            >
-              Reset Password
-            </h1>
-            <p style={{ color: 'var(--muted-foreground)' }}>
-              Enter and confirm your new password below.
-            </p>
+            <h1 className="text-3xl font-semibold">Reset Password</h1>
+            <p className="text-muted-foreground">Enter and confirm your new password below.</p>
           </div>
 
-          <form className="space-y-5" onSubmit={handleSubmit}>
+          <form className="space-y-5" noValidate onSubmit={handleSubmit}>
+            {formError && (
+              <p className="rounded-lg px-3.5 py-2.5 text-sm bg-danger-bg text-danger" role="alert">
+                {formError}
+              </p>
+            )}
+
             <div className="space-y-1.5">
-              <label
-                htmlFor="reset-password"
-                className="text-sm font-medium"
-                style={{ color: 'var(--foreground)' }}
-              >
+              <label htmlFor="reset-password" className="text-sm font-medium text-foreground">
                 Password
               </label>
               <input
                 id="reset-password"
                 type="password"
                 value={password}
-                onChange={event => setPassword(event.target.value)}
-                placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="••••••••"
                 autoComplete="new-password"
-                minLength={8}
-                required
-                className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all"
-                style={{
-                  background: 'var(--card)',
-                  border: '1.5px solid var(--border)',
-                  color: 'var(--foreground)',
-                }}
-                onFocus={event => (event.target.style.borderColor = 'var(--primary)')}
-                onBlur={event => (event.target.style.borderColor = 'var(--border)')}
+                aria-invalid={Boolean(passwordError)}
+                aria-describedby={passwordError ? 'reset-password-error' : undefined}
+                className={inputClass(passwordError)}
               />
+              <FieldError id="reset-password-error" error={passwordError} />
             </div>
 
             <div className="space-y-1.5">
-              <label
-                htmlFor="confirm-password"
-                className="text-sm font-medium"
-                style={{ color: 'var(--foreground)' }}
-              >
+              <label htmlFor="confirm-password" className="text-sm font-medium text-foreground">
                 Confirm Password
               </label>
               <input
                 id="confirm-password"
                 type="password"
                 value={confirmPassword}
-                onChange={event => setConfirmPassword(event.target.value)}
-                placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                placeholder="••••••••"
                 autoComplete="new-password"
-                minLength={8}
-                required
-                aria-invalid={passwordsDoNotMatch}
-                aria-describedby={passwordsDoNotMatch ? 'password-match-error' : undefined}
-                className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all"
-                style={{
-                  background: 'var(--card)',
-                  border: `1.5px solid ${
-                    passwordsDoNotMatch ? 'var(--muted-foreground)' : 'var(--border)'
-                  }`,
-                  color: 'var(--foreground)',
-                }}
-                onFocus={event => {
-                  if (!passwordsDoNotMatch) {
-                    event.target.style.borderColor = 'var(--primary)';
-                  }
-                }}
-                onBlur={event => {
-                  if (!passwordsDoNotMatch) {
-                    event.target.style.borderColor = 'var(--border)';
-                  }
-                }}
+                aria-invalid={Boolean(confirmError)}
+                aria-describedby={confirmError ? 'confirm-password-error' : undefined}
+                className={inputClass(confirmError)}
               />
-              {passwordsDoNotMatch && (
-                <p
-                  id="password-match-error"
-                  className="text-xs"
-                  style={{ color: 'var(--muted-foreground)' }}
-                >
-                  Passwords do not match.
-                </p>
-              )}
+              <FieldError id="confirm-password-error" error={confirmError} />
             </div>
 
             <button
               type="submit"
-              className="w-full py-3 rounded-xl font-semibold text-sm transition-all hover:opacity-90 active:scale-[0.98]"
-              style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}
+              disabled={Boolean(passwordError || confirmError) || submitting}
+              className={submitClass}
             >
-              Reset Password
+              {submitting ? 'Resetting…' : 'Reset Password'}
             </button>
           </form>
 
-          <p className="text-center text-sm" style={{ color: 'var(--muted-foreground)' }}>
-            Remember your password?{' '}
-            <button
-              type="button"
-              onClick={() => onNavigate('signin')}
-              className="font-semibold hover:underline"
-              style={{ color: 'var(--foreground)' }}
-            >
-              Sign in
-            </button>
-          </p>
-        </div>
-      </div>
-    </div>
-  );
+          <BackToSignIn />
+        </>
+      )}
+    </AuthShell>
+  )
 }
-

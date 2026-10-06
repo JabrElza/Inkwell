@@ -1,4 +1,4 @@
-﻿import { Route, Routes, Navigate } from 'react-router-dom'
+import { Route, Routes, Navigate } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext.jsx'
 import { GuestOnlyRoute, AuthOnlyRoute } from './components/RouteGuards.jsx'
 import Layout from './components/Layout.jsx'
@@ -92,8 +92,8 @@ export default function App() {
             </AuthOnlyRoute>
           )}
         />
-          <Route path="/forgot-password" element={<GuestOnlyRoute><ForgotPassword /></GuestOnlyRoute>} />
-          <Route path="/reset-password" element={<GuestOnlyRoute><ResetPassword /></GuestOnlyRoute>} />
+          <Route path="/forgot-password" element={<GuestOnlyRoute redirectTo="/404"><ForgotPassword /></GuestOnlyRoute>} />
+          <Route path="/reset-password" element={<GuestOnlyRoute redirectTo="/404"><ResetPassword /></GuestOnlyRoute>} />
           <Route path="/404" element={<NotFound />} />
           <Route path="*" element={<Navigate to="/404" replace />} />
         </Route>
