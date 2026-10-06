@@ -75,3 +75,40 @@ export async function signUp(
     error: typeof data.error === 'string' ? data.error : null,
   }
 }
+
+function postForm(url, fields) {
+  return fetch(url, {
+    method: 'POST',
+    credentials: 'include',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(fields),
+  })
+}
+
+async function parseResult(response) {
+  const data = parseTextResponse(await response.text())
+  return {
+    success: data.success === true,
+    error: typeof data.error === 'string' ? data.error : null,
+  }
+}
+
+// backend/RequestPasswordReset.php expects a POST with the form-encoded `email` field.
+export async function requestPasswordReset(email) {
+  return parseResult(await postForm('backend/RequestPasswordReset.php', { email }))
+}
+
+// GET backend/ResetPassword.php reports whether the browser holds no, a valid, or an invalid reset token.
+export async function fetchResetTokenState() {
+  const response = await fetch('backend/ResetPassword.php', { credentials: 'include', cache: 'no-store' })
+  const data = parseTextResponse(await response.text())
+  return data.tokenState === 'valid' || data.tokenState === 'invalid' ? data.tokenState : 'none'
+}
+
+// POST backend/ResetPassword.php expects form-encoded `password` and `confirm_password` fields.
+export async function resetPassword(password, confirmPassword) {
+  return parseResult(
+    await postForm('backend/ResetPassword.php', { password, confirm_password: confirmPassword })
+  )
+}

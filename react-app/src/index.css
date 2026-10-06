@@ -13,6 +13,7 @@
   --muted-foreground: #5a6b78;
   --border: #d8ecc0;
   --danger: #c73e3e;
+  --warning: #d49200;
   --danger-bg: #fbe9e9;
   --radius: 12px;
   --surface-purple: #E5CCF5;
@@ -42,6 +43,7 @@
   --border: #4c515c;
   --surface-purple: #463b52;
   --surface-yellow: #35382d;
+  --warning: #ffd100;
   color-scheme: dark;
 }
 
@@ -59,6 +61,7 @@
   --color-border: var(--border);
   --color-danger: var(--danger);
   --color-danger-bg: var(--danger-bg);
+  --color-warning: var(--warning);
   --color-surface-purple: var(--surface-purple);
   --color-surface-yellow: var(--surface-yellow);
   --radius-lg: var(--radius);
@@ -128,4 +131,40 @@ select {
 .reader-prose blockquote {
   border-left: 3px solid var(--border);
   padding-left: 1rem;
+}
+/* Motion for the password recovery pages and flash messages; disabled for reduced-motion users. */
+@keyframes aha-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes aha-error-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes aha-toast-in {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes aha-toast-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateX(24px); }
+}
+@keyframes aha-spin {
+  to { transform: rotate(360deg); }
+}
+
+.aha-spinner {
+  animation: aha-spin 700ms linear infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .aha-stagger > * {
+    animation: aha-rise 320ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  }
+  .aha-stagger > :nth-child(2) { animation-delay: 60ms; }
+  .aha-stagger > :nth-child(3) { animation-delay: 120ms; }
+  .aha-stagger > :nth-child(4) { animation-delay: 180ms; }
+  .aha-error { animation: aha-error-in 180ms ease-out both; }
+  .aha-toast { animation: aha-toast-in 250ms ease-out both; }
+  .aha-toast-out { animation: aha-toast-out 250ms ease-in both; }
 }
