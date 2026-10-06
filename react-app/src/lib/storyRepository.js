@@ -34,3 +34,7 @@ export async function getStory(storyId) {
 export async function getChapter(chapterId) {
   return fetchPublishedResource('GetChapter', 'chapterId', chapterId, 'chapter')
 }
+
+export async function getTableOfContents(storyId) {
+  return fetchPublishedResource('TableOfContents', 'storyId', storyId, 'chapters')
+}
