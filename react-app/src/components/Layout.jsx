@@ -8,7 +8,7 @@ const NAV_LINKS = [
   { to: '/search', label: 'Search' },
   { to: '/messages', label: 'Messages' },
   { to: '/write', label: 'Write' },
-
+  { to: '/profile', label: 'Profile' },
 ]
 
 export default function Layout() {
