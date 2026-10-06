@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 
 // Shared two-panel layout used by the password recovery pages.
-export default function AuthShell({ accent = 'bg-surface-purple', quote, blurb, children }) {
+export default function AuthShell({ accent = 'bg-surface-purple', quote, blurb, leaving = false, children }) {
   return (
     <div className="flex flex-1 min-h-full bg-background">
       <div className={`hidden lg:flex flex-col justify-between w-1/2 p-12 relative overflow-hidden ${accent}`}>
@@ -18,7 +18,9 @@ export default function AuthShell({ accent = 'bg-surface-purple', quote, blurb, 
 
       <div className="flex-1 relative flex items-center justify-center p-8">
         <span className="lg:hidden absolute top-6 left-6 font-serif text-2xl font-bold text-foreground">inkwell</span>
-        <div className="w-full max-w-md space-y-8">{children}</div>
+        <div className={`aha-stagger w-full max-w-md space-y-8 transition-opacity duration-200 ease-in ${leaving ? 'opacity-0' : 'opacity-100'}`}>
+          {children}
+        </div>
       </div>
     </div>
   )
@@ -27,9 +29,17 @@ export default function AuthShell({ accent = 'bg-surface-purple', quote, blurb, 
 export function FieldError({ id, error }) {
   if (!error) return null
   return (
-    <p id={id} className={`text-xs ${error.level === 'warning' ? 'text-warning' : 'text-danger'}`}>
+    <p id={id} key={error.message} className={`aha-error text-xs ${error.level === 'warning' ? 'text-warning' : 'text-danger'}`}>
       {error.message}
     </p>
+  )
+}
+
+export function Spinner() {
+  return (
+    <svg aria-hidden="true" className="aha-spinner" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+      <path d="M12 3a9 9 0 1 0 9 9" />
+    </svg>
   )
 }
 

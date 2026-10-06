@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { fetchResetTokenState, resetPassword } from '../lib/api.js'
-import AuthShell, { BackToSignIn, FieldError } from '../components/AuthShell.jsx'
+import AuthShell, { BackToSignIn, FieldError, Spinner } from '../components/AuthShell.jsx'
+import useSettledError from '../components/useSettledError.js'
+import { sleep, withMinDelay } from '../lib/timing.js'
 import { inputClass, submitClass } from '../components/authFormStyles.js'
 
 function validatePassword(password) {
@@ -24,6 +26,7 @@ export default function ResetPassword() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [done, setDone] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -35,6 +38,8 @@ export default function ResetPassword() {
 
   const passwordError = validatePassword(password)
   const confirmError = validateConfirm(password, confirmPassword)
+  const shownPasswordError = useSettledError(passwordError)
+  const shownConfirmError = useSettledError(confirmError)
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -43,9 +48,12 @@ export default function ResetPassword() {
     setSubmitting(true)
     setFormError('')
     try {
-      const result = await resetPassword(password, confirmPassword)
+      const result = await withMinDelay(resetPassword(password, confirmPassword))
       if (result.success) {
-        navigate('/sign-in', { replace: true, state: { passwordChanged: true } })
+        // Let the success state register before leaving the page.
+        setDone(true)
+        await sleep(600)
+        navigate('/sign-in', { replace: true, state: { flash: 'Password changed successfully' } })
       } else {
         // The token may have just been consumed or expired.
         const state = await fetchResetTokenState()
@@ -64,6 +72,7 @@ export default function ResetPassword() {
 
   return (
     <AuthShell
+      leaving={done}
       quote="A fresh chapter starts with a secure account."
       blurb="Choose a new password and get back to the stories waiting for you."
     >
@@ -76,14 +85,14 @@ export default function ResetPassword() {
           <button
             type="button"
             onClick={() => navigate('/forgot-password')}
-            className="w-full py-3 rounded-xl font-semibold text-sm transition-all hover:opacity-90 active:scale-[0.98] bg-primary text-primary-foreground"
+            className="w-full py-3 rounded-xl font-semibold text-sm transition-all duration-200 ease-out hover:opacity-90 active:scale-[0.98] bg-primary text-primary-foreground"
           >
             Send another request
           </button>
         </div>
       ) : (
         <>
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <h1 className="text-3xl font-semibold">Reset Password</h1>
             <p className="text-muted-foreground">Enter and confirm your new password below.</p>
           </div>
@@ -107,10 +116,10 @@ export default function ResetPassword() {
                 placeholder="••••••••"
                 autoComplete="new-password"
                 aria-invalid={Boolean(passwordError)}
-                aria-describedby={passwordError ? 'reset-password-error' : undefined}
-                className={inputClass(passwordError)}
+                aria-describedby={shownPasswordError ? 'reset-password-error' : undefined}
+                className={inputClass(shownPasswordError)}
               />
-              <FieldError id="reset-password-error" error={passwordError} />
+              <FieldError id="reset-password-error" error={shownPasswordError} />
             </div>
 
             <div className="space-y-1.5">
@@ -125,18 +134,19 @@ export default function ResetPassword() {
                 placeholder="••••••••"
                 autoComplete="new-password"
                 aria-invalid={Boolean(confirmError)}
-                aria-describedby={confirmError ? 'confirm-password-error' : undefined}
-                className={inputClass(confirmError)}
+                aria-describedby={shownConfirmError ? 'confirm-password-error' : undefined}
+                className={inputClass(shownConfirmError)}
               />
-              <FieldError id="confirm-password-error" error={confirmError} />
+              <FieldError id="confirm-password-error" error={shownConfirmError} />
             </div>
 
             <button
               type="submit"
-              disabled={Boolean(passwordError || confirmError) || submitting}
+              disabled={Boolean(passwordError || confirmError) || submitting || done}
               className={submitClass}
             >
-              {submitting ? 'Resetting…' : 'Reset Password'}
+              {submitting && !done && <Spinner />}
+              {done ? 'Password updated ✓' : submitting ? 'Resetting…' : 'Reset Password'}
             </button>
           </form>
 

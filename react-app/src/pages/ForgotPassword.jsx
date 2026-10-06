@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { requestPasswordReset } from '../lib/api.js'
-import AuthShell, { BackToSignIn, FieldError } from '../components/AuthShell.jsx'
+import AuthShell, { BackToSignIn, FieldError, Spinner } from '../components/AuthShell.jsx'
+import useSettledError from '../components/useSettledError.js'
+import { sleep, withMinDelay } from '../lib/timing.js'
 import { inputClass, submitClass } from '../components/authFormStyles.js'
 
 function validateEmail(email) {
@@ -17,9 +19,11 @@ export default function ForgotPassword() {
   const [email, setEmail] = useState('')
   const [submitted, setSubmitted] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [leaving, setLeaving] = useState(false)
   const [formError, setFormError] = useState('')
 
   const error = validateEmail(email)
+  const shownError = useSettledError(error)
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -29,9 +33,14 @@ export default function ForgotPassword() {
     setFormError('')
     try {
       // The result is deliberately not inspected for account existence; the backend always answers alike.
-      const result = await requestPasswordReset(email.trim())
-      if (result.success) setSubmitted(true)
-      else setFormError('Something went wrong. Please try again.')
+      const result = await withMinDelay(requestPasswordReset(email.trim()))
+      if (result.success) {
+        // Fade the form out before swapping in the confirmation.
+        setLeaving(true)
+        await sleep(200)
+        setSubmitted(true)
+        setLeaving(false)
+      } else setFormError('Something went wrong. Please try again.')
     } catch {
       setFormError('Something went wrong. Please try again.')
     } finally {
@@ -42,6 +51,7 @@ export default function ForgotPassword() {
   return (
     <AuthShell
       accent="bg-surface-yellow"
+      leaving={leaving}
       quote="Every writer forgets a password eventually."
       blurb="Don't worry — your stories are safe. We'll send you a link to get back in."
     >
@@ -54,7 +64,7 @@ export default function ForgotPassword() {
             Back to Sign In
           </Link>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <h1 className="text-3xl font-semibold">Forgot your password?</h1>
             <p className="text-muted-foreground">
               Enter the email address on your account and we&apos;ll send you a link to reset your password.
@@ -80,13 +90,14 @@ export default function ForgotPassword() {
                 placeholder="you@example.com"
                 autoComplete="email"
                 aria-invalid={Boolean(error)}
-                aria-describedby={error ? 'forgot-email-error' : undefined}
-                className={inputClass(error)}
+                aria-describedby={shownError ? 'forgot-email-error' : undefined}
+                className={inputClass(shownError)}
               />
-              <FieldError id="forgot-email-error" error={error} />
+              <FieldError id="forgot-email-error" error={shownError} />
             </div>
 
-            <button type="submit" disabled={Boolean(error) || submitting} className={submitClass}>
+            <button type="submit" disabled={Boolean(error) || submitting || leaving} className={submitClass}>
+              {submitting && <Spinner />}
               {submitting ? 'Sending…' : 'Send Reset Link'}
             </button>
           </form>
@@ -102,7 +113,7 @@ export default function ForgotPassword() {
             </svg>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <h1 className="text-3xl font-semibold">Check your inbox</h1>
             <p className="text-muted-foreground">
               If an account exists for the address below, we&apos;ve sent password reset instructions to:
@@ -123,14 +134,14 @@ export default function ForgotPassword() {
             <button
               type="button"
               onClick={() => { setSubmitted(false); setEmail('') }}
-              className="w-full py-3 rounded-xl font-medium text-sm transition-all hover:opacity-80 bg-card border-[1.5px] border-border"
+              className="w-full py-3 rounded-xl font-medium text-sm transition-all duration-200 ease-out hover:opacity-80 bg-card border-[1.5px] border-border"
             >
               Try a different email
             </button>
             <button
               type="button"
               onClick={() => navigate('/sign-in')}
-              className="w-full py-3 rounded-xl font-semibold text-sm transition-all hover:opacity-90 bg-primary text-primary-foreground"
+              className="w-full py-3 rounded-xl font-semibold text-sm transition-all duration-200 ease-out hover:opacity-90 bg-primary text-primary-foreground"
             >
               Back to Sign In
             </button>
