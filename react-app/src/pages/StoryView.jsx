@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getChapter, getStory } from '../lib/storyRepository.js'
+import { getChapter, getStory, getTableOfContents } from '../lib/storyRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
 
 function readableBlocks(html) {
@@ -26,6 +26,8 @@ export default function StoryView() {
   const [chapter, setChapter] = useState(null)
   const [chapterStatus, setChapterStatus] = useState('ready')
   const [showContents, setShowContents] = useState(false)
+  const [contents, setContents] = useState(null)
+  const [contentsStatus, setContentsStatus] = useState('ready')
   const [showReadingSettings, setShowReadingSettings] = useState(false)
   const [fontSize, setFontSize] = useState(17)
   const [lineSpacing, setLineSpacing] = useState(1.9)
@@ -37,6 +39,10 @@ export default function StoryView() {
       setStoryStatus('loading')
       setStory(null)
       setChapter(null)
+      setSelectedChapterId(null)
+      setShowContents(false)
+      setContents(null)
+      setContentsStatus('ready')
 
       try {
         const result = await getStory(storyId)
@@ -70,23 +76,59 @@ export default function StoryView() {
       }
 
       setChapterStatus('loading')
+      setChapter(null)
       try {
         const result = await getChapter(selectedChapterId)
         if (!active) return
-        setChapter(result)
-        setChapterStatus(result ? 'ready' : 'error')
+        const belongsToStory = Number(result?.storyId) === Number(storyId)
+        setChapter(belongsToStory ? result : null)
+        setChapterStatus(belongsToStory ? 'ready' : 'error')
       } catch {
-        if (active) setChapterStatus('error')
+        if (active) {
+          setChapter(null)
+          setChapterStatus('error')
+        }
       }
     }
 
     loadChapter()
     return () => { active = false }
-  }, [selectedChapterId])
+  }, [selectedChapterId, storyId])
+
+  useEffect(() => {
+    if (!showContents || contents !== null) return
+
+    let active = true
+
+    async function loadContents() {
+      setContentsStatus('loading')
+      try {
+        const result = await getTableOfContents(storyId)
+        if (!active) return
+        setContents(result ?? [])
+        setContentsStatus('ready')
+      } catch {
+        if (active) setContentsStatus('error')
+      }
+    }
+
+    loadContents()
+    return () => { active = false }
+  }, [showContents, contents, storyId])
 
   const blocks = useMemo(() => readableBlocks(chapter?.chapterBody), [chapter?.chapterBody])
   const chapters = story?.chapters ?? []
   const chapterIndex = chapters.findIndex((item) => item.chapterId === selectedChapterId)
+  const hasPreviousChapter = chapterIndex > 0
+  const hasNextChapter = chapterIndex >= 0 && chapterIndex < chapters.length - 1
+
+  function goToPreviousChapter() {
+    if (hasPreviousChapter) setSelectedChapterId(chapters[chapterIndex - 1].chapterId)
+  }
+
+  function goToNextChapter() {
+    if (hasNextChapter) setSelectedChapterId(chapters[chapterIndex + 1].chapterId)
+  }
 
   if (storyStatus === 'loading') {
     return <p className="mx-auto w-full max-w-4xl px-5 py-10 text-muted-foreground">Loading story…</p>
@@ -131,42 +173,55 @@ export default function StoryView() {
               </p>
             </div>
           </div>
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+            <button type="button" disabled title="Bookmarking is not available yet" className="rounded-md border border-border bg-card px-3 py-2 font-medium disabled:cursor-not-allowed disabled:opacity-60">
+              Bookmark
+            </button>
+            <button type="button" disabled title="Rating is not available yet" className="rounded-md border border-border bg-card px-3 py-2 font-medium disabled:cursor-not-allowed disabled:opacity-60">
+              ★ Rate
+            </button>
+            <button type="button" disabled title="Sharing is not available yet" className="rounded-md border border-border bg-card px-3 py-2 font-medium disabled:cursor-not-allowed disabled:opacity-60">
+              Share
+            </button>
+            <button type="button" disabled title="Reporting is not available yet" className="ml-auto rounded-md border border-border bg-card px-3 py-2 font-medium disabled:cursor-not-allowed disabled:opacity-60">
+              Report
+            </button>
+          </div>
         </div>
       </section>
 
       <div className="mx-auto w-full max-w-3xl px-4 py-5">
-        {chapters.length === 0 ? (
-        <section className="rounded-xl border border-border bg-card py-12 text-center">
-          <h2 className="text-xl">No chapters available yet</h2>
-          <p className="mt-2 text-sm text-muted-foreground">Check back when this author publishes a chapter.</p>
-        </section>
-      ) : (
         <section aria-label="Story chapter">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
             <button
               type="button"
               aria-expanded={showContents}
+              aria-controls="story-contents"
               onClick={() => setShowContents((current) => !current)}
-              className="rounded-md border border-border bg-card px-3 py-2 text-xs font-medium"
+              className="justify-self-start rounded-md border border-border bg-surface-yellow px-3 py-2 text-xs font-medium hover:bg-muted"
             >
               Contents
             </button>
             <span className="text-xs text-muted-foreground">
-              Ch. {chapters[chapterIndex]?.chapterNum}: {chapters[chapterIndex]?.chapterTitle}
+              {chapterIndex >= 0 ? `Ch. ${chapters[chapterIndex].chapterNum}: ${chapters[chapterIndex].chapterTitle || `Chapter ${chapters[chapterIndex].chapterNum}`}` : 'No chapter selected'}
             </span>
             <button
               type="button"
               aria-expanded={showReadingSettings}
               onClick={() => setShowReadingSettings((current) => !current)}
-              className="rounded-md border border-border bg-card px-3 py-2 text-xs font-medium"
+              className="justify-self-end rounded-md border border-border bg-surface-yellow px-3 py-2 text-xs font-medium hover:bg-muted"
             >
               Reading
             </button>
           </div>
 
           {showContents && (
-            <nav className="mt-4 overflow-hidden rounded-lg border border-border bg-card" aria-label="Table of contents">
-              {chapters.map((item) => (
+            <nav id="story-contents" className="mt-4 overflow-hidden rounded-xl border border-border bg-surface-yellow" aria-label="Table of contents">
+              <h2 className="border-b border-border px-4 py-3 text-sm font-semibold">Table of Contents</h2>
+              {contentsStatus === 'loading' && <p className="px-4 py-4 text-sm text-muted-foreground">Loading chapters…</p>}
+              {contentsStatus === 'error' && <p className="px-4 py-4 text-sm" role="alert">Could not load the table of contents. Close and reopen it to try again.</p>}
+              {contentsStatus === 'ready' && contents?.length === 0 && <p className="px-4 py-4 text-sm text-muted-foreground">No published chapters yet.</p>}
+              {contentsStatus === 'ready' && contents?.map((item) => (
                 <button
                   key={item.chapterId}
                   type="button"
@@ -175,9 +230,9 @@ export default function StoryView() {
                     setSelectedChapterId(item.chapterId)
                     setShowContents(false)
                   }}
-                  className="block w-full border-b border-border px-4 py-3 text-left text-sm last:border-b-0 hover:bg-muted"
+                  className="block w-full border-b border-border px-4 py-3 text-left text-sm last:border-b-0 hover:bg-muted aria-[current=true]:font-semibold"
                 >
-                  {item.chapterNum}. {item.chapterTitle || `Chapter ${item.chapterNum}`}
+                  Ch. {item.chapterNum} <span className="ml-2">{item.chapterTitle || `Chapter ${item.chapterNum}`}</span>
                 </button>
               ))}
             </nav>
@@ -196,7 +251,35 @@ export default function StoryView() {
             </div>
           )}
 
-          <div className="mt-4 rounded-xl border border-border bg-card p-5 sm:p-6">
+          {chapters.length === 0 ? (
+            <section className="mt-4 rounded-xl border border-border bg-card py-12 text-center">
+              <h2 className="text-xl">No chapters available yet</h2>
+              <p className="mt-2 text-sm text-muted-foreground">Check back when this author publishes a chapter.</p>
+            </section>
+          ) : (
+            <div className={`relative mt-4 rounded-xl border border-border bg-card p-5 sm:p-6 ${chapters.length > 1 ? 'px-16 sm:px-20' : ''}`}>
+            {hasPreviousChapter && (
+              <button
+                type="button"
+                aria-label="Previous chapter"
+                title="Previous chapter"
+                onClick={goToPreviousChapter}
+                className="group absolute inset-y-0 left-0 flex w-12 items-center justify-center rounded-l-xl border-r border-transparent text-muted-foreground hover:border-border hover:bg-muted hover:text-foreground focus-visible:border-border focus-visible:bg-muted focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-14"
+              >
+                <span aria-hidden="true" className="text-2xl opacity-50 group-hover:opacity-100 group-focus-visible:opacity-100">‹</span>
+              </button>
+            )}
+            {hasNextChapter && (
+              <button
+                type="button"
+                aria-label="Next chapter"
+                title="Next chapter"
+                onClick={goToNextChapter}
+                className="group absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl border-l border-transparent text-muted-foreground hover:border-border hover:bg-muted hover:text-foreground focus-visible:border-border focus-visible:bg-muted focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-14"
+              >
+                <span aria-hidden="true" className="text-2xl opacity-50 group-hover:opacity-100 group-focus-visible:opacity-100">›</span>
+              </button>
+            )}
             <h2 className="text-lg">Chapter {chapters[chapterIndex]?.chapterNum}: {chapters[chapterIndex]?.chapterTitle}</h2>
             {chapterStatus === 'loading' ? (
             <p className="mt-5 text-muted-foreground">Loading chapter…</p>
@@ -217,14 +300,15 @@ export default function StoryView() {
               })}
             </article>
           )}
-          </div>
+            </div>
+          )}
 
           {chapters.length > 1 && (
             <div className="mt-5 flex items-center justify-between gap-3">
               <button
                 type="button"
-                disabled={chapterIndex <= 0}
-                onClick={() => setSelectedChapterId(chapters[chapterIndex - 1].chapterId)}
+                disabled={!hasPreviousChapter}
+                onClick={goToPreviousChapter}
                 className="rounded-md border border-border px-4 py-2 text-sm font-medium disabled:opacity-40"
               >
                 Previous
@@ -232,8 +316,8 @@ export default function StoryView() {
               <span className="text-xs text-muted-foreground">{chapterIndex + 1} / {chapters.length}</span>
               <button
                 type="button"
-                disabled={chapterIndex >= chapters.length - 1}
-                onClick={() => setSelectedChapterId(chapters[chapterIndex + 1].chapterId)}
+                disabled={!hasNextChapter}
+                onClick={goToNextChapter}
                 className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40"
               >
                 Next
@@ -241,7 +325,6 @@ export default function StoryView() {
             </div>
           )}
         </section>
-      )}
       </div>
     </div>
   )

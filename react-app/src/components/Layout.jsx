@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
+import FlashMessage from './FlashMessage.jsx'
 
 const NAV_LINKS = [
   { to: '/home', label: 'Feed' },
   { to: '/search', label: 'Search' },
   { to: '/messages', label: 'Messages' },
   { to: '/write', label: 'Write' },
-
+  { to: '/profile', label: 'Profile' },
 ]
 
 export default function Layout() {
@@ -31,6 +32,7 @@ export default function Layout() {
 
   return (
     <div className="flex-1 flex flex-col">
+      <FlashMessage />
       {!loading && !guest && (
         <header className="sticky top-0 z-20 flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-border bg-background px-5 py-4 md:px-8">
           <NavLink to="/home" className="font-serif text-xl font-bold" aria-label="Inkwell home">

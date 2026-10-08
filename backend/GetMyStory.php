@@ -1,0 +1,93 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/dbCredentials.php';
+require_once __DIR__ . '/Auth.php';
+
+header('Content-Type: application/json; charset=utf-8');
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
+    header('Allow: GET');
+    http_response_code(405);
+    echo json_encode([
+        'success' => false,
+        'error' => 'Method not allowed',
+    ]);
+    exit;
+}
+
+// Validate story ID.
+$storyId = filter_var(
+    $_GET['storyId'] ?? null,
+    FILTER_VALIDATE_INT,
+    ['options' => ['min_range' => 1]]
+);
+
+if ($storyId === false || $storyId === null) {
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'error' => 'Valid storyId is required',
+    ]);
+    exit;
+}
+
+try {
+    $database = getDatabaseConnection();
+
+    // Identify the logged-in user.
+    $user = findSessionUser($database, getSessionToken());
+
+    if ($user === null) {
+        http_response_code(401);
+        echo json_encode([
+            'success' => false,
+            'error' => 'Authentication required',
+        ]);
+        exit;
+    }
+
+    // Retrieve the story only if it belongs to this user.
+    $statement = $database->prepare(
+        'SELECT storyId, storyTitle, genre, status
+         FROM stories
+         WHERE storyId = :storyId
+           AND createdBy = :createdBy
+         LIMIT 1'
+    );
+
+    $statement->bindValue(':storyId', $storyId, PDO::PARAM_INT);
+    $statement->bindValue(':createdBy', $user['uuid']);
+    $statement->execute();
+
+    $story = $statement->fetch();
+
+    if ($story === false) {
+        http_response_code(404);
+        echo json_encode([
+            'success' => false,
+            'error' => 'Story not found',
+        ]);
+        exit;
+    }
+
+    echo json_encode([
+        'success' => true,
+        'story' => [
+            'storyId' => (int)$story['storyId'],
+            'storyTitle' => $story['storyTitle'],
+            'genre' => $story['genre'],
+            'status' => $story['status'],
+        ],
+    ]);
+
+} catch (Throwable $exception) {
+    error_log('Get my story error: ' . $exception->getMessage());
+
+    http_response_code(500);
+    echo json_encode([
+        'success' => false,
+        'error' => 'Unable to load your story',
+    ]);
+}

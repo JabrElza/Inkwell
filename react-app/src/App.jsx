@@ -12,6 +12,8 @@ import NotFound from './pages/NotFound.jsx'
 import Editor from './pages/Editor.jsx'
 import StoryView from './pages/StoryView.jsx'
 import Profile from './pages/Profile.jsx'
+import ForgotPassword from './pages/ForgotPassword.jsx'
+import ResetPassword from './pages/ResetPassword.jsx'
 
 export default function App() {
   return (
@@ -90,6 +92,8 @@ export default function App() {
             </AuthOnlyRoute>
           )}
         />
+          <Route path="/forgot-password" element={<GuestOnlyRoute redirectTo="/404"><ForgotPassword /></GuestOnlyRoute>} />
+          <Route path="/reset-password" element={<GuestOnlyRoute redirectTo="/404"><ResetPassword /></GuestOnlyRoute>} />
           <Route path="/404" element={<NotFound />} />
           <Route path="*" element={<Navigate to="/404" replace />} />
         </Route>
@@ -97,3 +101,4 @@ export default function App() {
     </AuthProvider>
   )
 }
+

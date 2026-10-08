@@ -1,2 +1,10 @@
 backend/config.local.php
 backend/dbCredentials.php
+/assets/
+/index.html
+/favicon.svg
+/.htaccess
+/react-app/.htaccess
+/react-app/favicon.svg
+/testing/Sprint2Helper.php
+/testing/Sprint2Init.php
