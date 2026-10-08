@@ -1,3 +1,4 @@
+
 <?php
 
 declare(strict_types=1);
@@ -44,34 +45,21 @@ try {
         exit;
     }
 
-    $storyId = (int)($input['storyId'] ?? 0);
+    $storyId = filter_var(
+        $input['storyId'] ?? null,
+        FILTER_VALIDATE_INT,
+        ['options' => ['min_range' => 1]]
+    );
+
     $chapterTitle = trim((string)($input['chapterTitle'] ?? ''));
-    $chapterBody = trim((string)($input['chapterBody'] ?? ''));
+    $chapterBody = (string)($input['chapterBody'] ?? '');
 
-    // Validate required information.
-    if ($storyId <= 0) {
+    // Validate story ID.
+    if ($storyId === false || $storyId === null) {
         http_response_code(400);
         echo json_encode([
             'success' => false,
-            'error' => 'Story ID is required',
-        ]);
-        exit;
-    }
-
-    if ($chapterTitle === '') {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'error' => 'Chapter title is required',
-        ]);
-        exit;
-    }
-
-    if ($chapterBody === '') {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'error' => 'Chapter body is required',
+            'error' => 'Valid story ID is required',
         ]);
         exit;
     }
@@ -98,8 +86,7 @@ try {
         exit;
     }
 
-    // For now, only the author who created the story may add chapters.
-    // Collaborator authorization can be added here when that feature exists.
+    // Only the story's author may add chapters.
     if ($story['createdBy'] !== $user['uuid']) {
         http_response_code(403);
         echo json_encode([
@@ -109,6 +96,7 @@ try {
         exit;
     }
 
+    // Sanitize chapter HTML before storing it.
     $chapterBody = sanitizeStoryHtml($chapterBody);
 
     $database->beginTransaction();
@@ -127,7 +115,7 @@ try {
 
         $nextChapterNum = (int)$statement->fetchColumn();
 
-        // Create the new chapter.
+        // Create the new chapter in draft status.
         $statement = $database->prepare(
             'INSERT INTO chapters
                 (storyId, chapterNum, chapterTitle, chapterBody, status)
@@ -138,7 +126,7 @@ try {
         $statement->execute([
             ':storyId' => $storyId,
             ':chapterNum' => $nextChapterNum,
-            ':chapterTitle' => $chapterTitle,
+            ':chapterTitle' => $chapterTitle !== '' ? $chapterTitle : null,
             ':chapterBody' => $chapterBody,
             ':status' => 'draft',
         ]);
@@ -154,7 +142,7 @@ try {
                 'chapterId' => $chapterId,
                 'storyId' => $storyId,
                 'chapterNum' => $nextChapterNum,
-                'chapterTitle' => $chapterTitle,
+                'chapterTitle' => $chapterTitle !== '' ? $chapterTitle : null,
                 'chapterBody' => $chapterBody,
                 'status' => 'draft',
             ],
