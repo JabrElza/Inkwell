@@ -473,7 +473,11 @@ export default function Editor() {
               <p className="text-xs font-semibold" style={{ color: 'var(--muted-foreground)' }}>Story Details</p>
               <input value={title} onChange={event => { setTitle(event.target.value); markDirty(); }} placeholder="Story title" className="w-full px-3 py-2 rounded-xl text-sm outline-none font-medium" style={{ background: 'var(--background)', border: '1px solid var(--border)', color: 'var(--foreground)' }} />
               <select value={genre} onChange={event => { setGenre(event.target.value); markDirty(); }} className="w-full px-3 py-2 rounded-xl text-xs outline-none" style={{ background: 'var(--background)', border: '1px solid var(--border)', color: 'var(--foreground)' }}>
-                {GENRES.map(value => <option key={value} value={value}>{value}</option>)}
+              {requiredTagOptions.map(option => (
+                <option key={option.id} value={option.name}>
+                  {option.name}
+                </option>
+              ))}
               </select>
               <div className="rounded-xl p-3 space-y-2" style={{ background: 'var(--background)', border: '1px solid var(--border)' }}>
                 <div className="flex items-center justify-between gap-2">
