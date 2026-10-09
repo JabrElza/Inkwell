@@ -61,9 +61,13 @@ export default function Home() {
               className="h-36 w-24 flex-none rounded-md object-cover sm:h-40 sm:w-28"
             />
             <div className="flex min-w-0 flex-col items-start">
-              <span className="text-xs text-muted-foreground">{genreFor(story)}</span>
-              <h2 className="mt-1 text-xl leading-tight">{story.storyTitle}</h2>
+              <h2 className="text-xl leading-tight">{story.storyTitle}</h2>
               <p className="mt-1 text-sm text-muted-foreground">by {story.author}</p>
+              {story.genre?.trim() && (
+                <span className="mt-2 rounded-full bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">
+                  {story.genre.trim()}
+                </span>
+              )}
               <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{story.description || 'No description available.'}</p>
               {(story.rating != null || story.chapterCount != null) && (
                 <div className="mt-2 flex flex-wrap gap-x-3 text-xs text-muted-foreground">

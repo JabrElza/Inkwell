@@ -37,7 +37,6 @@ if ($storyId === false || $storyId === null) {
 try {
     $database = getDatabaseConnection();
 
-    // Identify the logged-in user using the existing session cookie.
     $user = findSessionUser($database, getSessionToken());
 
     if ($user === null) {
@@ -50,7 +49,6 @@ try {
         exit;
     }
 
-    // Make sure the requested story actually exists.
     $statement = $database->prepare(
         'SELECT storyId, createdBy
          FROM stories
@@ -73,11 +71,6 @@ try {
         exit;
     }
 
-    // For now, only the author who created the story can access
-    // its chapters through the editor endpoint.
-    //
-    // When collaboration is implemented, this check can be expanded
-    // to allow authorized collaborators as well.
     if ($story['createdBy'] !== $user['uuid']) {
         http_response_code(403);
 
@@ -88,12 +81,37 @@ try {
         exit;
     }
 
-    // Retrieve every chapter for the story, including drafts.
+    /*
+     * The author sees one working version of each logical chapter:
+     *
+     * - a draft row, when one exists;
+     * - otherwise, the published row.
+     *
+     * A published row is excluded whenever that same chapterId has a
+     * draft row. This prevents the editor from displaying Chapter 1 twice.
+     */
     $statement = $database->prepare(
-        'SELECT chapterId, storyId, chapterNum, chapterTitle, chapterBody, status
-         FROM chapters
-         WHERE storyId = :storyId
-         ORDER BY chapterNum ASC, chapterId ASC'
+        "SELECT c.chapterId,
+                c.storyId,
+                c.chapterNum,
+                c.chapterTitle,
+                c.chapterBody,
+                c.status
+         FROM chapters c
+         WHERE c.storyId = :storyId
+           AND (
+               c.status = 'draft'
+               OR (
+                   c.status = 'published'
+                   AND NOT EXISTS (
+                       SELECT 1
+                       FROM chapters d
+                       WHERE d.chapterId = c.chapterId
+                         AND d.status = 'draft'
+                   )
+               )
+           )
+         ORDER BY c.chapterNum ASC, c.chapterId ASC"
     );
 
     $statement->bindValue(':storyId', $storyId, PDO::PARAM_INT);

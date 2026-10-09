@@ -1,15 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-
-const GENRES = [
-  'Fantasy',
-  'Sci-Fi',
-  'Romance',
-  'Mystery',
-  'Thriller',
-  'Historical Fiction',
-  'Literary Fiction',
-];
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { requiredTagOptions, tagName } from '../lib/tagRepository.js';
 
 const createTemporaryChapter = chapterNum => ({
   id: `new-${crypto.randomUUID()}`,
@@ -32,9 +23,13 @@ const chapterFromApi = chapter => ({
 const storyFromApi = story => ({
   id: story.storyId ?? story.id,
   title: story.storyTitle ?? story.title ?? '',
-  genre: story.genre ?? 'Fantasy',
+  genre: story.genre ?? null,
   status: story.status ?? 'draft',
 });
+
+const tagForGenre = genre => requiredTagOptions.find(option =>
+  option.name === genre || (option.id === 'sci_fi' && genre === 'Sci-Fi')
+)?.id;
 
 function errorMessage(data, fallback) {
   return data?.error || data?.message || fallback;
@@ -60,6 +55,7 @@ async function request(url, options = {}) {
 
 export default function Editor() {
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const initialStoryId = searchParams.get('storyId');
 
@@ -74,9 +70,13 @@ export default function Editor() {
   const [loadError, setLoadError] = useState('');
   const [saveStatus, setSaveStatus] = useState('saved');
   const [saveError, setSaveError] = useState('');
+  const [publishSuccess, setPublishSuccess] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+  const [tagError, setTagError] = useState('');
+  const [tagMenuOpen, setTagMenuOpen] = useState(false);
 
   const editorRef = useRef(null);
+  const tagMenuRef = useRef(null);
   const initializedRef = useRef(false);
   const savingRef = useRef(false);
   const revisionRef = useRef(0);
@@ -115,6 +115,7 @@ export default function Editor() {
       setLoading(true);
       setLoadError('');
       setSaveError('');
+      setTagError('');
 
       if (!initialStoryId) {
         const firstChapter = createTemporaryChapter(1);
@@ -179,6 +180,38 @@ export default function Editor() {
       editorRef.current.innerHTML = activeChapter?.content ?? '';
     }
   }, [activeChapterId, showPreview]);
+
+  useEffect(() => {
+    if (!tagMenuOpen) return undefined;
+    const closeOnOutsideClick = (event) => {
+      if (!tagMenuRef.current?.contains(event.target)) setTagMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
+  }, [tagMenuOpen]);
+
+  useEffect(() => {
+    if (!publishSuccess) return undefined;
+    const timeout = window.setTimeout(() => setPublishSuccess(false), 3000);
+    return () => window.clearTimeout(timeout);
+  }, [publishSuccess]);
+
+  const chooseTag = (tagId) => {
+    if (tagForGenre(genre) === tagId) {
+      setTagError('This story is already tagged.');
+      return;
+    }
+    setGenre(tagName(tagId));
+    setTagError('');
+    setTagMenuOpen(false);
+    markDirty();
+  };
+
+  const deleteTag = () => {
+    setGenre(null);
+    setTagError('');
+    markDirty();
+  };
 
   const createStoryIfNeeded = async () => {
     if (storyId) return storyId;
@@ -327,7 +360,7 @@ export default function Editor() {
     if (!initializedRef.current || saveStatus !== 'unsaved') return undefined;
     const timer = window.setTimeout(() => persist(), 2000);
     return () => window.clearTimeout(timer);
-  }, [title, genre, chapters, saveStatus]); // Every meaningful story/chapter edit resets the 2-second debounce.
+  }, [title, genre, chapters, saveStatus, storyStatus]); // Every meaningful story/chapter edit resets the 2-second debounce.
 
   const updateActiveChapter = changes => {
     setChapters(previous =>
@@ -429,6 +462,9 @@ export default function Editor() {
         </header>
 
         {saveError && <div className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--card)', border: '1px solid #ef4444', color: '#ef4444' }}>{saveError}</div>}
+        {publishSuccess && <div role="status" className="rounded-lg border px-4 py-2 text-sm font-medium" style={{ background: 'color-mix(in srgb, #22c55e 16%, var(--background))', borderColor: '#22c55e', color: 'var(--foreground)' }}>
+          Published!
+        </div>}
         {loadError && <div className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--card)', border: '1px solid #ef4444', color: '#ef4444' }}>{loadError}</div>}
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">

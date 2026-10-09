@@ -163,7 +163,7 @@ export default function StoryView() {
             <div className="min-w-0">
               <h1 className="text-xl leading-tight">{story.storyTitle}</h1>
               <p className="mt-1 text-sm text-muted-foreground">
-                {story.author || 'Unknown author'} · <span className="rounded bg-surface-yellow px-2 py-0.5 text-xs text-foreground">{story.genre || 'Uncategorized'}</span>
+                {story.author || 'Unknown author'} · <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">{story.genre || 'Uncategorized'}</span>
               </p>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">{story.description || 'No description available.'}</p>
               <p className="mt-2 text-sm" aria-label={story.rating == null ? 'Not yet rated' : `Rated ${story.rating} out of 5 stars`}>
