@@ -14,6 +14,7 @@ import StoryView from './pages/StoryView.jsx'
 import Profile from './pages/Profile.jsx'
 import ForgotPassword from './pages/ForgotPassword.jsx'
 import ResetPassword from './pages/ResetPassword.jsx'
+import MyStories from './pages/MyStories.jsx'
 
 export default function App() {
   return (
@@ -84,8 +85,17 @@ export default function App() {
               </AuthOnlyRoute>
             )}
           />
-          <Route
+        <Route
           path="/write"
+          element={(
+            <AuthOnlyRoute>
+              <MyStories />
+            </AuthOnlyRoute>
+          )}
+        />
+
+        <Route
+          path="/editor"
           element={(
             <AuthOnlyRoute>
               <Editor />

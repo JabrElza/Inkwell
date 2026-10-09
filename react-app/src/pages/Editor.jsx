@@ -61,10 +61,11 @@ export default function Editor() {
 
   const [storyId, setStoryId] = useState(initialStoryId);
   const [title, setTitle] = useState('');
-  const [genre, setGenre] = useState(null);
+  const [genre, setGenre] = useState('Fantasy');
   const [storyStatus, setStoryStatus] = useState('draft');
   const [chapters, setChapters] = useState([]);
   const [activeChapterId, setActiveChapterId] = useState(null);
+  const [dirtyChapterIds, setDirtyChapterIds] = useState(() => new Set());
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [saveStatus, setSaveStatus] = useState('saved');
@@ -97,11 +98,13 @@ export default function Editor() {
     return element.textContent || '';
   };
 
-  const markDirty = () => {
+  const markDirty = chapterId => {
     revisionRef.current += 1;
     setSaveStatus('unsaved');
     setSaveError('');
-    setPublishSuccess(false);
+    if (chapterId) {
+      setDirtyChapterIds(previous => new Set(previous).add(chapterId));
+    }
   };
 
   useEffect(() => {
@@ -119,10 +122,11 @@ export default function Editor() {
         if (!cancelled) {
           setStoryId(null);
           setTitle('');
-          setGenre(null);
+          setGenre('Fantasy');
           setStoryStatus('draft');
           setChapters([firstChapter]);
           setActiveChapterId(firstChapter.id);
+          setDirtyChapterIds(new Set());
           setSaveStatus('saved');
           savedRevisionRef.current = revisionRef.current;
           initializedRef.current = true;
@@ -152,6 +156,7 @@ export default function Editor() {
         setStoryStatus(story.status);
         setChapters(loadedChapters);
         setActiveChapterId(loadedChapters[0]?.id ?? null);
+        setDirtyChapterIds(new Set());
         setSaveStatus('saved');
         savedRevisionRef.current = revisionRef.current;
         initializedRef.current = true;
@@ -224,7 +229,7 @@ export default function Editor() {
     return createdStoryId;
   };
 
-  const persist = async (targetStatus = 'draft', { manual = false } = {}) => {
+  const persist = async ({ publishActiveChapter = false, manual = false } = {}) => {
     if (!initializedRef.current || savingRef.current) return false;
 
     const storyTitle = title.trim();
@@ -235,7 +240,7 @@ export default function Editor() {
       return false;
     }
 
-    if (targetStatus === 'published') {
+    if (publishActiveChapter) {
       if (!currentChapter?.title.trim()) {
         setSaveError('The chapter title is required before publishing.');
         return false;
@@ -257,9 +262,8 @@ export default function Editor() {
       const idMap = new Map();
 
       for (const chapter of sortedChapters) {
-        const isPublishedChapter =
-          targetStatus === 'published' && chapter.id === activeChapterId;
-        const chapterStatus = isPublishedChapter ? 'published' : targetStatus === 'published' ? chapter.status : 'draft';
+        const isPublishedChapter = publishActiveChapter && chapter.id === activeChapterId;
+        const chapterStatus = isPublishedChapter ? 'published' : 'draft';
 
         if (chapter.isTemporary) {
           const data = await request('backend/CreateChapter.php', {
@@ -288,7 +292,12 @@ export default function Editor() {
             });
           }
 
-          persisted.push({ ...chapter, ...created, status: chapterStatus, isTemporary: false });
+          persisted.push({
+            ...chapter,
+            ...created,
+            status: isPublishedChapter ? 'published' : created.status,
+            isTemporary: false,
+          });
         } else {
           const data = await request('backend/UpdateChapter.php', {
             method: 'POST',
@@ -296,11 +305,14 @@ export default function Editor() {
               chapterId: chapter.id,
               chapterTitle: chapter.title,
               chapterBody: chapter.content,
-              chapterStatus,
+              // Only an explicit Set to publish action sends a publication
+              // instruction. Ordinary autosaves let the backend fork/update
+              // the author's draft version as needed.
+              ...(isPublishedChapter ? { chapterStatus: 'published' } : {}),
             }),
           });
           const updated = chapterFromApi(data.chapter ?? data);
-          persisted.push({ ...chapter, ...updated, status: chapterStatus, isTemporary: false });
+          persisted.push({ ...chapter, ...updated, isTemporary: false });
         }
       }
 
@@ -310,7 +322,9 @@ export default function Editor() {
           storyId: savedStoryId,
           storyTitle,
           genre,
-          storyStatus: targetStatus,
+          // Normal saves preserve story visibility. Only the visibility
+          // control below is allowed to change this value.
+          storyStatus,
         }),
       });
 
@@ -323,13 +337,15 @@ export default function Editor() {
 
       const savedStory = storyFromApi(storyData.story ?? storyData);
       setStoryId(savedStory.id ?? savedStoryId);
-      setStoryStatus(targetStatus);
+      setStoryStatus(savedStory.status ?? storyStatus);
       savedRevisionRef.current = savingRevision;
 
-      if (revisionRef.current === savingRevision) setSaveStatus('saved');
-      else setSaveStatus('unsaved');
+      if (revisionRef.current === savingRevision) {
+        setSaveStatus('saved');
+        setDirtyChapterIds(new Set());
+      } else setSaveStatus('unsaved');
 
-      if (!initialStoryId) navigate(`${location.pathname}?storyId=${encodeURIComponent(savedStoryId)}`, { replace: true });
+      if (!initialStoryId) navigate(`/editor?storyId=${encodeURIComponent(savedStoryId)}`, { replace: true });
       return true;
     } catch (error) {
       setSaveStatus('unsaved');
@@ -342,7 +358,7 @@ export default function Editor() {
 
   useEffect(() => {
     if (!initializedRef.current || saveStatus !== 'unsaved') return undefined;
-    const timer = window.setTimeout(() => persist(storyStatus), 2000);
+    const timer = window.setTimeout(() => persist(), 2000);
     return () => window.clearTimeout(timer);
   }, [title, genre, chapters, saveStatus, storyStatus]); // Every meaningful story/chapter edit resets the 2-second debounce.
 
@@ -352,7 +368,7 @@ export default function Editor() {
         chapter.id === activeChapterId ? { ...chapter, ...changes } : chapter
       )
     );
-    markDirty();
+    markDirty(activeChapterId);
   };
 
   const addChapter = () => {
@@ -393,17 +409,38 @@ export default function Editor() {
     syncEditorContent();
   };
 
-  const manualSave = () => {
-    setPublishSuccess(false);
-    return persist('draft', { manual: true });
+  const manualSave = () => persist({ manual: true });
+
+  const setActiveChapterToPublish = async () => {
+    const didSave = await persist({ publishActiveChapter: true, manual: true });
+    if (didSave) window.alert('Chapter set to publish.');
   };
-  const publish = async () => {
-    setPublishSuccess(false);
-    const didSave = await persist('published', { manual: true });
-    if (didSave) setPublishSuccess(true);
+
+  const setStoryVisibility = async nextStatus => {
+    const didSave = await persist({ manual: true });
+    if (!didSave) return;
+
+    try {
+      const data = await request('backend/UpdateStory.php', {
+        method: 'POST',
+        body: JSON.stringify({
+          storyId,
+          storyTitle: title.trim(),
+          genre,
+          storyStatus: nextStatus,
+        }),
+      });
+      const updatedStory = storyFromApi(data.story ?? data);
+      setStoryStatus(updatedStory.status ?? nextStatus);
+      window.alert(nextStatus === 'published' ? 'Story published successfully.' : 'Story set to draft.');
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Unable to update story visibility.');
+    }
   };
 
   const wordCount = getPlainText(activeChapter?.content).trim().split(/\s+/).filter(Boolean).length;
+  const chapterIsSetToPublish =
+    activeChapter?.status === 'published' && !dirtyChapterIds.has(activeChapter.id);
 
   return (
     <div className="min-h-screen pb-20 md:pb-8" style={{ background: 'var(--background)' }}>
@@ -418,7 +455,9 @@ export default function Editor() {
               {showPreview ? 'Edit' : 'Preview'}
             </button>
             <button onClick={manualSave} disabled={loading || saveStatus === 'saving'} className="px-3 py-2 rounded-xl text-xs font-medium disabled:opacity-50" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}>Save Draft</button>
-            <button onClick={publish} disabled={loading || saveStatus === 'saving'} className="px-4 py-2 rounded-xl text-xs font-semibold disabled:opacity-50" style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}>Publish</button>
+            <button onClick={setActiveChapterToPublish} disabled={loading || saveStatus === 'saving' || !activeChapter || chapterIsSetToPublish} className="px-4 py-2 rounded-xl text-xs font-semibold disabled:opacity-50" style={{ background: chapterIsSetToPublish ? 'var(--muted)' : 'var(--primary)', color: chapterIsSetToPublish ? 'var(--muted-foreground)' : 'var(--primary-foreground)' }}>
+              {chapterIsSetToPublish ? 'Set to publish ✓' : 'Set to publish'}
+            </button>
           </div>
         </header>
 
@@ -433,27 +472,23 @@ export default function Editor() {
             <section className="rounded-2xl p-4 space-y-3" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
               <p className="text-xs font-semibold" style={{ color: 'var(--muted-foreground)' }}>Story Details</p>
               <input value={title} onChange={event => { setTitle(event.target.value); markDirty(); }} placeholder="Story title" className="w-full px-3 py-2 rounded-xl text-sm outline-none font-medium" style={{ background: 'var(--background)', border: '1px solid var(--border)', color: 'var(--foreground)' }} />
-              <div className="space-y-2 text-xs">
-                <p className="font-semibold">Tags:</p>
-                {genre && <span className="inline-flex items-center gap-2 rounded-md bg-surface-purple px-2.5 py-1 font-medium">
-                  {genre}
-                  <button type="button" onClick={deleteTag} aria-label={`Remove ${genre} tag`} className="font-bold text-danger hover:opacity-70">×</button>
-                </span>}
-                <div className="relative" ref={tagMenuRef}>
-                  <button type="button" onClick={() => { setTagMenuOpen((open) => !open); setTagError(''); }} aria-expanded={tagMenuOpen} aria-haspopup="listbox" className="rounded-md border border-border bg-background px-2.5 py-1 font-medium hover:bg-muted">
-                    + Add Tag
-                  </button>
-                  {tagMenuOpen && (
-                    <div role="listbox" aria-label="Available tags" className="absolute left-0 top-full z-20 mt-1 max-h-40 min-w-44 overflow-y-auto rounded-md border border-border bg-background p-1 shadow-md">
-                      {[...requiredTagOptions].sort((a, b) => a.name.localeCompare(b.name)).map((option) => (
-                        <button key={option.id} type="button" role="option" aria-selected={tagForGenre(genre) === option.id} onClick={() => chooseTag(option.id)} className={`block w-full rounded px-3 py-2 text-left text-sm hover:bg-muted ${tagForGenre(genre) === option.id ? 'opacity-50' : ''}`}>
-                          {option.name}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+              <select value={genre} onChange={event => { setGenre(event.target.value); markDirty(); }} className="w-full px-3 py-2 rounded-xl text-xs outline-none" style={{ background: 'var(--background)', border: '1px solid var(--border)', color: 'var(--foreground)' }}>
+              {requiredTagOptions.map(option => (
+                <option key={option.id} value={option.name}>
+                  {option.name}
+                </option>
+              ))}
+              </select>
+              <div className="rounded-xl p-3 space-y-2" style={{ background: 'var(--background)', border: '1px solid var(--border)' }}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold" style={{ color: 'var(--foreground)' }}>Visibility</span>
+                  <span className="rounded-full px-2 py-1 text-[10px] font-semibold uppercase" style={{ background: storyStatus === 'published' ? '#DCFCE7' : 'var(--surface-yellow)', color: storyStatus === 'published' ? '#166534' : 'var(--foreground)' }}>
+                    {storyStatus}
+                  </span>
                 </div>
-                {tagError && <p role="alert" className="text-danger">{tagError}</p>}
+                <button type="button" onClick={() => setStoryVisibility(storyStatus === 'published' ? 'draft' : 'published')} disabled={loading || saveStatus === 'saving'} className="w-full rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50" style={{ background: storyStatus === 'published' ? 'var(--muted)' : 'var(--primary)', color: storyStatus === 'published' ? 'var(--foreground)' : 'var(--primary-foreground)' }}>
+                  {storyStatus === 'published' ? 'Set story to draft' : 'Publish story'}
+                </button>
               </div>
               <div className="rounded-xl flex flex-col items-center justify-center py-5 gap-2" style={{ border: '2px dashed var(--border)', color: 'var(--muted-foreground)' }}><span className="text-xs">Upload cover image</span></div>
             </section>
