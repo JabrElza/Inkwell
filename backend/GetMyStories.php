@@ -20,7 +20,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
 try {
     $database = getDatabaseConnection();
 
-    // Identify the logged-in user.
     $user = findSessionUser($database, getSessionToken());
 
     if ($user === null) {
@@ -32,20 +31,23 @@ try {
         exit;
     }
 
-    // Retrieve all stories owned by this user, including drafts.
     $statement = $database->prepare(
         "SELECT
             s.storyId,
             s.storyTitle,
             s.genre,
             s.status,
-            (SELECT COUNT(*)
-             FROM chapters c
-             WHERE c.storyId = s.storyId) AS chapterCount,
-            (SELECT COUNT(*)
-             FROM chapters c
-             WHERE c.storyId = s.storyId
-               AND c.status = 'published') AS publishedChapterCount
+            (
+                SELECT COUNT(DISTINCT c.chapterId)
+                FROM chapters c
+                WHERE c.storyId = s.storyId
+            ) AS chapterCount,
+            (
+                SELECT COUNT(DISTINCT c.chapterId)
+                FROM chapters c
+                WHERE c.storyId = s.storyId
+                  AND c.status = 'published'
+            ) AS publishedChapterCount
          FROM stories s
          WHERE s.createdBy = :createdBy
          ORDER BY s.storyId DESC"
@@ -71,7 +73,6 @@ try {
         'success' => true,
         'stories' => $stories,
     ]);
-
 } catch (Throwable $exception) {
     error_log('Get my stories error: ' . $exception->getMessage());
 
