@@ -6,9 +6,10 @@ require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Auth.php';
 require_once __DIR__ . '/htmlSanitize.php';
 
-header('Content-Type: application/json');
+header('Content-Type: application/json; charset=utf-8');
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    header('Allow: POST');
     http_response_code(405);
     echo json_encode([
         'success' => false,
@@ -20,7 +21,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
 try {
     $database = getDatabaseConnection();
 
-    // Identify the logged-in user.
     $user = findSessionUser($database, getSessionToken());
 
     if ($user === null) {
@@ -32,7 +32,6 @@ try {
         exit;
     }
 
-    // Read JSON request body.
     $input = json_decode(file_get_contents('php://input'), true);
 
     if (!is_array($input)) {
@@ -50,17 +49,13 @@ try {
         ['options' => ['min_range' => 1]]
     );
 
-    // Require the complete chapter state.
     if (
+        $chapterId === false ||
+        $chapterId === null ||
         !array_key_exists('chapterTitle', $input) ||
         !array_key_exists('chapterBody', $input) ||
-        !array_key_exists('chapterStatus', $input) ||
         !is_string($input['chapterBody']) ||
-        !is_string($input['chapterStatus']) ||
-        (
-            $input['chapterTitle'] !== null &&
-            !is_string($input['chapterTitle'])
-        )
+        ($input['chapterTitle'] !== null && !is_string($input['chapterTitle']))
     ) {
         http_response_code(400);
         echo json_encode([
@@ -70,20 +65,15 @@ try {
         exit;
     }
 
-    $chapterTitle = trim((string)$input['chapterTitle']);
-    $chapterBody = $input['chapterBody'];
-    $chapterStatus = $input['chapterStatus'];
+    // chapterStatus is optional for normal autosaves.
+    // Only "published" is a request to replace the public version.
+    $requestedStatus = $input['chapterStatus'] ?? null;
 
-    if ($chapterId === false || $chapterId === null) {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'error' => 'Valid chapter ID is required',
-        ]);
-        exit;
-    }
-
-    if (!in_array($chapterStatus, ['draft', 'published'], true)) {
+    if (
+        $requestedStatus !== null &&
+        (!is_string($requestedStatus) ||
+            !in_array($requestedStatus, ['draft', 'published'], true))
+    ) {
         http_response_code(400);
         echo json_encode([
             'success' => false,
@@ -92,11 +82,12 @@ try {
         exit;
     }
 
-    // Sanitize chapter HTML before validation and storage.
-    $chapterBody = sanitizeStoryHtml($chapterBody);
+    $publishRequested = $requestedStatus === 'published';
+    $chapterTitle = trim((string)$input['chapterTitle']);
+    $chapterTitleValue = $chapterTitle !== '' ? $chapterTitle : null;
+    $chapterBody = sanitizeStoryHtml($input['chapterBody']);
 
-    // Published chapters must contain meaningful content.
-    if ($chapterStatus === 'published') {
+    if ($publishRequested) {
         $plainText = trim(
             html_entity_decode(
                 strip_tags($chapterBody),
@@ -115,22 +106,23 @@ try {
         }
     }
 
-    // Find the chapter and its parent story's owner.
+    // Both a draft and published row can have the same chapterId,
+    // but they always belong to the same parent story.
     $statement = $database->prepare(
-        'SELECT c.chapterId, c.storyId, c.chapterNum,
-                s.createdBy
+        'SELECT c.storyId, c.chapterNum, s.createdBy
          FROM chapters c
-         INNER JOIN stories s ON c.storyId = s.storyId
-         WHERE c.chapterId = :chapterId'
+         INNER JOIN stories s ON s.storyId = c.storyId
+         WHERE c.chapterId = :chapterId
+         LIMIT 1'
     );
 
     $statement->execute([
         ':chapterId' => $chapterId,
     ]);
 
-    $chapter = $statement->fetch();
+    $chapterOwner = $statement->fetch();
 
-    if (!$chapter) {
+    if ($chapterOwner === false) {
         http_response_code(404);
         echo json_encode([
             'success' => false,
@@ -139,8 +131,7 @@ try {
         exit;
     }
 
-    // Only the story's author can update its chapters.
-    if ($chapter['createdBy'] !== $user['uuid']) {
+    if ($chapterOwner['createdBy'] !== $user['uuid']) {
         http_response_code(403);
         echo json_encode([
             'success' => false,
@@ -149,35 +140,203 @@ try {
         exit;
     }
 
-    // Update the existing chapter.
-    $statement = $database->prepare(
-        'UPDATE chapters
-         SET chapterTitle = :chapterTitle,
-             chapterBody = :chapterBody,
-             status = :status
-         WHERE chapterId = :chapterId'
-    );
+    $database->beginTransaction();
 
-    $statement->execute([
-        ':chapterTitle' => $chapterTitle !== '' ? $chapterTitle : null,
-        ':chapterBody' => $chapterBody,
-        ':status' => $chapterStatus,
-        ':chapterId' => $chapterId,
-    ]);
+    try {
+        $statement = $database->prepare(
+            "SELECT chapterId, storyId, chapterNum, chapterTitle, chapterBody
+             FROM chapters
+             WHERE chapterId = :chapterId
+               AND status = 'draft'
+             LIMIT 1"
+        );
 
-    // Return the updated chapter state.
-    echo json_encode([
-        'success' => true,
-        'chapter' => [
-            'chapterId' => (int)$chapter['chapterId'],
-            'storyId' => (int)$chapter['storyId'],
-            'chapterNum' => (int)$chapter['chapterNum'],
-            'chapterTitle' => $chapterTitle !== '' ? $chapterTitle : null,
-            'chapterBody' => $chapterBody,
-            'status' => $chapterStatus,
-        ],
-    ]);
+        $statement->execute([
+            ':chapterId' => $chapterId,
+        ]);
 
+        $draft = $statement->fetch();
+
+        if ($publishRequested) {
+            if ($draft !== false) {
+                // The new published version replaces the old one.
+                $statement = $database->prepare(
+                    "DELETE FROM chapters
+                     WHERE chapterId = :chapterId
+                       AND status = 'published'"
+                );
+
+                $statement->execute([
+                    ':chapterId' => $chapterId,
+                ]);
+
+                $statement = $database->prepare(
+                    "UPDATE chapters
+                     SET chapterTitle = :chapterTitle,
+                         chapterBody = :chapterBody,
+                         status = 'published'
+                     WHERE chapterId = :chapterId
+                       AND status = 'draft'"
+                );
+
+                $statement->execute([
+                    ':chapterTitle' => $chapterTitleValue,
+                    ':chapterBody' => $chapterBody,
+                    ':chapterId' => $chapterId,
+                ]);
+
+                $result = [
+                    'chapterId' => (int)$draft['chapterId'],
+                    'storyId' => (int)$draft['storyId'],
+                    'chapterNum' => (int)$draft['chapterNum'],
+                    'chapterTitle' => $chapterTitleValue,
+                    'chapterBody' => $chapterBody,
+                    'status' => 'published',
+                ];
+            } else {
+                // No private revision exists. Publishing updates the existing
+                // published row directly because the author explicitly asked
+                // to make this content public.
+                $statement = $database->prepare(
+                    "SELECT chapterId, storyId, chapterNum
+                     FROM chapters
+                     WHERE chapterId = :chapterId
+                       AND status = 'published'
+                     LIMIT 1"
+                );
+
+                $statement->execute([
+                    ':chapterId' => $chapterId,
+                ]);
+
+                $published = $statement->fetch();
+
+                if ($published === false) {
+                    throw new RuntimeException('Published chapter not found');
+                }
+
+                $statement = $database->prepare(
+                    "UPDATE chapters
+                     SET chapterTitle = :chapterTitle,
+                         chapterBody = :chapterBody
+                     WHERE chapterId = :chapterId
+                       AND status = 'published'"
+                );
+
+                $statement->execute([
+                    ':chapterTitle' => $chapterTitleValue,
+                    ':chapterBody' => $chapterBody,
+                    ':chapterId' => $chapterId,
+                ]);
+
+                $result = [
+                    'chapterId' => (int)$published['chapterId'],
+                    'storyId' => (int)$published['storyId'],
+                    'chapterNum' => (int)$published['chapterNum'],
+                    'chapterTitle' => $chapterTitleValue,
+                    'chapterBody' => $chapterBody,
+                    'status' => 'published',
+                ];
+            }
+        } elseif ($draft !== false) {
+            // Autosave / Save Draft: update the existing private revision.
+            $statement = $database->prepare(
+                "UPDATE chapters
+                 SET chapterTitle = :chapterTitle,
+                     chapterBody = :chapterBody
+                 WHERE chapterId = :chapterId
+                   AND status = 'draft'"
+            );
+
+            $statement->execute([
+                ':chapterTitle' => $chapterTitleValue,
+                ':chapterBody' => $chapterBody,
+                ':chapterId' => $chapterId,
+            ]);
+
+            $result = [
+                'chapterId' => (int)$draft['chapterId'],
+                'storyId' => (int)$draft['storyId'],
+                'chapterNum' => (int)$draft['chapterNum'],
+                'chapterTitle' => $chapterTitleValue,
+                'chapterBody' => $chapterBody,
+                'status' => 'draft',
+            ];
+        } else {
+            // The author is editing a published chapter for the first time.
+            // Leave its public row untouched and create the private draft row.
+            $statement = $database->prepare(
+                "SELECT chapterId, storyId, chapterNum, chapterTitle, chapterBody
+                 FROM chapters
+                 WHERE chapterId = :chapterId
+                   AND status = 'published'
+                 LIMIT 1"
+            );
+
+            $statement->execute([
+                ':chapterId' => $chapterId,
+            ]);
+
+            $published = $statement->fetch();
+
+            if ($published === false) {
+                throw new RuntimeException('Published chapter not found');
+            }
+
+            // Avoid making a meaningless draft copy during an autosave that
+            // contains exactly the already-published data.
+            if (
+                ($published['chapterTitle'] ?? null) === $chapterTitleValue &&
+                $published['chapterBody'] === $chapterBody
+            ) {
+                $result = [
+                    'chapterId' => (int)$published['chapterId'],
+                    'storyId' => (int)$published['storyId'],
+                    'chapterNum' => (int)$published['chapterNum'],
+                    'chapterTitle' => $published['chapterTitle'],
+                    'chapterBody' => $published['chapterBody'],
+                    'status' => 'published',
+                ];
+            } else {
+                $statement = $database->prepare(
+                    "INSERT INTO chapters
+                        (chapterId, storyId, chapterNum, chapterTitle, chapterBody, status)
+                     VALUES
+                        (:chapterId, :storyId, :chapterNum, :chapterTitle, :chapterBody, 'draft')"
+                );
+
+                $statement->execute([
+                    ':chapterId' => $chapterId,
+                    ':storyId' => $published['storyId'],
+                    ':chapterNum' => $published['chapterNum'],
+                    ':chapterTitle' => $chapterTitleValue,
+                    ':chapterBody' => $chapterBody,
+                ]);
+
+                $result = [
+                    'chapterId' => (int)$published['chapterId'],
+                    'storyId' => (int)$published['storyId'],
+                    'chapterNum' => (int)$published['chapterNum'],
+                    'chapterTitle' => $chapterTitleValue,
+                    'chapterBody' => $chapterBody,
+                    'status' => 'draft',
+                ];
+            }
+        }
+
+        $database->commit();
+
+        echo json_encode([
+            'success' => true,
+            'chapter' => $result,
+        ]);
+    } catch (Throwable $exception) {
+        if ($database->inTransaction()) {
+            $database->rollBack();
+        }
+
+        throw $exception;
+    }
 } catch (Throwable $exception) {
     error_log('Update chapter error: ' . $exception->getMessage());
 
