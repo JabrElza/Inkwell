@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getChapter, getStory, getTableOfContents } from '../lib/storyRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
+import CommentSection from '../components/CommentSection.jsx'
 
 function readableBlocks(html) {
   if (!html) return []
@@ -325,6 +326,7 @@ export default function StoryView() {
             </div>
           )}
         </section>
+        <CommentSection storyId={storyId} />
       </div>
     </div>
   )
