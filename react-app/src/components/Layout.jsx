@@ -1,23 +1,44 @@
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
+import FlashMessage from './FlashMessage.jsx'
 
 const NAV_LINKS = [
   { to: '/home', label: 'Feed' },
   { to: '/search', label: 'Search' },
   { to: '/messages', label: 'Messages' },
+  { to: '/write', label: 'Write' },
+  { to: '/profile', label: 'Profile' },
 ]
 
 export default function Layout() {
   const { loading, guest } = useAuth()
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem('inkwell-theme') === 'dark' ? 'dark' : 'light'
+    } catch {
+      return 'light'
+    }
+  })
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    try {
+      localStorage.setItem('inkwell-theme', theme)
+    } catch {
+      // Browsers can disable local storage; the current page still changes theme.
+    }
+  }, [theme])
 
   return (
     <div className="flex-1 flex flex-col">
+      <FlashMessage />
       {!loading && !guest && (
-        <header className="flex items-center gap-8 px-8 py-4 border-b border-border bg-background">
+        <header className="sticky top-0 z-20 flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-border bg-background px-5 py-4 md:px-8">
           <NavLink to="/home" className="font-serif text-xl font-bold" aria-label="Inkwell home">
             inkwell
           </NavLink>
-          <nav className="flex items-center gap-5">
+          <nav className="order-3 flex w-full items-center gap-5 overflow-x-auto md:order-none md:w-auto" aria-label="Main navigation">
             {NAV_LINKS.map(({ to, label }) => (
               <NavLink
                 key={to}
@@ -32,6 +53,22 @@ export default function Layout() {
               </NavLink>
             ))}
           </nav>
+          <button
+            type="button"
+            onClick={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
+            aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+            className="ml-auto rounded-md border border-border p-2 text-foreground hover:bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            {theme === 'light' ? (
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" />
+              </svg>
+            ) : (
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+              </svg>
+            )}
+          </button>
         </header>
       )}
       <main className="flex-1 flex flex-col">
@@ -40,4 +77,3 @@ export default function Layout() {
     </div>
   )
 }
-

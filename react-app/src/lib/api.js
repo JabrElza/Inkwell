@@ -19,7 +19,8 @@ function parseTextResponse(text) {
 
 // Relative path so this works unmodified regardless of which host/subpath the app is deployed under.
 export async function fetchSession() {
-  const response = await fetch('backend/Session.php', { credentials: 'include' })
+  // Session state is per-user and must never be served from a cached copy (browser or intermediary).
+  const response = await fetch('backend/Session.php', { credentials: 'include', cache: 'no-store' })
   const data = parseTextResponse(await response.text())
   return {
     guest: data.guest !== false,
@@ -32,6 +33,7 @@ export async function signIn(email, password) {
   const response = await fetch('backend/SignIn.php', {
     method: 'POST',
     credentials: 'include',
+    cache: 'no-store',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ email, password }),
   })
@@ -54,6 +56,7 @@ export async function signUp(
   const response = await fetch('backend/SignUp.php', {
     method: 'POST',
     credentials: 'include',
+    cache: 'no-store',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       first_name: firstName,
@@ -71,4 +74,41 @@ export async function signUp(
     success: data.success === true,
     error: typeof data.error === 'string' ? data.error : null,
   }
+}
+
+function postForm(url, fields) {
+  return fetch(url, {
+    method: 'POST',
+    credentials: 'include',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(fields),
+  })
+}
+
+async function parseResult(response) {
+  const data = parseTextResponse(await response.text())
+  return {
+    success: data.success === true,
+    error: typeof data.error === 'string' ? data.error : null,
+  }
+}
+
+// backend/RequestPasswordReset.php expects a POST with the form-encoded `email` field.
+export async function requestPasswordReset(email) {
+  return parseResult(await postForm('backend/RequestPasswordReset.php', { email }))
+}
+
+// GET backend/ResetPassword.php reports whether the browser holds no, a valid, or an invalid reset token.
+export async function fetchResetTokenState() {
+  const response = await fetch('backend/ResetPassword.php', { credentials: 'include', cache: 'no-store' })
+  const data = parseTextResponse(await response.text())
+  return data.tokenState === 'valid' || data.tokenState === 'invalid' ? data.tokenState : 'none'
+}
+
+// POST backend/ResetPassword.php expects form-encoded `password` and `confirm_password` fields.
+export async function resetPassword(password, confirmPassword) {
+  return parseResult(
+    await postForm('backend/ResetPassword.php', { password, confirm_password: confirmPassword })
+  )
 }

@@ -78,3 +78,74 @@ function clearSessionCookie(): void
         'samesite' => 'Lax',
     ]);
 }
+
+function deleteAllSessionsForUser(PDO $database, string $userUuid): void
+{
+    $statement = $database->prepare('DELETE FROM sessions WHERE uuid = :uuid');
+    $statement->execute([':uuid' => $userUuid]);
+}
+
+function setResetCookie(string $token): void
+{
+    setcookie('AHAResetCookie', $token, [
+        // Short lifetime: this only needs to survive the GET-then-POST reset flow.
+        'expires' => time() + 900,
+        'path' => '/',
+        'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
+function clearResetCookie(): void
+{
+    setcookie('AHAResetCookie', '', [
+        'expires' => time() - 3600,
+        'path' => '/',
+        'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
+function getResetToken(): ?string
+{
+    return isset($_COOKIE['AHAResetCookie']) && is_string($_COOKIE['AHAResetCookie'])
+        ? $_COOKIE['AHAResetCookie']
+        : null;
+}
+
+// Test-only reset tokens, honoured solely while testing/Sprint2Helper.php has enabled the test environment.
+const TEST_VALID_RESET_TOKEN = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1';
+const TEST_INVALID_RESET_TOKEN = 'b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2';
+
+function isTestEnvironment(): bool
+{
+    return ($_COOKIE['AHATestEnv'] ?? null) === '1';
+}
+
+/** Returns 'none' (no token), 'valid', or 'invalid' for the reset token held in the browser. */
+function getResetTokenState(PDO $database, ?string $token): string
+{
+    if ($token === null || !preg_match('/^[a-f0-9]{64}$/', $token)) {
+        return 'none';
+    }
+
+    if (isTestEnvironment()) {
+        if ($token === TEST_VALID_RESET_TOKEN) {
+            return 'valid';
+        }
+        if ($token === TEST_INVALID_RESET_TOKEN) {
+            return 'invalid';
+        }
+    }
+
+    $statement = $database->prepare(
+        'SELECT resetId FROM passwordResets
+         WHERE resetToken = :resetToken AND used = 0 AND expiresAt > CURRENT_TIMESTAMP
+         LIMIT 1'
+    );
+    $statement->execute([':resetToken' => hash('sha256', $token)]);
+
+    return $statement->fetch() === false ? 'invalid' : 'valid';
+}

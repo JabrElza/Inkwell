@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 560" role="img" aria-label="The Hollow Crown book cover">
+  <rect width="400" height="560" fill="#322a40"/>
+  <rect x="22" y="22" width="356" height="516" fill="none" stroke="#e5ccf5" stroke-width="2"/>
+  <path d="M103 222l30-65 68 45 67-45 30 65-18 49H121z" fill="none" stroke="#e5ccf5" stroke-width="8" stroke-linejoin="round"/>
+  <circle cx="133" cy="158" r="8" fill="#22fad6"/>
+  <circle cx="201" cy="202" r="8" fill="#22fad6"/>
+  <circle cx="268" cy="158" r="8" fill="#22fad6"/>
+  <text x="200" y="360" text-anchor="middle" fill="#fffafa" font-family="Georgia, serif" font-size="39">THE HOLLOW</text>
+  <text x="200" y="408" text-anchor="middle" fill="#fffafa" font-family="Georgia, serif" font-size="39">CROWN</text>
+  <text x="200" y="493" text-anchor="middle" fill="#e5ccf5" font-family="sans-serif" font-size="19" letter-spacing="3">AVA SINCLAIR</text>
+</svg>

@@ -1,0 +1,536 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { requiredTagOptions, tagName } from '../lib/tagRepository.js';
+
+const createTemporaryChapter = chapterNum => ({
+  id: `new-${crypto.randomUUID()}`,
+  chapterNum,
+  title: '',
+  content: '',
+  status: 'draft',
+  isTemporary: true,
+});
+
+const chapterFromApi = chapter => ({
+  id: chapter.chapterId ?? chapter.id,
+  chapterNum: Number(chapter.chapterNum),
+  title: chapter.chapterTitle ?? chapter.title ?? '',
+  content: chapter.chapterBody ?? chapter.content ?? '',
+  status: chapter.status ?? 'draft',
+  isTemporary: false,
+});
+
+const storyFromApi = story => ({
+  id: story.storyId ?? story.id,
+  title: story.storyTitle ?? story.title ?? '',
+  genre: story.genre ?? null,
+  status: story.status ?? 'draft',
+});
+
+const tagForGenre = genre => requiredTagOptions.find(option =>
+  option.name === genre || (option.id === 'sci_fi' && genre === 'Sci-Fi')
+)?.id;
+
+function errorMessage(data, fallback) {
+  return data?.error || data?.message || fallback;
+}
+
+async function request(url, options = {}) {
+  const response = await fetch(url, {
+    credentials: 'include',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+  });
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok || !data?.success) {
+    throw new Error(errorMessage(data, 'The request could not be completed.'));
+  }
+
+  return data;
+}
+
+export default function Editor() {
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const initialStoryId = searchParams.get('storyId');
+
+  const [storyId, setStoryId] = useState(initialStoryId);
+  const [title, setTitle] = useState('');
+  const [genre, setGenre] = useState('Fantasy');
+  const [storyStatus, setStoryStatus] = useState('draft');
+  const [chapters, setChapters] = useState([]);
+  const [activeChapterId, setActiveChapterId] = useState(null);
+  const [dirtyChapterIds, setDirtyChapterIds] = useState(() => new Set());
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [saveStatus, setSaveStatus] = useState('saved');
+  const [saveError, setSaveError] = useState('');
+  const [publishSuccess, setPublishSuccess] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
+  const [tagError, setTagError] = useState('');
+  const [tagMenuOpen, setTagMenuOpen] = useState(false);
+
+  const editorRef = useRef(null);
+  const tagMenuRef = useRef(null);
+  const initializedRef = useRef(false);
+  const savingRef = useRef(false);
+  const revisionRef = useRef(0);
+  const savedRevisionRef = useRef(0);
+
+  const activeChapter = useMemo(
+    () => chapters.find(chapter => chapter.id === activeChapterId) ?? null,
+    [chapters, activeChapterId]
+  );
+
+  const sortedChapters = useMemo(
+    () => [...chapters].sort((a, b) => a.chapterNum - b.chapterNum),
+    [chapters]
+  );
+
+  const getPlainText = html => {
+    const element = document.createElement('div');
+    element.innerHTML = html || '';
+    return element.textContent || '';
+  };
+
+  const markDirty = chapterId => {
+    revisionRef.current += 1;
+    setSaveStatus('unsaved');
+    setSaveError('');
+    if (chapterId) {
+      setDirtyChapterIds(previous => new Set(previous).add(chapterId));
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    initializedRef.current = false;
+
+    async function loadEditor() {
+      setLoading(true);
+      setLoadError('');
+      setSaveError('');
+      setTagError('');
+
+      if (!initialStoryId) {
+        const firstChapter = createTemporaryChapter(1);
+        if (!cancelled) {
+          setStoryId(null);
+          setTitle('');
+          setGenre('Fantasy');
+          setStoryStatus('draft');
+          setChapters([firstChapter]);
+          setActiveChapterId(firstChapter.id);
+          setDirtyChapterIds(new Set());
+          setSaveStatus('saved');
+          savedRevisionRef.current = revisionRef.current;
+          initializedRef.current = true;
+          setLoading(false);
+        }
+        return;
+      }
+
+      try {
+        const [storyData, chaptersData] = await Promise.all([
+          request(`backend/GetMyStory.php?storyId=${encodeURIComponent(initialStoryId)}`, {
+            method: 'GET',
+          }),
+          request(`backend/GetChapters.php?storyId=${encodeURIComponent(initialStoryId)}`, {
+            method: 'GET',
+          }),
+        ]);
+
+        if (cancelled) return;
+
+        const story = storyFromApi(storyData.story ?? storyData);
+        const loadedChapters = (chaptersData.chapters ?? []).map(chapterFromApi);
+
+        setStoryId(story.id);
+        setTitle(story.title);
+        setGenre(story.genre);
+        setStoryStatus(story.status);
+        setChapters(loadedChapters);
+        setActiveChapterId(loadedChapters[0]?.id ?? null);
+        setDirtyChapterIds(new Set());
+        setSaveStatus('saved');
+        savedRevisionRef.current = revisionRef.current;
+        initializedRef.current = true;
+      } catch (error) {
+        if (!cancelled) {
+          setLoadError(error instanceof Error ? error.message : 'Unable to load this story.');
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    loadEditor();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialStoryId]);
+
+  useEffect(() => {
+    if (!showPreview && editorRef.current) {
+      editorRef.current.innerHTML = activeChapter?.content ?? '';
+    }
+  }, [activeChapterId, showPreview]);
+
+  useEffect(() => {
+    if (!tagMenuOpen) return undefined;
+    const closeOnOutsideClick = (event) => {
+      if (!tagMenuRef.current?.contains(event.target)) setTagMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
+  }, [tagMenuOpen]);
+
+  useEffect(() => {
+    if (!publishSuccess) return undefined;
+    const timeout = window.setTimeout(() => setPublishSuccess(false), 3000);
+    return () => window.clearTimeout(timeout);
+  }, [publishSuccess]);
+
+  const chooseTag = (tagId) => {
+    if (tagForGenre(genre) === tagId) {
+      setTagError('This story is already tagged.');
+      return;
+    }
+    setGenre(tagName(tagId));
+    setTagError('');
+    setTagMenuOpen(false);
+    markDirty();
+  };
+
+  const deleteTag = () => {
+    setGenre(null);
+    setTagError('');
+    markDirty();
+  };
+
+  const createStoryIfNeeded = async () => {
+    if (storyId) return storyId;
+
+    const data = await request('backend/CreateStory.php', {
+      method: 'POST',
+      body: JSON.stringify({ storyTitle: title.trim(), genre }),
+    });
+    const created = storyFromApi(data.story ?? data);
+    const createdStoryId = created.id ?? data.storyId;
+
+    if (!createdStoryId) throw new Error('CreateStory did not return a story ID.');
+
+    setStoryId(createdStoryId);
+    return createdStoryId;
+  };
+
+  const persist = async ({ publishActiveChapter = false, manual = false } = {}) => {
+    if (!initializedRef.current || savingRef.current) return false;
+
+    const storyTitle = title.trim();
+    const currentChapter = chapters.find(chapter => chapter.id === activeChapterId);
+
+    if (!storyTitle) {
+      if (manual) setSaveError('Story title is required before saving.');
+      return false;
+    }
+
+    if (publishActiveChapter) {
+      if (!currentChapter?.title.trim()) {
+        setSaveError('The chapter title is required before publishing.');
+        return false;
+      }
+      if (!getPlainText(currentChapter.content).trim()) {
+        setSaveError('Chapter content is required before publishing.');
+        return false;
+      }
+    }
+
+    savingRef.current = true;
+    const savingRevision = revisionRef.current;
+    setSaveStatus('saving');
+    setSaveError('');
+
+    try {
+      const savedStoryId = await createStoryIfNeeded();
+      const persisted = [];
+      const idMap = new Map();
+
+      for (const chapter of sortedChapters) {
+        const isPublishedChapter = publishActiveChapter && chapter.id === activeChapterId;
+        const chapterStatus = isPublishedChapter ? 'published' : 'draft';
+
+        if (chapter.isTemporary) {
+          const data = await request('backend/CreateChapter.php', {
+            method: 'POST',
+            body: JSON.stringify({
+              storyId: savedStoryId,
+              chapterTitle: chapter.title,
+              chapterBody: chapter.content,
+            }),
+          });
+          const created = chapterFromApi(data.chapter ?? data);
+          if (!created.id) throw new Error('CreateChapter did not return a chapter ID.');
+          idMap.set(chapter.id, created.id);
+
+          // CreateChapter always creates a draft. A Publish action needs one
+          // follow-up update for the selected new chapter.
+          if (chapterStatus === 'published') {
+            await request('backend/UpdateChapter.php', {
+              method: 'POST',
+              body: JSON.stringify({
+                chapterId: created.id,
+                chapterTitle: chapter.title,
+                chapterBody: chapter.content,
+                chapterStatus: 'published',
+              }),
+            });
+          }
+
+          persisted.push({
+            ...chapter,
+            ...created,
+            status: isPublishedChapter ? 'published' : created.status,
+            isTemporary: false,
+          });
+        } else {
+          const data = await request('backend/UpdateChapter.php', {
+            method: 'POST',
+            body: JSON.stringify({
+              chapterId: chapter.id,
+              chapterTitle: chapter.title,
+              chapterBody: chapter.content,
+              // Only an explicit Set to publish action sends a publication
+              // instruction. Ordinary autosaves let the backend fork/update
+              // the author's draft version as needed.
+              ...(isPublishedChapter ? { chapterStatus: 'published' } : {}),
+            }),
+          });
+          const updated = chapterFromApi(data.chapter ?? data);
+          persisted.push({ ...chapter, ...updated, isTemporary: false });
+        }
+      }
+
+      const storyData = await request('backend/UpdateStory.php', {
+        method: 'POST',
+        body: JSON.stringify({
+          storyId: savedStoryId,
+          storyTitle,
+          genre,
+          // Normal saves preserve story visibility. Only the visibility
+          // control below is allowed to change this value.
+          storyStatus,
+        }),
+      });
+
+      setChapters(persisted);
+      setActiveChapterId(previousId => {
+        const persistedId = idMap.get(previousId) ?? previousId;
+        const matchingChapter = persisted.find(chapter => chapter.id === persistedId);
+        return matchingChapter?.id ?? persisted[0]?.id ?? null;
+      });
+
+      const savedStory = storyFromApi(storyData.story ?? storyData);
+      setStoryId(savedStory.id ?? savedStoryId);
+      setStoryStatus(savedStory.status ?? storyStatus);
+      savedRevisionRef.current = savingRevision;
+
+      if (revisionRef.current === savingRevision) {
+        setSaveStatus('saved');
+        setDirtyChapterIds(new Set());
+      } else setSaveStatus('unsaved');
+
+      if (!initialStoryId) navigate(`/editor?storyId=${encodeURIComponent(savedStoryId)}`, { replace: true });
+      return true;
+    } catch (error) {
+      setSaveStatus('unsaved');
+      setSaveError(error instanceof Error ? error.message : 'Unable to save changes.');
+      return false;
+    } finally {
+      savingRef.current = false;
+    }
+  };
+
+  useEffect(() => {
+    if (!initializedRef.current || saveStatus !== 'unsaved') return undefined;
+    const timer = window.setTimeout(() => persist(), 2000);
+    return () => window.clearTimeout(timer);
+  }, [title, genre, chapters, saveStatus, storyStatus]); // Every meaningful story/chapter edit resets the 2-second debounce.
+
+  const updateActiveChapter = changes => {
+    setChapters(previous =>
+      previous.map(chapter =>
+        chapter.id === activeChapterId ? { ...chapter, ...changes } : chapter
+      )
+    );
+    markDirty(activeChapterId);
+  };
+
+  const addChapter = () => {
+    const nextNumber = Math.max(0, ...chapters.map(chapter => chapter.chapterNum)) + 1;
+    const newChapter = createTemporaryChapter(nextNumber);
+    setChapters(previous => [...previous, newChapter]);
+    setActiveChapterId(newChapter.id);
+    markDirty();
+  };
+
+  const normalizeEditorHtml = editor => {
+    editor?.querySelectorAll('p').forEach(paragraph => {
+      Array.from(paragraph.children).forEach(child => {
+        if (child.tagName === 'UL' || child.tagName === 'OL') {
+          paragraph.parentNode.insertBefore(child, paragraph);
+          if (!paragraph.textContent.trim()) paragraph.remove();
+        }
+      });
+    });
+  };
+
+  const syncEditorContent = () => {
+    if (!editorRef.current) return;
+    normalizeEditorHtml(editorRef.current);
+    updateActiveChapter({ content: editorRef.current.innerHTML });
+  };
+
+  const applyFormat = (command, value = null) => {
+    editorRef.current?.focus();
+    document.execCommand(command, false, value);
+    syncEditorContent();
+  };
+
+  const toggleBlockFormat = tagName => {
+    editorRef.current?.focus();
+    const currentBlock = document.queryCommandValue('formatBlock').replace(/[<>]/g, '').toLowerCase();
+    document.execCommand('formatBlock', false, currentBlock === tagName ? 'p' : tagName);
+    syncEditorContent();
+  };
+
+  const manualSave = () => persist({ manual: true });
+
+  const setActiveChapterToPublish = async () => {
+    const didSave = await persist({ publishActiveChapter: true, manual: true });
+    if (didSave) window.alert('Chapter set to publish.');
+  };
+
+  const setStoryVisibility = async nextStatus => {
+    const didSave = await persist({ manual: true });
+    if (!didSave) return;
+
+    try {
+      const data = await request('backend/UpdateStory.php', {
+        method: 'POST',
+        body: JSON.stringify({
+          storyId,
+          storyTitle: title.trim(),
+          genre,
+          storyStatus: nextStatus,
+        }),
+      });
+      const updatedStory = storyFromApi(data.story ?? data);
+      setStoryStatus(updatedStory.status ?? nextStatus);
+      window.alert(nextStatus === 'published' ? 'Story published successfully.' : 'Story set to draft.');
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Unable to update story visibility.');
+    }
+  };
+
+  const wordCount = getPlainText(activeChapter?.content).trim().split(/\s+/).filter(Boolean).length;
+  const chapterIsSetToPublish =
+    activeChapter?.status === 'published' && !dirtyChapterIds.has(activeChapter.id);
+
+  return (
+    <div className="min-h-screen pb-20 md:pb-8" style={{ background: 'var(--background)' }}>
+      <div className="max-w-5xl mx-auto px-4 py-5 space-y-4">
+        <header className="flex items-center justify-between gap-3 flex-wrap">
+          <h1 className="text-xl font-semibold" style={{ fontFamily: 'Fraunces, serif', color: 'var(--foreground)' }}>Story Editor</h1>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs" style={{ color: 'var(--muted-foreground)' }}>
+              {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'saved' ? 'Saved' : 'Unsaved changes'}
+            </span>
+            <button onClick={() => setShowPreview(value => !value)} className="px-3 py-2 rounded-xl text-xs font-medium" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}>
+              {showPreview ? 'Edit' : 'Preview'}
+            </button>
+            <button onClick={manualSave} disabled={loading || saveStatus === 'saving'} className="px-3 py-2 rounded-xl text-xs font-medium disabled:opacity-50" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}>Save Draft</button>
+            <button onClick={setActiveChapterToPublish} disabled={loading || saveStatus === 'saving' || !activeChapter || chapterIsSetToPublish} className="px-4 py-2 rounded-xl text-xs font-semibold disabled:opacity-50" style={{ background: chapterIsSetToPublish ? 'var(--muted)' : 'var(--primary)', color: chapterIsSetToPublish ? 'var(--muted-foreground)' : 'var(--primary-foreground)' }}>
+              {chapterIsSetToPublish ? 'Set to publish ✓' : 'Set to publish'}
+            </button>
+          </div>
+        </header>
+
+        {saveError && <div className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--card)', border: '1px solid #ef4444', color: '#ef4444' }}>{saveError}</div>}
+        {publishSuccess && <div role="status" className="rounded-lg border px-4 py-2 text-sm font-medium" style={{ background: 'color-mix(in srgb, #22c55e 16%, var(--background))', borderColor: '#22c55e', color: 'var(--foreground)' }}>
+          Published!
+        </div>}
+        {loadError && <div className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--card)', border: '1px solid #ef4444', color: '#ef4444' }}>{loadError}</div>}
+
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+          <aside className="lg:col-span-1 space-y-4">
+            <section className="rounded-2xl p-4 space-y-3" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
+              <p className="text-xs font-semibold" style={{ color: 'var(--muted-foreground)' }}>Story Details</p>
+              <input value={title} onChange={event => { setTitle(event.target.value); markDirty(); }} placeholder="Story title" className="w-full px-3 py-2 rounded-xl text-sm outline-none font-medium" style={{ background: 'var(--background)', border: '1px solid var(--border)', color: 'var(--foreground)' }} />
+              <select value={genre} onChange={event => { setGenre(event.target.value); markDirty(); }} className="w-full px-3 py-2 rounded-xl text-xs outline-none" style={{ background: 'var(--background)', border: '1px solid var(--border)', color: 'var(--foreground)' }}>
+              {requiredTagOptions.map(option => (
+                <option key={option.id} value={option.name}>
+                  {option.name}
+                </option>
+              ))}
+              </select>
+              <div className="rounded-xl p-3 space-y-2" style={{ background: 'var(--background)', border: '1px solid var(--border)' }}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold" style={{ color: 'var(--foreground)' }}>Visibility</span>
+                  <span className="rounded-full px-2 py-1 text-[10px] font-semibold uppercase" style={{ background: storyStatus === 'published' ? '#DCFCE7' : 'var(--surface-yellow)', color: storyStatus === 'published' ? '#166534' : 'var(--foreground)' }}>
+                    {storyStatus}
+                  </span>
+                </div>
+                <button type="button" onClick={() => setStoryVisibility(storyStatus === 'published' ? 'draft' : 'published')} disabled={loading || saveStatus === 'saving'} className="w-full rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50" style={{ background: storyStatus === 'published' ? 'var(--muted)' : 'var(--primary)', color: storyStatus === 'published' ? 'var(--foreground)' : 'var(--primary-foreground)' }}>
+                  {storyStatus === 'published' ? 'Set story to draft' : 'Publish story'}
+                </button>
+              </div>
+              <div className="rounded-xl flex flex-col items-center justify-center py-5 gap-2" style={{ border: '2px dashed var(--border)', color: 'var(--muted-foreground)' }}><span className="text-xs">Upload cover image</span></div>
+            </section>
+
+            <section className="rounded-2xl overflow-hidden" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
+              <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: '1px solid var(--border)' }}>
+                <p className="text-xs font-semibold" style={{ color: 'var(--muted-foreground)' }}>Chapters</p>
+                <button type="button" onClick={addChapter} disabled={loading || Boolean(loadError)} aria-label="Add chapter" className="w-6 h-6 rounded flex items-center justify-center disabled:opacity-50" style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}>+</button>
+              </div>
+              {loading && <p className="px-4 py-3 text-xs" style={{ color: 'var(--muted-foreground)' }}>Loading chapters…</p>}
+              {!loading && !loadError && sortedChapters.length === 0 && <p className="px-4 py-3 text-xs" style={{ color: 'var(--muted-foreground)' }}>No chapters yet. Click + to add Chapter 1.</p>}
+              {!loading && !loadError && sortedChapters.map(chapter => (
+                <button key={chapter.id} onClick={() => setActiveChapterId(chapter.id)} className="w-full flex items-center gap-2 px-4 py-2.5 text-left text-xs" style={{ background: chapter.id === activeChapterId ? 'var(--surface-yellow)' : 'transparent', color: 'var(--foreground)', borderBottom: '1px solid var(--border)' }}>
+                  <span className="w-4 h-4 rounded flex items-center justify-center text-[10px] font-bold" style={{ background: chapter.id === activeChapterId ? 'var(--primary)' : 'var(--border)', color: chapter.id === activeChapterId ? 'var(--primary-foreground)' : 'var(--muted-foreground)' }}>{chapter.chapterNum}</span>
+                  <span className="truncate font-medium">{chapter.title || `Chapter ${chapter.chapterNum}`}</span>
+                </button>
+              ))}
+            </section>
+          </aside>
+
+          <main className="lg:col-span-2 space-y-3">
+            {!activeChapter && !loading ? <div className="rounded-2xl p-5 text-sm" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--muted-foreground)' }}>Add a chapter to begin writing.</div> : <>
+              <input type="text" value={activeChapter?.title ?? ''} disabled={!activeChapter} onChange={event => updateActiveChapter({ title: event.target.value })} placeholder="Chapter title" className="w-full px-4 py-3 rounded-xl text-base font-semibold outline-none disabled:opacity-50" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)', fontFamily: 'Fraunces, serif' }} />
+              {!showPreview && <div className="flex items-center gap-1 px-3 py-2 rounded-xl flex-wrap" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
+                {[
+                  ['H1', () => toggleBlockFormat('h1')], ['H2', () => toggleBlockFormat('h2')], ['B', () => applyFormat('bold')], ['I', () => applyFormat('italic')], ['U', () => applyFormat('underline')], ['—', () => applyFormat('insertHorizontalRule')], ['❝', () => toggleBlockFormat('blockquote')], ['•', () => applyFormat('insertUnorderedList')], ['1.', () => applyFormat('insertOrderedList')],
+                ].map(([label, action]) => <button key={label} onMouseDown={event => { event.preventDefault(); action(); }} className="px-2.5 py-1 rounded-lg text-xs" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{label}</button>)}
+              </div>}
+              {showPreview ? <div className="rounded-2xl p-5 min-h-96" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}><h2 className="text-lg font-semibold mb-4" style={{ fontFamily: 'Fraunces, serif' }}>{activeChapter?.title}</h2><div className="text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: activeChapter?.content ?? '' }} /></div> :
+                <div key={activeChapterId} contentEditable suppressContentEditableWarning ref={editorRef} onInput={syncEditorContent} className="w-full rounded-2xl p-5 text-sm outline-none min-h-96 [&:empty:before]:content-['Start_writing_your_chapter…'] [&:empty:before]:text-gray-400 [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-semibold [&_blockquote]:border-l-4 [&_blockquote]:pl-4 [&_blockquote]:italic [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6" style={{ background: 'var(--card)', border: '1.5px solid var(--border)', color: 'var(--foreground)', lineHeight: 1.8, fontFamily: 'Outfit, sans-serif' }} />}
+              <div className="flex justify-between text-xs" style={{ color: 'var(--muted-foreground)' }}><span>{wordCount} words</span><span>{getPlainText(activeChapter?.content).length} characters</span></div>
+            </>}
+          </main>
+
+          <aside className="lg:col-span-1">
+            <section className="rounded-2xl p-4 space-y-3" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
+              <p className="text-xs font-semibold" style={{ color: 'var(--muted-foreground)' }}>Collaborators</p>
+              <p className="text-xs" style={{ color: 'var(--muted-foreground)' }}>Collaboration and suggestions are not connected to the draft API yet.</p>
+            </section>
+          </aside>
+        </div>
+      </div>
+    </div>
+  );
+}

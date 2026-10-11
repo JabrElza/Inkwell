@@ -6,7 +6,6 @@ import { signIn } from '../lib/api.js'
 export default function SignIn() {
   const navigate = useNavigate()
   const { refresh } = useAuth()
-
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})

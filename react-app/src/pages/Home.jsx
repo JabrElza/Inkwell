@@ -1,14 +1,91 @@
-import { useAuth } from '../context/useAuth.js'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { listFeedStories } from '../lib/storyRepository.js'
+import placeholderCover from '../assets/story-cover-placeholder.svg'
 
 export default function Home() {
-  const { username } = useAuth()
+  const [stories, setStories] = useState([])
+  const [status, setStatus] = useState('loading')
+  const [activeGenre, setActiveGenre] = useState('All')
+
+  const genreFor = (story) => story.genre?.trim() || 'Uncategorized'
+  const genres = ['All', ...new Set(stories.map(genreFor))]
+  const visibleStories = activeGenre === 'All'
+    ? stories
+    : stories.filter((story) => genreFor(story) === activeGenre)
+
+  useEffect(() => {
+    let active = true
+    listFeedStories()
+      .then((result) => {
+        if (!active) return
+        setStories(result)
+        setStatus('ready')
+      })
+      .catch(() => {
+        if (active) setStatus('error')
+      })
+    return () => { active = false }
+  }, [])
+
   return (
-    <div className="flex-1 flex flex-col items-center justify-center gap-3 px-6 py-8 text-center">
-      <h1>Recommended for You</h1>
-      <p className="text-muted-foreground">
-        Welcome{username ? `, ${username}` : ''} — your personalized feed will appear here.
-      </p>
+    <div className="mx-auto w-full max-w-3xl px-4 py-6 pb-20 md:px-6 md:pb-8">
+      <h1 className="text-2xl font-semibold">Recommended for You</h1>
+      <p className="mt-1 text-sm text-muted-foreground">Choose a story to read.</p>
+
+      {status === 'loading' && <p className="mt-7 text-sm text-muted-foreground" role="status">Loading stories…</p>}
+      {status === 'error' && <p className="mt-7 text-sm text-destructive" role="alert">Stories could not be loaded. Please try again later.</p>}
+      {status === 'ready' && stories.length === 0 && <p className="mt-7 text-sm text-muted-foreground">No published stories are available yet.</p>}
+
+      {status === 'ready' && stories.length > 0 && <>
+        <div className="mt-6 flex gap-2 overflow-x-auto pb-2" aria-label="Filter stories by genre">
+          {genres.map((genre) => (
+            <button
+              key={genre}
+              type="button"
+              onClick={() => setActiveGenre(genre)}
+              aria-pressed={activeGenre === genre}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${activeGenre === genre ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:text-foreground'}`}
+            >
+              {genre}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-4 space-y-4">
+        {visibleStories.map((story) => (
+          <article key={story.storyId} className="flex gap-4 rounded-2xl border border-border bg-card p-4">
+            <img
+              src={story.coverUrl || placeholderCover}
+              alt={`Cover of ${story.storyTitle}`}
+              className="h-36 w-24 flex-none rounded-md object-cover sm:h-40 sm:w-28"
+            />
+            <div className="flex min-w-0 flex-col items-start">
+              <h2 className="text-xl leading-tight">{story.storyTitle}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">by {story.author}</p>
+              {story.genre?.trim() && (
+                <span className="mt-2 rounded-full bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">
+                  {story.genre.trim()}
+                </span>
+              )}
+              <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{story.description || 'No description available.'}</p>
+              {(story.rating != null || story.chapterCount != null) && (
+                <div className="mt-2 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                  {story.rating != null && <span aria-label={`Rated ${story.rating} out of 5`}>★ {story.rating}</span>}
+                  {story.chapterCount != null && <span>{story.chapterCount} {story.chapterCount === 1 ? 'chapter' : 'chapters'}</span>}
+                </div>
+              )}
+              <Link
+                to={`/story/${story.storyId}`}
+                className="mt-3 inline-flex rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                Read
+              </Link>
+            </div>
+          </article>
+        ))}
+        </div>
+      </>}
     </div>
   )
 }
-

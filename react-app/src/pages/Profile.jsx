@@ -1,0 +1,141 @@
+import { useEffect, useState } from 'react'
+import { getProfile, updateProfile } from '../lib/profileRepository.js'
+
+export default function Profile() {
+  const [status, setStatus] = useState('loading')
+  const [profile, setProfile] = useState(null)
+  const [description, setDescription] = useState('')
+  const [email, setEmail] = useState('')
+  const [isEditing, setIsEditing] = useState(false)
+  const [saveStatus, setSaveStatus] = useState('idle')
+  const [saveError, setSaveError] = useState('')
+
+  useEffect(() => {
+    let active = true
+
+    async function loadProfile() {
+      setStatus('loading')
+      try {
+        const result = await getProfile()
+        if (!active) return
+        setProfile(result)
+        setDescription(result.description ?? '')
+        setEmail(result.email)
+        setStatus('ready')
+      } catch {
+        if (active) setStatus('error')
+      }
+    }
+
+    loadProfile()
+    return () => { active = false }
+  }, [])
+
+  function startEditing() {
+    setDescription(profile.description ?? '')
+    setEmail(profile.email)
+    setSaveError('')
+    setIsEditing(true)
+  }
+
+  async function handleSave() {
+    setSaveStatus('saving')
+    setSaveError('')
+    try {
+      await updateProfile({ description, email })
+      setProfile((prev) => ({ ...prev, description, email: email.trim() }))
+      setIsEditing(false)
+    } catch (error) {
+      setSaveError(error.message || 'Unable to update profile')
+    } finally {
+      setSaveStatus('idle')
+    }
+  }
+
+  if (status === 'loading') {
+    return <p className="mx-auto w-full max-w-3xl px-5 py-10 text-muted-foreground">Loading profile…</p>
+  }
+
+  if (status === 'error') {
+    return <p className="mx-auto w-full max-w-3xl px-5 py-10" role="alert">Could not load profile. Please try again.</p>
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-3xl px-5 py-10 space-y-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">{profile.username}</h1>
+          {!isEditing && <p className="text-sm text-muted-foreground">{profile.email}</p>}
+        </div>
+        {!isEditing && (
+          <button
+            type="button"
+            onClick={startEditing}
+            className="rounded-xl border border-border px-4 py-2 text-sm font-semibold"
+          >
+            Edit Profile
+          </button>
+        )}
+      </div>
+
+      {isEditing ? (
+        <div className="space-y-4">
+          <div className="space-y-1">
+            <label htmlFor="profile-email" className="text-sm font-semibold text-muted-foreground">Email</label>
+            <input
+              id="profile-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full rounded-xl border border-border p-3 text-sm outline-none"
+            />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="profile-description" className="text-sm font-semibold text-muted-foreground">Description</label>
+            <textarea
+              id="profile-description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={4}
+              className="w-full rounded-xl border border-border p-3 text-sm outline-none"
+            />
+          </div>
+          {saveError && <p className="text-sm text-red-600" role="alert">{saveError}</p>}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saveStatus === 'saving'}
+              className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+            >
+              {saveStatus === 'saving' ? 'Saving…' : 'Save'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsEditing(false)}
+              className="rounded-xl border border-border px-4 py-2 text-sm"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <h2 className="text-sm font-semibold text-muted-foreground">Description</h2>
+          <p className="text-sm">
+            {profile.description ? profile.description : 'No description yet. Click Edit Profile to add one.'}
+          </p>
+        </div>
+      )}
+
+      <div className="space-y-2">
+        <h2 className="text-sm font-semibold text-muted-foreground">Stories Authored</h2>
+        <ul className="list-disc pl-5 text-sm">
+          {profile.stories_authored.map((title) => (
+            <li key={title}>{title}</li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}

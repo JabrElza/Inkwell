@@ -9,6 +9,12 @@ import Home from './pages/Home.jsx'
 import Search from './pages/Search.jsx'
 import Messages from './pages/Messages.jsx'
 import NotFound from './pages/NotFound.jsx'
+import Editor from './pages/Editor.jsx'
+import StoryView from './pages/StoryView.jsx'
+import Profile from './pages/Profile.jsx'
+import ForgotPassword from './pages/ForgotPassword.jsx'
+import ResetPassword from './pages/ResetPassword.jsx'
+import MyStories from './pages/MyStories.jsx'
 
 export default function App() {
   return (
@@ -48,6 +54,22 @@ export default function App() {
             )}
           />
           <Route
+            path="/story/:storyId"
+            element={(
+              <AuthOnlyRoute>
+                <StoryView />
+              </AuthOnlyRoute>
+            )}
+          />
+                    <Route
+            path="/profile"
+            element={(
+              <AuthOnlyRoute>
+                <Profile />
+              </AuthOnlyRoute>
+            )}
+          />
+          <Route
             path="/search"
             element={(
               <AuthOnlyRoute>
@@ -63,6 +85,25 @@ export default function App() {
               </AuthOnlyRoute>
             )}
           />
+        <Route
+          path="/write"
+          element={(
+            <AuthOnlyRoute>
+              <MyStories />
+            </AuthOnlyRoute>
+          )}
+        />
+
+        <Route
+          path="/editor"
+          element={(
+            <AuthOnlyRoute>
+              <Editor />
+            </AuthOnlyRoute>
+          )}
+        />
+          <Route path="/forgot-password" element={<GuestOnlyRoute redirectTo="/404"><ForgotPassword /></GuestOnlyRoute>} />
+          <Route path="/reset-password" element={<GuestOnlyRoute redirectTo="/404"><ResetPassword /></GuestOnlyRoute>} />
           <Route path="/404" element={<NotFound />} />
           <Route path="*" element={<Navigate to="/404" replace />} />
         </Route>
