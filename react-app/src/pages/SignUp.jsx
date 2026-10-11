@@ -145,31 +145,6 @@ export default function SignUp() {
   </p>
 )}
 
-            {/* Account type */}
-            <div
-              className="grid grid-cols-2 gap-2.5"
-              role="radiogroup"
-              aria-label="Account type"
-            >
-              <button
-                type="button"
-                className={roleButtonClass(role === 'author')}
-                aria-pressed={role === 'author'}
-                onClick={() => setRole('author')}
-              >
-                I&apos;m An Author
-              </button>
-
-              <button
-                type="button"
-                className={roleButtonClass(role === 'reader')}
-                aria-pressed={role === 'reader'}
-                onClick={() => setRole('reader')}
-              >
-                I&apos;m A Reader
-              </button>
-            </div>
-
             {/* First and Last Name */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 
