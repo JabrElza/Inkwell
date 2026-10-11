@@ -327,9 +327,6 @@ export default function SignUp() {
             {/* Author perks */}
             {role === 'author' && (
               <div className="rounded-xl p-4 bg-surface-purple border border-border">
-                <p className="text-sm font-semibold text-foreground">
-                  Author perks
-                </p>
 
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                   Publish your stories, receive thoughtful reviews, connect
