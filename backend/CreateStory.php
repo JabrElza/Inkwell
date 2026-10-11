@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Auth.php';
+require_once __DIR__ . '/Genre.php';
 
 header('Content-Type: application/json');
 
@@ -19,7 +20,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
 try {
     $database = getDatabaseConnection();
 
-    // Determine which user is making the request from their session cookie.
     $user = findSessionUser($database, getSessionToken());
 
     if ($user === null) {
@@ -31,7 +31,6 @@ try {
         exit;
     }
 
-    // Read JSON sent by the frontend.
     $input = json_decode(file_get_contents('php://input'), true);
 
     if (!is_array($input)) {
@@ -46,7 +45,6 @@ try {
     $storyTitle = trim((string)($input['storyTitle'] ?? ''));
     $genre = $input['genre'] ?? null;
 
-    // Validate required fields.
     if ($storyTitle === '') {
         http_response_code(400);
         echo json_encode([
@@ -56,11 +54,7 @@ try {
         exit;
     }
 
-    if ($genre !== null && (
-        !is_string($genre) ||
-        trim($genre) === '' ||
-        strlen(trim($genre)) > 50
-    )) {
+    if ($genre !== null && !isValidGenre($genre)) {
         http_response_code(400);
         echo json_encode([
             'success' => false,
@@ -69,9 +63,6 @@ try {
         exit;
     }
 
-    $genre = $genre === null ? null : trim($genre);
-
-    // Create a new story in draft status.
     $statement = $database->prepare(
         'INSERT INTO stories (createdBy, storyTitle, genre, status)
          VALUES (:createdBy, :storyTitle, :genre, :status)'
@@ -91,7 +82,6 @@ try {
         'success' => true,
         'storyId' => $storyId,
     ]);
-
 } catch (Throwable $exception) {
     error_log('Create story error: ' . $exception->getMessage());
 
