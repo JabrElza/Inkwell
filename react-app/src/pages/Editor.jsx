@@ -53,6 +53,11 @@ async function request(url, options = {}) {
   return data;
 }
 
+const TOOLBAR_ACTIONS = [
+  ['H1', 'block', 'h1'], ['H2', 'block', 'h2'], ['B', 'format', 'bold'], ['I', 'format', 'italic'], ['U', 'format', 'underline'],
+  ['—', 'format', 'insertHorizontalRule'], ['❝', 'block', 'blockquote'], ['•', 'format', 'insertUnorderedList'], ['1.', 'format', 'insertOrderedList'],
+];
+
 export default function Editor() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
@@ -461,11 +466,11 @@ export default function Editor() {
           </div>
         </header>
 
-        {saveError && <div className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--card)', border: '1px solid #ef4444', color: '#ef4444' }}>{saveError}</div>}
-        {publishSuccess && <div role="status" className="rounded-lg border px-4 py-2 text-sm font-medium" style={{ background: 'color-mix(in srgb, #22c55e 16%, var(--background))', borderColor: '#22c55e', color: 'var(--foreground)' }}>
+        {saveError && <div className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--card)', border: '1px solid var(--danger)', color: 'var(--danger)' }}>{saveError}</div>}
+        {publishSuccess && <div role="status" className="rounded-lg border px-4 py-2 text-sm font-medium" style={{ background: 'color-mix(in srgb, var(--success) 16%, var(--background))', borderColor: 'var(--success)', color: 'var(--foreground)' }}>
           Published!
         </div>}
-        {loadError && <div className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--card)', border: '1px solid #ef4444', color: '#ef4444' }}>{loadError}</div>}
+        {loadError && <div className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--card)', border: '1px solid var(--danger)', color: 'var(--danger)' }}>{loadError}</div>}
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
           <aside className="lg:col-span-1 space-y-4">
@@ -482,7 +487,7 @@ export default function Editor() {
               <div className="rounded-xl p-3 space-y-2" style={{ background: 'var(--background)', border: '1px solid var(--border)' }}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold" style={{ color: 'var(--foreground)' }}>Visibility</span>
-                  <span className="rounded-full px-2 py-1 text-[10px] font-semibold uppercase" style={{ background: storyStatus === 'published' ? '#DCFCE7' : 'var(--surface-yellow)', color: storyStatus === 'published' ? '#166534' : 'var(--foreground)' }}>
+                  <span className="rounded-full px-2 py-1 text-[10px] font-semibold uppercase" style={{ background: storyStatus === 'published' ? 'var(--success-bg)' : 'var(--surface-yellow)', color: storyStatus === 'published' ? 'var(--success)' : 'var(--foreground)' }}>
                     {storyStatus}
                   </span>
                 </div>
@@ -513,12 +518,10 @@ export default function Editor() {
             {!activeChapter && !loading ? <div className="rounded-2xl p-5 text-sm" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--muted-foreground)' }}>Add a chapter to begin writing.</div> : <>
               <input type="text" value={activeChapter?.title ?? ''} disabled={!activeChapter} onChange={event => updateActiveChapter({ title: event.target.value })} placeholder="Chapter title" className="w-full px-4 py-3 rounded-xl text-base font-semibold outline-none disabled:opacity-50" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)', fontFamily: 'Fraunces, serif' }} />
               {!showPreview && <div className="flex items-center gap-1 px-3 py-2 rounded-xl flex-wrap" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
-                {[
-                  ['H1', () => toggleBlockFormat('h1')], ['H2', () => toggleBlockFormat('h2')], ['B', () => applyFormat('bold')], ['I', () => applyFormat('italic')], ['U', () => applyFormat('underline')], ['—', () => applyFormat('insertHorizontalRule')], ['❝', () => toggleBlockFormat('blockquote')], ['•', () => applyFormat('insertUnorderedList')], ['1.', () => applyFormat('insertOrderedList')],
-                ].map(([label, action]) => <button key={label} onMouseDown={event => { event.preventDefault(); action(); }} className="px-2.5 py-1 rounded-lg text-xs" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{label}</button>)}
+                {TOOLBAR_ACTIONS.map(([label, type, arg]) => <button key={label} onMouseDown={event => { event.preventDefault(); if (type === 'block') toggleBlockFormat(arg); else applyFormat(arg); }} className="px-2.5 py-1 rounded-lg text-xs" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{label}</button>)}
               </div>}
               {showPreview ? <div className="rounded-2xl p-5 min-h-96" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}><h2 className="text-lg font-semibold mb-4" style={{ fontFamily: 'Fraunces, serif' }}>{activeChapter?.title}</h2><div className="text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: activeChapter?.content ?? '' }} /></div> :
-                <div key={activeChapterId} contentEditable suppressContentEditableWarning ref={editorRef} onInput={syncEditorContent} className="w-full rounded-2xl p-5 text-sm outline-none min-h-96 [&:empty:before]:content-['Start_writing_your_chapter…'] [&:empty:before]:text-gray-400 [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-semibold [&_blockquote]:border-l-4 [&_blockquote]:pl-4 [&_blockquote]:italic [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6" style={{ background: 'var(--card)', border: '1.5px solid var(--border)', color: 'var(--foreground)', lineHeight: 1.8, fontFamily: 'Outfit, sans-serif' }} />}
+                <div key={activeChapterId} contentEditable suppressContentEditableWarning ref={editorRef} onInput={syncEditorContent} className="w-full rounded-2xl p-5 text-sm outline-none min-h-96 [&:empty:before]:content-['Start_writing_your_chapter…'] [&:empty:before]:text-muted-foreground [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-semibold [&_blockquote]:border-l-4 [&_blockquote]:pl-4 [&_blockquote]:italic [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6" style={{ background: 'var(--card)', border: '1.5px solid var(--border)', color: 'var(--foreground)', lineHeight: 1.8, fontFamily: 'Outfit, sans-serif' }} />}
               <div className="flex justify-between text-xs" style={{ color: 'var(--muted-foreground)' }}><span>{wordCount} words</span><span>{getPlainText(activeChapter?.content).length} characters</span></div>
             </>}
           </main>

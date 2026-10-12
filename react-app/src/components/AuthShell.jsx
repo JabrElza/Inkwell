@@ -29,7 +29,7 @@ export default function AuthShell({ accent = 'bg-surface-purple', quote, blurb, 
 export function FieldError({ id, error }) {
   if (!error) return null
   return (
-    <p id={id} key={error.message} className={`aha-error text-xs ${error.level === 'warning' ? 'text-warning' : 'text-danger'}`}>
+    <p id={id} key={error.message} role={error.level === 'warning' ? 'status' : 'alert'} className={`aha-error text-xs ${error.level === 'warning' ? 'text-warning' : 'text-danger'}`}>
       {error.message}
     </p>
   )

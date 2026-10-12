@@ -59,7 +59,7 @@ export default function Landing() {
         <div className="flex flex-wrap justify-center gap-3">
           <Link
             to="/sign-up"
-            className="px-8 py-3.5 rounded-xl font-semibold text-base transition-all hover:opacity-90 active:scale-[0.98] bg-foreground text-white"
+            className="px-8 py-3.5 rounded-xl font-semibold text-base transition-all hover:opacity-90 active:scale-[0.98] bg-foreground text-background"
           >
             Create Account
           </Link>
@@ -101,7 +101,7 @@ export default function Landing() {
         </p>
         <Link
           to="/sign-up"
-          className="px-8 py-3.5 rounded-xl font-semibold text-base transition-all hover:opacity-90 active:scale-[0.98] bg-foreground text-white"
+          className="px-8 py-3.5 rounded-xl font-semibold text-base transition-all hover:opacity-90 active:scale-[0.98] bg-foreground text-background"
         >
           Create Your Free Account
         </Link>
