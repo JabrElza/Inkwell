@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { requestPasswordReset } from '../lib/api.js'
 import AuthShell, { BackToSignIn, FieldError, Spinner } from '../components/AuthShell.jsx'
@@ -22,8 +22,19 @@ export default function ForgotPassword() {
   const [leaving, setLeaving] = useState(false)
   const [formError, setFormError] = useState('')
 
+  const emailRef = useRef(null)
+  const confirmationRef = useRef(null)
+  const wasSubmitted = useRef(false)
+
   const error = validateEmail(email)
   const shownError = useSettledError(error)
+
+  // The swapped-out content takes keyboard focus with it, so move focus to the new view's start.
+  useEffect(() => {
+    if (submitted) confirmationRef.current?.focus()
+    else if (wasSubmitted.current) emailRef.current?.focus()
+    wasSubmitted.current = submitted
+  }, [submitted])
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -55,6 +66,7 @@ export default function ForgotPassword() {
       quote="Every writer forgets a password eventually."
       blurb="Don't worry — your stories are safe. We'll send you a link to get back in."
     >
+      <p className="sr-only" role="status" aria-live="polite">{submitting ? 'Sending reset link…' : ''}</p>
       {!submitted ? (
         <>
           <Link to="/sign-in" className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:underline">
@@ -84,19 +96,20 @@ export default function ForgotPassword() {
               </label>
               <input
                 id="forgot-email"
+                ref={emailRef}
                 type="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="you@example.com"
                 autoComplete="email"
-                aria-invalid={Boolean(error)}
+                aria-invalid={Boolean(shownError)}
                 aria-describedby={shownError ? 'forgot-email-error' : undefined}
                 className={inputClass(shownError)}
               />
               <FieldError id="forgot-email-error" error={shownError} />
             </div>
 
-            <button type="submit" disabled={Boolean(error) || submitting || leaving} className={submitClass}>
+            <button type="submit" aria-disabled={Boolean(error) || submitting || leaving} className={submitClass}>
               {submitting && <Spinner />}
               {submitting ? 'Sending…' : 'Send Reset Link'}
             </button>
@@ -114,7 +127,7 @@ export default function ForgotPassword() {
           </div>
 
           <div className="space-y-2.5">
-            <h1 className="text-3xl font-semibold">Check your inbox</h1>
+            <h1 ref={confirmationRef} tabIndex={-1} className="text-3xl font-semibold outline-none">Check your inbox</h1>
             <p className="text-muted-foreground">
               If an account exists for the address below, we&apos;ve sent password reset instructions to:
             </p>
