@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getProfile, updateProfile } from '../lib/profileRepository.js'
+import { Link } from 'react-router-dom'
 
 export default function Profile() {
   const [status, setStatus] = useState('loading')
@@ -131,9 +132,13 @@ export default function Profile() {
       <div className="space-y-2">
         <h2 className="text-sm font-semibold text-muted-foreground">Stories Authored</h2>
         <ul className="list-disc pl-5 text-sm">
-          {profile.stories_authored.map((title) => (
-            <li key={title}>{title}</li>
-          ))}
+          {profile.stories_authored.map((story) => (
+            <li key={story.storyId}>
+              <Link to={`/editor?storyId=${encodeURIComponent(story.storyId)}`} className="underline">
+              {story.storyTitle}
+              </Link>
+              </li>
+            ))}
         </ul>
       </div>
     </div>
