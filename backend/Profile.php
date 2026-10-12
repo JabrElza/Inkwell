@@ -36,13 +36,16 @@ try {
     $description = $profile['description'] ?? '';
 
     $statement = $database->prepare(
-        'SELECT storyTitle FROM stories WHERE createdBy = :uuid'
+        "SELECT storyId, storyTitle FROM stories WHERE createdBy = :uuid AND status = 'published'"
     );
     $statement->execute([':uuid' => $user['uuid']]);
     $stories = $statement->fetchAll();
 
     $storiesAuthored = array_map(
-        fn($row) => $row['storyTitle'],
+        fn($row) => [
+            'storyId' => (int)$row['storyId'],
+            'storyTitle' => $row['storyTitle'],
+        ],
         $stories
     );
 
