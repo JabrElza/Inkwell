@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Auth.php';
+require_once __DIR__ . '/Genre.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -72,12 +73,15 @@ try {
         exit;
     }
 
+    $genres = genresForStories($database, [(int)$story['storyId']]);
+
     echo json_encode([
         'success' => true,
         'story' => [
             'storyId' => (int)$story['storyId'],
             'storyTitle' => $story['storyTitle'],
             'genre' => $story['genre'],
+            'genres' => $genres[(int)$story['storyId']] ?? [],
             'status' => $story['status'],
         ],
     ]);

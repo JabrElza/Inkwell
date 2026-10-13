@@ -9,6 +9,19 @@ export async function listFeedStories() {
   return data.stories
 }
 
+export async function searchStories(tagId = '') {
+  const query = new URLSearchParams()
+  if (tagId) query.set('has_all_tags', tagId)
+  const response = await fetch(`backend/Search.php?${query}`, { credentials: 'include' })
+  const data = await response.json()
+
+  if (!response.ok || data.success !== true || !Array.isArray(data.stories)) {
+    throw new Error(data.error || 'Unable to search stories')
+  }
+
+  return data.stories
+}
+
 async function fetchPublishedResource(endpoint, parameter, id, field) {
   const query = new URLSearchParams({ [parameter]: String(id) })
   const response = await fetch(`backend/${endpoint}.php?${query}`, {
