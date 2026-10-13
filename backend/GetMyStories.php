@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Auth.php';
+require_once __DIR__ . '/Genre.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -57,16 +58,19 @@ try {
         ':createdBy' => $user['uuid'],
     ]);
 
+    $rows = $statement->fetchAll();
+    $genres = genresForStories($database, array_map(static fn(array $row): int => (int)$row['storyId'], $rows));
     $stories = array_map(
         static fn(array $story): array => [
             'storyId' => (int)$story['storyId'],
             'storyTitle' => $story['storyTitle'],
             'genre' => $story['genre'],
+            'genres' => $genres[(int)$story['storyId']] ?? [],
             'status' => $story['status'],
             'chapterCount' => (int)$story['chapterCount'],
             'publishedChapterCount' => (int)$story['publishedChapterCount'],
         ],
-        $statement->fetchAll()
+        $rows
     );
 
     echo json_encode([

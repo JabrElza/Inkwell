@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { storyGenres } from '../lib/tagRepository.js';
 
 function StoryStatus({ status }) {
   const isPublished = status === 'published';
@@ -148,7 +149,7 @@ export default function MyStories() {
                       {story.storyTitle}
                     </h2>
                     <p className="mt-1 text-xs" style={{ color: 'var(--muted-foreground)' }}>
-                      {story.genre}
+                      {storyGenres(story).join(', ')}
                     </p>
                   </div>
                   <StoryStatus status={story.status} />

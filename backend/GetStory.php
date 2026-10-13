@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/dbCredentials.php';
+require_once __DIR__ . '/Genre.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -47,6 +48,8 @@ try {
         exit;
     }
 
+    $genres = genresForStories($database, [(int)$story['storyId']]);
+
     $statement = $database->prepare(
         "SELECT chapterId, chapterNum, chapterTitle
          FROM chapters
@@ -73,6 +76,7 @@ try {
             // Description and cover are not stored in the current stories table yet.
             'description' => null,
             'genre' => $story['genre'],
+            'genres' => $genres[(int)$story['storyId']] ?? [],
             'coverUrl' => null,
             'rating' => $story['rating'] === null ? null : round((float)$story['rating'], 1),
             'chapters' => $chapters,

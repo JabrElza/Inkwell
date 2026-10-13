@@ -59,7 +59,7 @@ try {
 
     if (
         !array_key_exists('storyTitle', $input) ||
-        !array_key_exists('genre', $input) ||
+        (!array_key_exists('genre', $input) && !array_key_exists('genres', $input)) ||
         !array_key_exists('storyStatus', $input) ||
         !is_string($input['storyTitle']) ||
         !is_string($input['storyStatus'])
@@ -73,7 +73,7 @@ try {
     }
 
     $storyTitle = trim($input['storyTitle']);
-    $genre = $input['genre'];
+    $genres = parseStoryGenres($input);
     $storyStatus = $input['storyStatus'];
 
     if ($storyTitle === '') {
@@ -85,7 +85,7 @@ try {
         exit;
     }
 
-    if ($genre !== null && !isValidGenre($genre)) {
+    if ($genres === null) {
         http_response_code(400);
         echo json_encode([
             'success' => false,
@@ -155,6 +155,7 @@ try {
         }
     }
 
+    $database->beginTransaction();
     $statement = $database->prepare(
         'UPDATE stories
          SET storyTitle = :storyTitle,
@@ -165,21 +166,27 @@ try {
 
     $statement->execute([
         ':storyTitle' => $storyTitle,
-        ':genre' => $genre,
+        ':genre' => $genres[0] ?? null,
         ':status' => $storyStatus,
         ':storyId' => $storyId,
     ]);
+    replaceStoryGenres($database, $storyId, $genres);
+    $database->commit();
 
     echo json_encode([
         'success' => true,
         'story' => [
             'storyId' => (int)$story['storyId'],
             'storyTitle' => $storyTitle,
-            'genre' => $genre,
+            'genre' => $genres[0] ?? null,
+            'genres' => $genres,
             'status' => $storyStatus,
         ],
     ]);
 } catch (Throwable $exception) {
+    if (isset($database) && $database->inTransaction()) {
+        $database->rollBack();
+    }
     error_log('Update story error: ' . $exception->getMessage());
 
     http_response_code(500);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { requiredTagOptions, tagName } from '../lib/tagRepository.js';
 
 const createTemporaryChapter = chapterNum => ({
@@ -23,13 +23,9 @@ const chapterFromApi = chapter => ({
 const storyFromApi = story => ({
   id: story.storyId ?? story.id,
   title: story.storyTitle ?? story.title ?? '',
-  genre: story.genre ?? null,
+  genres: Array.isArray(story.genres) ? story.genres : (story.genre ? [story.genre] : []),
   status: story.status ?? 'draft',
 });
-
-const tagForGenre = genre => requiredTagOptions.find(option =>
-  option.name === genre || (option.id === 'sci_fi' && genre === 'Sci-Fi')
-)?.id;
 
 function errorMessage(data, fallback) {
   return data?.error || data?.message || fallback;
@@ -60,13 +56,12 @@ const TOOLBAR_ACTIONS = [
 
 export default function Editor() {
   const [searchParams] = useSearchParams();
-  const location = useLocation();
   const navigate = useNavigate();
   const initialStoryId = searchParams.get('storyId');
 
   const [storyId, setStoryId] = useState(initialStoryId);
   const [title, setTitle] = useState('');
-  const [genre, setGenre] = useState('Fantasy');
+  const [genres, setGenres] = useState([]);
   const [storyStatus, setStoryStatus] = useState('draft');
   const [chapters, setChapters] = useState([]);
   const [activeChapterId, setActiveChapterId] = useState(null);
@@ -127,7 +122,7 @@ export default function Editor() {
         if (!cancelled) {
           setStoryId(null);
           setTitle('');
-          setGenre('Fantasy');
+          setGenres([]);
           setStoryStatus('draft');
           setChapters([firstChapter]);
           setActiveChapterId(firstChapter.id);
@@ -157,7 +152,7 @@ export default function Editor() {
 
         setStoryId(story.id);
         setTitle(story.title);
-        setGenre(story.genre);
+        setGenres(story.genres);
         setStoryStatus(story.status);
         setChapters(loadedChapters);
         setActiveChapterId(loadedChapters[0]?.id ?? null);
@@ -202,18 +197,19 @@ export default function Editor() {
   }, [publishSuccess]);
 
   const chooseTag = (tagId) => {
-    if (tagForGenre(genre) === tagId) {
+    const name = tagName(tagId);
+    if (genres.includes(name)) {
       setTagError('This story is already tagged.');
       return;
     }
-    setGenre(tagName(tagId));
+    setGenres(previous => [...previous, name]);
     setTagError('');
     setTagMenuOpen(false);
     markDirty();
   };
 
-  const deleteTag = () => {
-    setGenre(null);
+  const deleteTag = (name) => {
+    setGenres(previous => previous.filter(genre => genre !== name));
     setTagError('');
     markDirty();
   };
@@ -223,7 +219,7 @@ export default function Editor() {
 
     const data = await request('backend/CreateStory.php', {
       method: 'POST',
-      body: JSON.stringify({ storyTitle: title.trim(), genre }),
+      body: JSON.stringify({ storyTitle: title.trim(), genres }),
     });
     const created = storyFromApi(data.story ?? data);
     const createdStoryId = created.id ?? data.storyId;
@@ -326,7 +322,7 @@ export default function Editor() {
         body: JSON.stringify({
           storyId: savedStoryId,
           storyTitle,
-          genre,
+          genres,
           // Normal saves preserve story visibility. Only the visibility
           // control below is allowed to change this value.
           storyStatus,
@@ -365,7 +361,7 @@ export default function Editor() {
     if (!initializedRef.current || saveStatus !== 'unsaved') return undefined;
     const timer = window.setTimeout(() => persist(), 2000);
     return () => window.clearTimeout(timer);
-  }, [title, genre, chapters, saveStatus, storyStatus]); // Every meaningful story/chapter edit resets the 2-second debounce.
+  }, [title, genres, chapters, saveStatus, storyStatus]); // Every meaningful story/chapter edit resets the 2-second debounce.
 
   const updateActiveChapter = changes => {
     setChapters(previous =>
@@ -431,7 +427,7 @@ export default function Editor() {
         body: JSON.stringify({
           storyId,
           storyTitle: title.trim(),
-          genre,
+          genres,
           storyStatus: nextStatus,
         }),
       });
@@ -477,13 +473,24 @@ export default function Editor() {
             <section className="rounded-2xl p-4 space-y-3" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
               <p className="text-xs font-semibold" style={{ color: 'var(--muted-foreground)' }}>Story Details</p>
               <input value={title} onChange={event => { setTitle(event.target.value); markDirty(); }} placeholder="Story title" className="w-full px-3 py-2 rounded-xl text-sm outline-none font-medium" style={{ background: 'var(--background)', border: '1px solid var(--border)', color: 'var(--foreground)' }} />
-              <select value={genre} onChange={event => { setGenre(event.target.value); markDirty(); }} className="w-full px-3 py-2 rounded-xl text-xs outline-none" style={{ background: 'var(--background)', border: '1px solid var(--border)', color: 'var(--foreground)' }}>
-              {requiredTagOptions.map(option => (
-                <option key={option.id} value={option.name}>
-                  {option.name}
-                </option>
-              ))}
-              </select>
+              <div className="relative" ref={tagMenuRef}>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-semibold">Tags:</span>
+                  {genres.map(name => (
+                    <span key={name} className="inline-flex items-center gap-2 rounded-md bg-secondary px-2 py-1 font-medium text-secondary-foreground">
+                      {name}
+                      <button type="button" onClick={() => deleteTag(name)} aria-label={`Remove ${name} tag`} className="text-danger">×</button>
+                    </span>
+                  ))}
+                  <button type="button" onClick={() => { setTagMenuOpen(open => !open); setTagError(''); }} aria-expanded={tagMenuOpen} className="rounded-md border border-border px-2 py-1">+ Add Tag</button>
+                </div>
+                {tagMenuOpen && <div className="absolute z-10 mt-2 max-h-48 w-48 overflow-y-auto rounded-md border border-border bg-card shadow-sm">
+                  {requiredTagOptions.map(option => (
+                    <button key={option.id} type="button" onClick={() => chooseTag(option.id)} className={`block w-full px-3 py-2 text-left text-xs hover:bg-muted ${genres.includes(option.name) ? 'opacity-50' : ''}`}>{option.name}</button>
+                  ))}
+                </div>}
+                {tagError && <p role="alert" className="mt-2 text-xs text-danger">{tagError}</p>}
+              </div>
               <div className="rounded-xl p-3 space-y-2" style={{ background: 'var(--background)', border: '1px solid var(--border)' }}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold" style={{ color: 'var(--foreground)' }}>Visibility</span>

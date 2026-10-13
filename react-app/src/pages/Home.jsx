@@ -2,17 +2,17 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { listFeedStories } from '../lib/storyRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
+import { storyGenres } from '../lib/tagRepository.js'
 
 export default function Home() {
   const [stories, setStories] = useState([])
   const [status, setStatus] = useState('loading')
   const [activeGenre, setActiveGenre] = useState('All')
 
-  const genreFor = (story) => story.genre?.trim() || 'Uncategorized'
-  const genres = ['All', ...new Set(stories.map(genreFor))]
+  const genres = ['All', ...new Set(stories.flatMap(storyGenres))]
   const visibleStories = activeGenre === 'All'
     ? stories
-    : stories.filter((story) => genreFor(story) === activeGenre)
+    : stories.filter((story) => storyGenres(story).includes(activeGenre))
 
   useEffect(() => {
     let active = true
@@ -63,11 +63,9 @@ export default function Home() {
             <div className="flex min-w-0 flex-col items-start">
               <h2 className="text-xl leading-tight">{story.storyTitle}</h2>
               <p className="mt-1 text-sm text-muted-foreground">by {story.author}</p>
-              {story.genre?.trim() && (
-                <span className="mt-2 rounded-full bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">
-                  {story.genre.trim()}
-                </span>
-              )}
+              <div className="mt-2 flex flex-wrap gap-1">{storyGenres(story).map(genre => (
+                <span key={genre} className="rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">{genre}</span>
+              ))}</div>
               <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{story.description || 'No description available.'}</p>
               {(story.rating != null || story.chapterCount != null) && (
                 <div className="mt-2 flex flex-wrap gap-x-3 text-xs text-muted-foreground">

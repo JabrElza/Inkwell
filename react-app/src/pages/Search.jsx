@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { listFeedStories } from '../lib/storyRepository.js'
-import { requiredTagOptions } from '../lib/tagRepository.js'
+import { searchStories } from '../lib/storyRepository.js'
+import { requiredTagOptions, storyGenres } from '../lib/tagRepository.js'
 
 export default function Search() {
   const [term, setTerm] = useState('')
   const [tagId, setTagId] = useState('')
-  const [activeTagId, setActiveTagId] = useState('')
   const [sortOrder, setSortOrder] = useState('genre-asc')
   const [stories, setStories] = useState([])
   const [status, setStatus] = useState('loading')
@@ -14,7 +13,7 @@ export default function Search() {
 
   useEffect(() => {
     let active = true
-    listFeedStories()
+    searchStories()
       .then((loaded) => { if (active) { setStories(loaded); setStatus('ready') } })
       .catch(() => { if (active) { setError('Could not load stories.'); setStatus('error') } })
     return () => { active = false }
@@ -22,23 +21,20 @@ export default function Search() {
 
   const visibleStories = useMemo(() => {
     const needle = term.trim().toLocaleLowerCase()
-    const selectedGenre = requiredTagOptions.find((tag) => tag.id === activeTagId)?.name
     return stories
       .filter((story) => !needle || `${story.storyTitle ?? ''} ${story.author ?? ''}`.toLocaleLowerCase().includes(needle))
-      .filter((story) => !selectedGenre || story.genre?.toLocaleLowerCase() === selectedGenre.toLocaleLowerCase() || (activeTagId === 'sci_fi' && story.genre === 'Sci-Fi'))
       .sort((a, b) => {
-        const comparison = (a.genre || '').localeCompare(b.genre || '')
+        const comparison = (storyGenres(a)[0] || '').localeCompare(storyGenres(b)[0] || '')
         return sortOrder === 'genre-desc' ? -comparison : comparison
       })
-  }, [stories, term, activeTagId, sortOrder])
+  }, [stories, term, sortOrder])
 
   async function submitSearch(event) {
     event.preventDefault()
     setStatus('loading')
     setError('')
     try {
-      setStories(await listFeedStories())
-      setActiveTagId(tagId)
+      setStories(await searchStories(tagId))
       setStatus('ready')
     } catch (caught) {
       setStories([])
@@ -83,7 +79,7 @@ export default function Search() {
         <div className="mt-4 space-y-3">
           {visibleStories.map((story) => (
             <article key={story.storyId} className="rounded-xl border border-border bg-card p-4">
-              <span className="text-xs text-muted-foreground">{story.genre || 'Uncategorized'}</span>
+              <div className="flex flex-wrap gap-1">{storyGenres(story).map(genre => <span key={genre} className="rounded-md bg-secondary px-2 py-1 text-xs text-secondary-foreground">{genre}</span>)}</div>
               <h3 className="mt-1 text-lg">{story.storyTitle}</h3>
               <p className="mt-1 text-sm text-muted-foreground">by {story.author || 'Unknown author'}</p>
               <Link to={`/story/${story.storyId}`} className="mt-3 inline-block rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">Read story</Link>
