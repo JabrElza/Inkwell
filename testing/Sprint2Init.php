@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../backend/dbCredentials.php';
 require_once __DIR__ . '/../backend/Response.php';
-require_once __DIR__ . '/../backend/Genre.php';
 
 const SPRINT_2_EMAIL = 'Sprint2Tester@gmail.com';
 const SPRINT_2_USERNAME = 'Sprint2Tester';
@@ -175,6 +174,9 @@ try {
         'INSERT INTO stories (createdBy, storyTitle, genre, status)
          VALUES (:createdBy, :storyTitle, :genre, :status)'
     );
+    $insertGenre = $database->prepare(
+        'INSERT INTO storyGenres (storyId, genre) VALUES (:storyId, :genre)'
+    );
     $insertChapter = $database->prepare(
         'INSERT INTO chapters (storyId, chapterNum, chapterTitle, chapterBody, status)
          VALUES (:storyId, :chapterNum, :chapterTitle, :chapterBody, :status)'
@@ -189,8 +191,9 @@ try {
         ]);
 
         $storyId = (int)$database->lastInsertId();
-        $genres = $genre === null ? [] : [$genre];
-        replaceStoryGenres($database, $storyId, $genres);
+        if ($genre !== null) {
+            $insertGenre->execute([':storyId' => $storyId, ':genre' => $genre]);
+        }
 
         foreach ($chapters as $chapterNum => [$chapterTitle, $chapterBody]) {
             $insertChapter->execute([
