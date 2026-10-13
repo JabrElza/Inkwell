@@ -29,18 +29,18 @@ const FEATURES = [
 export default function Landing() {
   return (
     <div className="flex-1 flex flex-col bg-background">
-      <header className="sticky top-0 z-10 flex items-center justify-between px-8 py-4 backdrop-blur-sm bg-background/90 border-b border-border">
+      <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-background/95 px-6 py-4 sm:px-8">
         <span className="font-serif text-xl font-bold tracking-tight">inkwell</span>
         <div className="flex gap-2.5">
           <Link
             to="/sign-in"
-            className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl text-sm font-semibold transition-all hover:opacity-85 text-foreground border-[1.5px] border-border"
+            className="inline-flex items-center justify-center rounded-lg border border-border px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
           >
             Sign In
           </Link>
           <Link
             to="/sign-up"
-            className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl text-sm font-semibold transition-all hover:opacity-85 bg-primary text-primary-foreground"
+            className="inline-flex items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
           >
             Create Account
           </Link>
@@ -48,7 +48,7 @@ export default function Landing() {
       </header>
 
       <section className="flex flex-col items-center gap-6 text-center px-6 py-20 bg-surface-purple">
-        <div className="inline-flex px-4 py-1.5 rounded-full text-xs font-semibold bg-primary text-primary-foreground">
+        <div className="inline-flex rounded-lg bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground">
           Authors helping authors — since 2024
         </div>
         <h1 className="max-w-2xl text-5xl leading-tight">Your stories deserve to be read.</h1>
@@ -59,13 +59,13 @@ export default function Landing() {
         <div className="flex flex-wrap justify-center gap-3">
           <Link
             to="/sign-up"
-            className="px-8 py-3.5 rounded-xl font-semibold text-base transition-all hover:opacity-90 active:scale-[0.98] bg-foreground text-background"
+            className="rounded-lg bg-foreground px-8 py-3.5 text-base font-semibold text-background transition-colors hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
           >
             Create Account
           </Link>
           <Link
             to="/sign-in"
-            className="px-8 py-3.5 rounded-xl font-medium text-base transition-all hover:opacity-80 border-[1.5px] border-foreground text-foreground"
+            className="rounded-lg border border-foreground px-8 py-3.5 text-base font-medium text-foreground transition-colors hover:bg-background/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
           >
             Sign In
           </Link>
@@ -86,7 +86,7 @@ export default function Landing() {
         <h2 className="text-3xl font-semibold text-center">Everything authors need</h2>
         <div className="grid sm:grid-cols-2 gap-4 max-w-4xl w-full">
           {FEATURES.map(({ title, description }) => (
-            <div key={title} className="space-y-2.5 text-left rounded-2xl p-6 bg-background border border-border">
+            <div key={title} className="space-y-2.5 rounded-xl border border-border bg-background p-6 text-left">
               <h3 className="font-semibold">{title}</h3>
               <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
             </div>
@@ -101,7 +101,7 @@ export default function Landing() {
         </p>
         <Link
           to="/sign-up"
-          className="px-8 py-3.5 rounded-xl font-semibold text-base transition-all hover:opacity-90 active:scale-[0.98] bg-foreground text-background"
+          className="rounded-lg bg-foreground px-8 py-3.5 text-base font-semibold text-background transition-colors hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
         >
           Create Your Free Account
         </Link>
