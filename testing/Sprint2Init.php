@@ -9,10 +9,15 @@ require_once __DIR__ . '/../backend/Genre.php';
 const SPRINT_2_EMAIL = 'Sprint2Tester@gmail.com';
 const SPRINT_2_USERNAME = 'Sprint2Tester';
 
+$stage = 'connecting to the database';
+
 try {
     $database = getDatabaseConnection();
 
+    $stage = 'starting the transaction';
     $database->beginTransaction();
+
+    $stage = 'clearing existing Sprint2Tester data';
 
     $statement = $database->prepare(
         'SELECT DISTINCT uuid FROM users
@@ -33,16 +38,25 @@ try {
 
         if ($existingStoryIds !== []) {
             $placeholders = implode(',', array_fill(0, count($existingStoryIds), '?'));
-            $database->prepare(
-                "DELETE FROM storyGenres WHERE storyId IN ($placeholders)"
-            )->execute($existingStoryIds);
+            foreach (['storyGenres', 'comments', 'storyRatings'] as $table) {
+                $database->prepare("DELETE FROM {$table} WHERE storyId IN ($placeholders)")
+                    ->execute($existingStoryIds);
+            }
 
-            if ($database->query("SHOW TABLES LIKE 'comments'")->fetchColumn() !== false) {
+            // chapterRatings' columns aren't known, so only delete if it keys on chapterId.
+            $ratingColumns = $database->query('SHOW COLUMNS FROM chapterRatings')
+                ->fetchAll(PDO::FETCH_COLUMN);
+            if (in_array('chapterId', $ratingColumns, true)) {
                 $database->prepare(
-                    "DELETE FROM comments WHERE storyId IN ($placeholders)"
+                    "DELETE FROM chapterRatings WHERE chapterId IN (
+                         SELECT chapterId FROM chapters WHERE storyId IN ($placeholders))"
                 )->execute($existingStoryIds);
             }
         }
+
+        // Comments the tester left on other users' stories.
+        $database->prepare('DELETE FROM comments WHERE userUuid = :uuid')
+            ->execute([':uuid' => $existingUuid]);
 
         $database->prepare('DELETE FROM sessions WHERE uuid = :uuid')
             ->execute([':uuid' => $existingUuid]);
@@ -60,6 +74,7 @@ try {
             ->execute([':uuid' => $existingUuid]);
     }
 
+    $stage = 'creating the Sprint2Tester user and profile';
     $uuidBytes = random_bytes(16);
     $uuidBytes[6] = chr((ord($uuidBytes[6]) & 0x0f) | 0x40);
     $uuidBytes[8] = chr((ord($uuidBytes[8]) & 0x3f) | 0x80);
@@ -89,6 +104,7 @@ try {
         ':description' => "I graduated from the author school of authoring. i'm good at this.",
     ]);
 
+    $stage = 'inserting stories, genres, and chapters';
     $stories = [
         [
             'The Hollow Crown',
@@ -187,13 +203,33 @@ try {
         }
     }
 
+    $stage = 'committing the transaction';
     $database->commit();
     sendTextResponse(['success : true']);
 } catch (Throwable $exception) {
+    $rollbackNote = null;
     if (isset($database) && $database->inTransaction()) {
-        $database->rollBack();
+        try {
+            $database->rollBack();
+        } catch (Throwable $rollbackException) {
+            $rollbackNote = 'rollback also failed: ' . $rollbackException->getMessage();
+        }
     }
 
-    error_log('Sprint 2 initializer error: ' . $exception->getMessage());
-    sendTextResponse(['success : false']);
+    error_log("Sprint 2 initializer error while {$stage}: " . $exception->getMessage());
+
+    $lines = ['success : false', "failed while : {$stage}"];
+    if ($exception instanceof PDOException) {
+        $lines[] = 'error type : database error (SQLSTATE ' . (string)$exception->getCode() . ')';
+    } elseif ($exception instanceof RuntimeException) {
+        $lines[] = 'error type : configuration or runtime error';
+    } else {
+        $lines[] = 'error type : ' . get_class($exception);
+    }
+    $lines[] = 'error : ' . $exception->getMessage();
+    if ($rollbackNote !== null) {
+        $lines[] = $rollbackNote;
+    }
+
+    sendTextResponse($lines);
 }
