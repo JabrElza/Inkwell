@@ -132,18 +132,13 @@ export default function Messages() {
     setSending(true)
     setSendError('')
     try {
-      const sent = await sendMessage(selected, text)
-      setMessages((current) => [
-        ...current,
-        {
-          messageId: sent.messageId,
-          senderUsername: sent.senderUsername,
-          recipientUsername: sent.recipientUsername,
-          messageText: sent.messageText,
-          createdAt: new Date().toISOString(),
-        },
-      ])
+      await sendMessage(selected, text)
       setDraft('')
+      try {
+        setMessages(await getMessages(selected))
+      } catch {
+        // The message was sent; it will show the next time the conversation loads.
+      }
       loadConversations()
     } catch (error) {
       setSendError(error.message || 'Unable to send message')
