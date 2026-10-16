@@ -1,8 +1,340 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useAuth } from '../context/useAuth.js'
+import { getConversations, getMessages, sendMessage } from '../lib/messageRepository.js'
+
+function formatTime(value) {
+  if (!value) return ''
+  const date = new Date(String(value).replace(' ', 'T'))
+  if (Number.isNaN(date.getTime())) return ''
+  const time = date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  if (date.toDateString() === new Date().toDateString()) return time
+  return `${date.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`
+}
+
 export default function Messages() {
+  const auth = useAuth()
+  const me = auth?.username ?? null
+
+  const [conversations, setConversations] = useState([])
+  const [listError, setListError] = useState('')
+  const [selected, setSelected] = useState(null)
+  const [messages, setMessages] = useState([])
+  const [threadError, setThreadError] = useState('')
+  const [threadLoading, setThreadLoading] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [sendError, setSendError] = useState('')
+  const [sending, setSending] = useState(false)
+
+  const [modalOpen, setModalOpen] = useState(false)
+  const [recipient, setRecipient] = useState('')
+  const [recipientError, setRecipientError] = useState('')
+  const [starting, setStarting] = useState(false)
+
+  const recipientInputRef = useRef(null)
+  const threadEndRef = useRef(null)
+
+  const loadConversations = useCallback(async () => {
+    try {
+      setConversations(await getConversations())
+      setListError('')
+    } catch (error) {
+      setListError(error.message)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadConversations()
+  }, [loadConversations])
+
+  useEffect(() => {
+    if (modalOpen) recipientInputRef.current?.focus()
+  }, [modalOpen])
+
+  useEffect(() => {
+    if (!modalOpen) return undefined
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') closeModal()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [modalOpen])
+
+  useEffect(() => {
+    threadEndRef.current?.scrollIntoView?.({ block: 'end' })
+  }, [messages, selected])
+
+  async function openConversation(username) {
+    setSelected(username)
+    setMessages([])
+    setThreadError('')
+    setSendError('')
+    setDraft('')
+    setThreadLoading(true)
+    try {
+      setMessages(await getMessages(username))
+    } catch (error) {
+      setThreadError(error.message)
+    } finally {
+      setThreadLoading(false)
+    }
+  }
+
+  function openModal() {
+    setRecipient('')
+    setRecipientError('')
+    setModalOpen(true)
+  }
+
+  function closeModal() {
+    setModalOpen(false)
+    setRecipientError('')
+  }
+
+  async function handleStartConversation(event) {
+    event.preventDefault()
+    const username = recipient.trim().replace(/^@/, '')
+    if (username === '') {
+      setRecipientError('A recipient is required.')
+      return
+    }
+    if (me && username.toLowerCase() === me.toLowerCase()) {
+      setRecipientError('You cannot start a conversation with yourself.')
+      return
+    }
+
+    setStarting(true)
+    try {
+      const existing = await getMessages(username)
+      setModalOpen(false)
+      setRecipientError('')
+      setSelected(username)
+      setMessages(existing)
+      setThreadError('')
+      setSendError('')
+      setDraft('')
+    } catch (error) {
+      setRecipientError(error.notFound ? 'User could not be found.' : error.message)
+    } finally {
+      setStarting(false)
+    }
+  }
+
+  async function handleSend(event) {
+    event.preventDefault()
+    if (!selected || sending) return
+
+    const text = draft.trim()
+    if (text === '') {
+      setSendError('Message cannot be empty.')
+      return
+    }
+
+    setSending(true)
+    setSendError('')
+    try {
+      const sent = await sendMessage(selected, text)
+      setMessages((current) => [
+        ...current,
+        {
+          messageId: sent.messageId,
+          senderUsername: sent.senderUsername,
+          recipientUsername: sent.recipientUsername,
+          messageText: sent.messageText,
+          createdAt: new Date().toISOString(),
+        },
+      ])
+      setDraft('')
+      loadConversations()
+    } catch (error) {
+      setSendError(error.message || 'Unable to send message')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const listedNames = conversations.map((conversation) => conversation.username)
+  const showPendingEntry = selected && !listedNames.includes(selected)
+
   return (
-    <div className="flex-1 flex flex-col items-center justify-center gap-3 px-6 py-8 text-center">
-      <h1>Messages</h1>
-      <p className="text-muted-foreground">Your conversations will appear here.</p>
+    <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
+      <aside className="flex w-full flex-col border-b border-border md:w-80 md:border-b-0 md:border-r" aria-label="Conversations">
+        <div className="flex items-center justify-between px-5 py-4">
+          <h1 className="text-2xl">Messages</h1>
+          <button
+            type="button"
+            onClick={openModal}
+            aria-label="New message"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-xl font-semibold leading-none text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            +
+          </button>
+        </div>
+
+        {listError && (
+          <p role="alert" className="mx-5 mb-3 text-sm text-danger">{listError}</p>
+        )}
+
+        <ul className="flex-1 overflow-y-auto">
+          {showPendingEntry && (
+            <li>
+              <button
+                type="button"
+                aria-current="true"
+                className="w-full border-l-4 border-primary bg-card px-5 py-3 text-left"
+              >
+                <span className="block font-medium">{selected}</span>
+                <span className="block text-sm text-muted-foreground">No messages yet</span>
+              </button>
+            </li>
+          )}
+          {conversations.map((conversation) => {
+            const isSelected = conversation.username === selected
+            return (
+              <li key={conversation.username}>
+                <button
+                  type="button"
+                  onClick={() => openConversation(conversation.username)}
+                  aria-current={isSelected ? 'true' : undefined}
+                  className={`w-full border-l-4 px-5 py-3 text-left hover:bg-card ${
+                    isSelected ? 'border-primary bg-card' : 'border-transparent'
+                  }`}
+                >
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="truncate font-medium">{conversation.username}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{formatTime(conversation.lastMessageAt)}</span>
+                  </span>
+                  <span className="block truncate text-sm text-muted-foreground">
+                    {conversation.lastMessageFromMe ? 'You: ' : ''}{conversation.lastMessageText}
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+          {conversations.length === 0 && !showPendingEntry && !listError && (
+            <li className="px-5 py-4 text-sm text-muted-foreground">
+              No conversations yet. Click + to start one.
+            </li>
+          )}
+        </ul>
+      </aside>
+
+      <section className="flex min-h-[24rem] flex-1 flex-col" aria-label="Conversation">
+        {selected ? (
+          <>
+            <header className="border-b border-border px-5 py-4">
+              <h2 className="text-lg">{selected}</h2>
+              <p className="text-sm text-muted-foreground">@{selected}</p>
+            </header>
+
+            <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
+              {threadLoading && <p className="text-sm text-muted-foreground">Loading messages…</p>}
+              {threadError && <p role="alert" className="text-sm text-danger">{threadError}</p>}
+              {!threadLoading && !threadError && messages.length === 0 && (
+                <p className="text-sm text-muted-foreground">No messages yet. Say hello!</p>
+              )}
+              {messages.map((message) => {
+                const sent = message.senderUsername !== selected
+                return (
+                  <div key={message.messageId} className={`flex ${sent ? 'justify-end' : 'justify-start'}`}>
+                    <div
+                      data-message-side={sent ? 'sent' : 'received'}
+                      className={`max-w-[75%] rounded-lg px-4 py-2 ${
+                        sent ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground'
+                      }`}
+                    >
+                      <p className="whitespace-pre-wrap break-words">{message.messageText}</p>
+                      <p className="mt-1 text-xs opacity-70">{formatTime(message.createdAt)}</p>
+                    </div>
+                  </div>
+                )
+              })}
+              <div ref={threadEndRef} />
+            </div>
+
+            <form onSubmit={handleSend} className="border-t border-border px-5 py-4" noValidate>
+              {sendError && (
+                <p role="alert" className="aha-error mb-2 text-sm text-danger">{sendError}</p>
+              )}
+              <div className="flex items-center gap-3">
+                <input
+                  type="text"
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  placeholder="Write a message..."
+                  aria-label="Write a message"
+                  maxLength={2000}
+                  className="flex-1 rounded-lg border border-border bg-background px-4 py-2 focus-visible:outline-2 focus-visible:outline-primary"
+                />
+                <button
+                  type="submit"
+                  disabled={sending}
+                  className="rounded-lg bg-primary px-5 py-2 font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  Send
+                </button>
+              </div>
+            </form>
+          </>
+        ) : (
+          <div className="flex flex-1 items-center justify-center px-6 text-center">
+            <p className="text-muted-foreground">Select a conversation, or click + to start a new one.</p>
+          </div>
+        )}
+      </section>
+
+      {modalOpen && (
+        <div
+          className="fixed inset-0 z-30 flex items-center justify-center bg-black/50 px-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeModal()
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="new-message-title"
+            className="relative w-full max-w-md rounded-lg border border-border bg-background p-6 shadow-lg"
+          >
+            <button
+              type="button"
+              onClick={closeModal}
+              aria-label="Close"
+              className="absolute right-4 top-4 text-xl leading-none text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+            >
+              ×
+            </button>
+            <h2 id="new-message-title" className="text-xl">New Message</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Enter an author's username or handle to start a conversation.
+            </p>
+            <form onSubmit={handleStartConversation} className="mt-4" noValidate>
+              <label htmlFor="send-to" className="mb-1 block text-sm font-medium">Send to</label>
+              <input
+                id="send-to"
+                ref={recipientInputRef}
+                type="text"
+                value={recipient}
+                onChange={(event) => setRecipient(event.target.value)}
+                aria-invalid={recipientError ? 'true' : undefined}
+                aria-describedby={recipientError ? 'send-to-error' : undefined}
+                className="w-full rounded-lg border border-border bg-background px-4 py-2 focus-visible:outline-2 focus-visible:outline-primary"
+              />
+              {recipientError && (
+                <p id="send-to-error" role="alert" className="aha-error mt-2 text-sm text-danger">
+                  {recipientError}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={starting}
+                className="mt-4 w-full rounded-lg bg-primary px-5 py-2 font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                Start Conversation
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
