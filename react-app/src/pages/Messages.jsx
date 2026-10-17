@@ -32,6 +32,7 @@ export default function Messages() {
 
   const recipientInputRef = useRef(null)
   const threadEndRef = useRef(null)
+  const selectedRef = useRef(null)
 
   const loadConversations = useCallback(async () => {
     try {
@@ -62,6 +63,31 @@ export default function Messages() {
   useEffect(() => {
     threadEndRef.current?.scrollIntoView?.({ block: 'end' })
   }, [messages, selected])
+
+  useEffect(() => {
+    selectedRef.current = selected
+  }, [selected])
+
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      if (document.hidden || sending) return
+      loadConversations()
+      const current = selectedRef.current
+      if (!current) return
+      try {
+        const fresh = await getMessages(current)
+        if (selectedRef.current !== current) return
+        setMessages((old) =>
+          old.length === fresh.length && old[old.length - 1]?.messageId === fresh[fresh.length - 1]?.messageId
+            ? old
+            : fresh
+        )
+      } catch {
+        // Keep showing the current messages; the next check will try again.
+      }
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [sending, loadConversations])
 
   async function openConversation(username) {
     setSelected(username)
