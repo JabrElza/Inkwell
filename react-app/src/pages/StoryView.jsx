@@ -4,6 +4,7 @@ import { getChapter, getStory, getTableOfContents } from '../lib/storyRepository
 import placeholderCover from '../assets/story-cover-placeholder.svg'
 import { storyGenres } from '../lib/tagRepository.js'
 import CommentSection from '../components/CommentSection.jsx'
+import { getStoryRating, submitStoryRating } from '../lib/ratingRepository.js'
 
 function readableBlocks(html) {
   if (!html) return []
@@ -33,6 +34,13 @@ export default function StoryView() {
   const [showReadingSettings, setShowReadingSettings] = useState(false)
   const [fontSize, setFontSize] = useState(17)
   const [lineSpacing, setLineSpacing] = useState(1.9)
+
+  const [showRatingSelector, setShowRatingSelector] = useState(false)
+  const [hoveredRating, setHoveredRating] = useState(0)
+  const [userRating, setUserRating] = useState(null)
+  const [averageRating, setAverageRating] = useState(null)
+  const [ratingSubmitting, setRatingSubmitting] = useState(false)
+  const [ratingError, setRatingError] = useState('')
 
   useEffect(() => {
     let active = true
@@ -118,6 +126,37 @@ export default function StoryView() {
     return () => { active = false }
   }, [showContents, contents, storyId])
 
+  useEffect(() => {
+  let active = true
+
+  setUserRating(null)
+  setAverageRating(null)
+  setShowRatingSelector(false)
+  setHoveredRating(0)
+  setRatingError('')
+
+  async function loadRating() {
+    try {
+      const result = await getStoryRating(storyId)
+
+      if (!active) return
+
+      setUserRating(result.userRating)
+      setAverageRating(result.rating)
+    } catch (error) {
+      if (active) {
+        setRatingError(error.message || 'Unable to load rating')
+      }
+    }
+  }
+
+  loadRating()
+
+  return () => {
+    active = false
+  }
+  }, [storyId])
+
   const blocks = useMemo(() => readableBlocks(chapter?.chapterBody), [chapter?.chapterBody])
   const chapters = story?.chapters ?? []
   const chapterIndex = chapters.findIndex((item) => item.chapterId === selectedChapterId)
@@ -130,6 +169,26 @@ export default function StoryView() {
 
   function goToNextChapter() {
     if (hasNextChapter) setSelectedChapterId(chapters[chapterIndex + 1].chapterId)
+  }
+
+  async function handleRatingSelect(rating) {
+  if (ratingSubmitting) return
+
+  setRatingSubmitting(true)
+  setRatingError('')
+
+  try {
+    const result = await submitStoryRating(storyId, rating)
+
+    setUserRating(result.userRating)
+    setAverageRating(result.rating)
+    setShowRatingSelector(false)
+    setHoveredRating(0)
+  } catch (error) {
+    setRatingError(error.message || 'Unable to save rating')
+  } finally {
+    setRatingSubmitting(false)
+  }
   }
 
   if (storyStatus === 'loading') {
@@ -169,18 +228,44 @@ export default function StoryView() {
               </p>
               <div className="mt-2 flex flex-wrap gap-1">{storyGenres(story).map(genre => <span key={genre} className="rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">{genre}</span>)}</div>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">{story.description || 'No description available.'}</p>
-              <p className="mt-2 text-sm" aria-label={story.rating == null ? 'Not yet rated' : `Rated ${story.rating} out of 5 stars`}>
-                <span aria-hidden="true">{story.rating == null ? '☆' : '★'}</span>{' '}
-                {story.rating == null ? 'Not yet rated' : `${story.rating.toFixed(1)} / 5`}
-                <span className="ml-3 text-xs text-muted-foreground">{chapters.length} {chapters.length === 1 ? 'chapter' : 'chapters'}</span>
-              </p>
+              <p
+  className="mt-2 text-sm"
+  aria-label={
+    averageRating == null
+      ? 'Not yet rated'
+      : `Rated ${averageRating} out of 5 stars`
+  }
+>
+  <span aria-hidden="true">
+    {averageRating == null ? '☆' : '★'}
+  </span>{' '}
+  {averageRating == null
+    ? 'Not yet rated'
+    : `${Number(averageRating).toFixed(1)} / 5`}
+
+  <span className="ml-3 text-xs text-muted-foreground">
+    {chapters.length}{' '}
+    {chapters.length === 1 ? 'chapter' : 'chapters'}
+  </span>
+</p>
             </div>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
             <button type="button" disabled title="Bookmarking is not available yet" className="rounded-md border border-border bg-card px-3 py-2 font-medium disabled:cursor-not-allowed disabled:opacity-60">
               Bookmark
             </button>
-            <button type="button" disabled title="Rating is not available yet" className="rounded-md border border-border bg-card px-3 py-2 font-medium disabled:cursor-not-allowed disabled:opacity-60">
+            <button
+              type="button"
+              onClick={() => {
+                setShowRatingSelector(prev => !prev)
+                setHoveredRating(0)
+                setRatingError('')
+                }}
+              disabled={ratingSubmitting}
+              aria-expanded={showRatingSelector}
+              aria-controls="story-rating-selector"
+              className="rounded-md border border-border bg-card px-3 py-2 font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
+            >
               ★ Rate
             </button>
             <button type="button" disabled title="Sharing is not available yet" className="rounded-md border border-border bg-card px-3 py-2 font-medium disabled:cursor-not-allowed disabled:opacity-60">
@@ -190,6 +275,56 @@ export default function StoryView() {
               Report
             </button>
           </div>
+          {showRatingSelector && (
+  <div
+    id="story-rating-selector"
+    className="mt-3 rounded-lg border border-border bg-card p-4"
+  >
+    <p className="mb-2 text-sm font-medium">
+      Rate this story
+    </p>
+
+    <div
+      className="flex items-center gap-2"
+      role="group"
+      aria-label="Choose a rating from 1 to 5 stars"
+      onMouseLeave={() => setHoveredRating(0)}
+    >
+      {[1, 2, 3, 4, 5].map(star => (
+        <button
+          key={star}
+          type="button"
+          disabled={ratingSubmitting}
+          aria-label={`${star} ${star === 1 ? 'star' : 'stars'}`}
+          aria-pressed={userRating === star}
+          onMouseEnter={() => setHoveredRating(star)}
+          onFocus={() => setHoveredRating(star)}
+          onBlur={() => setHoveredRating(0)}
+          onClick={() => handleRatingSelect(star)}
+          className={`text-3xl transition-colors disabled:opacity-50 ${
+            star <= (hoveredRating || userRating || 0)
+              ? 'text-yellow-500'
+              : 'text-muted-foreground'
+          }`}
+        >
+          {star <= (hoveredRating || userRating || 0) ? '★' : '☆'}
+        </button>
+      ))}
+    </div>
+
+    {ratingSubmitting && (
+      <p className="mt-2 text-xs text-muted-foreground">
+        Saving rating...
+      </p>
+    )}
+  </div>
+)}
+
+{ratingError && (
+  <p className="mt-2 text-sm text-red-600" role="alert">
+    {ratingError}
+  </p>
+)}
         </div>
       </section>
 
