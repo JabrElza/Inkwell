@@ -106,11 +106,3 @@ try {
 
     sendTextResponse(['success : false', 'error : ' . $stage]);
 }
-
-const backend = 'Logout.php'
-const response = '{"success":true}'
-const real = window.fetch
-window.fetch = (url, opts) =>
-  String(url).includes(backend)
-    ? Promise.resolve(new Response(response, { status: 200 }))
-    : real(url, opts)
