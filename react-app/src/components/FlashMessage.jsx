@@ -6,10 +6,10 @@ const DISPLAY_MS = 2000
 const EXIT_MS = 250
 
 // Shows a brief message passed via navigate(path, { state: { flash: 'text' } }). Mounted once in Layout.
-export default function FlashMessage({ messageOverride, typeOverride, onDismiss }) {
+export default function FlashMessage() {
   const location = useLocation()
-  const message = messageOverride ?? location.state?.flash
-  const type = typeOverride ?? location.state?.flashType
+  const message = location.state?.flash
+  const type = location.state?.flashType
   // Each navigation has its own key, so a repeated message on a new navigation shows again.
   const [progress, setProgress] = useState({ key: null, stage: 'visible' })
   const [paused, setPaused] = useState(false)
@@ -33,10 +33,6 @@ export default function FlashMessage({ messageOverride, typeOverride, onDismiss 
     const timer = setTimeout(() => setProgress({ key: location.key, stage: 'gone' }), EXIT_MS)
     return () => clearTimeout(timer)
   }, [stage, location.key])
-
-  useEffect(() => {
-    if (messageOverride && stage === 'gone') onDismiss?.()
-  }, [messageOverride, onDismiss, stage])
 
   if (!message || stage === 'gone') return null
 

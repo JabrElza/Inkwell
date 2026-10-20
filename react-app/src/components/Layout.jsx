@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
 import { logout } from '../lib/api.js'
@@ -17,7 +17,6 @@ export default function Layout() {
   const location = useLocation()
   const navigate = useNavigate()
   const [loggingOut, setLoggingOut] = useState(false)
-  const [logoutFlash, setLogoutFlash] = useState(null)
   const [theme, setTheme] = useState(() => {
     try {
       return localStorage.getItem('inkwell-theme') === 'dark' ? 'dark' : 'light'
@@ -35,8 +34,6 @@ export default function Layout() {
     }
   }, [theme])
 
-  const clearLogoutFlash = useCallback(() => setLogoutFlash(null), [])
-
   async function handleLogout() {
     if (loggingOut) return
 
@@ -49,17 +46,8 @@ export default function Layout() {
     setLoggingOut(false)
 
     if (result.success) {
-      const session = await refresh()
-      if (session.guest) {
-        setLogoutFlash({
-          id: Date.now(),
-          message: 'Logged out successfully',
-          type: 'success',
-        })
-        navigate('/', { replace: true })
-        return
-      }
-      navigate('/', { replace: true, state: { flash: 'Logged out successfully', flashType: 'success' } })
+      await refresh()
+      navigate('/', { replace: true })
       return
     }
 
@@ -68,12 +56,7 @@ export default function Layout() {
 
   return (
     <div className="flex-1 flex flex-col">
-      <FlashMessage
-        key={logoutFlash?.id ?? 'location'}
-        messageOverride={logoutFlash?.message}
-        typeOverride={logoutFlash?.type}
-        onDismiss={clearLogoutFlash}
-      />
+      <FlashMessage />
       {!loading && !guest && (
         <header className="sticky top-0 z-20 flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-border bg-background px-5 py-4 md:px-8">
           <NavLink to="/home" className="font-serif text-xl font-bold" aria-label="Inkwell home">
