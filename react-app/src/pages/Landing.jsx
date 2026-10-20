@@ -31,7 +31,8 @@ export default function Landing() {
     <div className="flex-1 flex flex-col bg-background">
       <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-background/95 px-6 py-4 sm:px-8">
         <span className="font-serif text-xl font-bold tracking-tight">inkwell</span>
-        <div className="flex gap-2.5">
+        <div className="flex items-center gap-2.5">
+          <Link to="/about" className="px-2 py-2.5 text-sm font-semibold text-foreground hover:underline">About</Link>
           <Link
             to="/sign-in"
             className="inline-flex items-center justify-center rounded-lg border border-border px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
@@ -110,6 +111,7 @@ export default function Landing() {
       <footer className="flex flex-wrap items-center justify-between gap-4 px-8 py-8 border-t border-border">
         <span className="font-serif text-lg font-bold">inkwell</span>
         <nav className="flex gap-5 text-sm">
+          <Link to="/about" className="text-muted-foreground hover:underline">About Us</Link>
           <Link to="/sign-in" className="text-muted-foreground hover:underline">Sign In</Link>
           <Link to="/sign-up" className="text-muted-foreground hover:underline">Create Account</Link>
         </nav>

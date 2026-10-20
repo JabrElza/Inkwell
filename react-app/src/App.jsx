@@ -15,12 +15,14 @@ import Profile from './pages/Profile.jsx'
 import ForgotPassword from './pages/ForgotPassword.jsx'
 import ResetPassword from './pages/ResetPassword.jsx'
 import MyStories from './pages/MyStories.jsx'
+import About from './pages/About.jsx'
 
 export default function App() {
   return (
     <AuthProvider>
       <Routes>
         <Route element={<Layout />}>
+          <Route path="/about" element={<About />} />
           <Route
             path="/"
             element={(

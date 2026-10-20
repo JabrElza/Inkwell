@@ -109,7 +109,15 @@ try {
     // Both a draft and published row can have the same chapterId,
     // but they always belong to the same parent story.
     $statement = $database->prepare(
-        'SELECT c.storyId, c.chapterNum, s.createdBy
+        'SELECT c.storyId,
+                c.chapterNum,
+                s.createdBy,
+                EXISTS (
+                    SELECT 1
+                    FROM storyCollaborators sc
+                    WHERE sc.storyId = c.storyId
+                      AND sc.userUuid = :userUuid
+                ) AS isCollaborator
          FROM chapters c
          INNER JOIN stories s ON s.storyId = c.storyId
          WHERE c.chapterId = :chapterId
@@ -118,6 +126,7 @@ try {
 
     $statement->execute([
         ':chapterId' => $chapterId,
+        ':userUuid' => $user['uuid'],
     ]);
 
     $chapterOwner = $statement->fetch();
@@ -131,7 +140,10 @@ try {
         exit;
     }
 
-    if ($chapterOwner['createdBy'] !== $user['uuid']) {
+    $isCreator = $chapterOwner['createdBy'] === $user['uuid'];
+    $isCollaborator = (int)$chapterOwner['isCollaborator'] === 1;
+
+    if (!$isCreator && !$isCollaborator) {
         http_response_code(403);
         echo json_encode([
             'success' => false,
@@ -140,9 +152,34 @@ try {
         exit;
     }
 
+    // Collaborators may update the shared draft, but publication remains an
+    // owner-only action enforced by the backend.
+    if ($publishRequested && !$isCreator) {
+        http_response_code(403);
+        echo json_encode([
+            'success' => false,
+            'error' => 'Only the story creator may publish chapters',
+        ]);
+        exit;
+    }
+
     $database->beginTransaction();
 
     try {
+        // Serialize edits for this story. With the lock held, each request
+        // observes the result of the previously committed request, and the
+        // last request to commit becomes the authoritative draft state.
+        $statement = $database->prepare(
+            'SELECT storyId
+             FROM stories
+             WHERE storyId = :storyId
+             FOR UPDATE'
+        );
+
+        $statement->execute([
+            ':storyId' => $chapterOwner['storyId'],
+        ]);
+
         $statement = $database->prepare(
             "SELECT chapterId, storyId, chapterNum, chapterTitle, chapterBody
              FROM chapters
