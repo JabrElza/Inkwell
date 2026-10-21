@@ -6,8 +6,11 @@ require_once __DIR__ . '/../backend/dbCredentials.php';
 require_once __DIR__ . '/../backend/Response.php';
 
 const SPRINT_3_EMAIL = 'katherine@oortcloud.com';
-const SPRINT_3_USERNAME = 'katherine';
+const SPRINT_3_USERNAME = 'Kathy';
 const SPRINT_3_PASSWORD = 'mechalily';
+const SPRINT_3_NICHOLE_EMAIL = 'estrogensfavoriteprincess@yahoo.com';
+const SPRINT_3_NICHOLE_USERNAME = 'Nichole';
+const SPRINT_3_NICHOLE_DESCRIPTION = 'idk what to put here. I write, i guess. look forward to more stories soon-ish.';
 
 $stage = 'connecting to the database';
 
@@ -19,11 +22,16 @@ try {
 
     $stage = 'clearing existing Sprint 3 tester data';
     $statement = $database->prepare(
-        'SELECT DISTINCT uuid FROM users WHERE email = :email OR username = :username'
+        'SELECT DISTINCT uuid
+         FROM users
+         WHERE email IN (:katherineEmail, :nicholeEmail)
+            OR username IN (:kathyUsername, :nicholeUsername)'
     );
     $statement->execute([
-        ':email' => SPRINT_3_EMAIL,
-        ':username' => SPRINT_3_USERNAME,
+        ':katherineEmail' => SPRINT_3_EMAIL,
+        ':nicholeEmail' => SPRINT_3_NICHOLE_EMAIL,
+        ':kathyUsername' => SPRINT_3_USERNAME,
+        ':nicholeUsername' => SPRINT_3_NICHOLE_USERNAME,
     ]);
 
     foreach ($statement->fetchAll(PDO::FETCH_COLUMN) as $existingUuid) {
@@ -94,6 +102,54 @@ try {
     )->execute([
         ':uuid' => $uuid,
         ':description' => 'Sprint 3 test account.',
+    ]);
+
+    $stage = 'creating the Nichole user and profile';
+    $nicholeUuidBytes = random_bytes(16);
+    $nicholeUuidBytes[6] = chr((ord($nicholeUuidBytes[6]) & 0x0f) | 0x40);
+    $nicholeUuidBytes[8] = chr((ord($nicholeUuidBytes[8]) & 0x3f) | 0x80);
+    $nicholeUuid = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($nicholeUuidBytes), 4));
+
+    $nicholePasswordHash = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
+    if ($nicholePasswordHash === false) {
+        throw new RuntimeException('Unable to hash Nichole test account password');
+    }
+
+    $database->prepare(
+        'INSERT INTO users (uuid, email, username, password, firstName, lastName)
+         VALUES (:uuid, :email, :username, :password, :firstName, :lastName)'
+    )->execute([
+        ':uuid' => $nicholeUuid,
+        ':email' => SPRINT_3_NICHOLE_EMAIL,
+        ':username' => SPRINT_3_NICHOLE_USERNAME,
+        ':password' => $nicholePasswordHash,
+        ':firstName' => 'Nichole',
+        ':lastName' => '',
+    ]);
+
+    $database->prepare(
+        'INSERT INTO profiles (uuid, description) VALUES (:uuid, :description)'
+    )->execute([
+        ':uuid' => $nicholeUuid,
+        ':description' => SPRINT_3_NICHOLE_DESCRIPTION,
+    ]);
+
+    $stage = 'creating Nichole published story';
+    $database->prepare(
+        "INSERT INTO stories (createdBy, storyTitle, genre, status)
+         VALUES (:createdBy, :storyTitle, NULL, 'published')"
+    )->execute([
+        ':createdBy' => $nicholeUuid,
+        ':storyTitle' => 'The Tragedy of the Clinics',
+    ]);
+    $nicholeStoryId = (int)$database->lastInsertId();
+    $database->prepare(
+        "INSERT INTO chapters (storyId, chapterNum, chapterTitle, chapterBody, status)
+         VALUES (:storyId, 1, :chapterTitle, :chapterBody, 'published')"
+    )->execute([
+        ':storyId' => $nicholeStoryId,
+        ':chapterTitle' => 'The Tragedy of the Clinics',
+        ':chapterBody' => 'The story begins.',
     ]);
 
     $stage = 'committing the transaction';
