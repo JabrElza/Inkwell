@@ -1,22 +1,23 @@
 <?php
-
+// INIT
 declare(strict_types=1);
-
 require_once __DIR__ . '/../backend/dbCredentials.php';
 require_once __DIR__ . '/../backend/Response.php';
 
+// FUNCTIONS
 function createTestUser(PDO $database,
     string $username,
     string $password,
     string $email,
     string $firstName,
     string $lastName
-    ): ?string {
+    ): string {
     
-    // checks if username or email exists
-    $existing = $database->prepare('SELECT 1 FROM users WHERE email = :email OR username = :username LIMIT 1');
+    // if username or email already exists, returns the existing user's uuid without changes
+    $existing = $database->prepare('SELECT uuid FROM users WHERE email = :email OR username = :username LIMIT 1');
     $existing->execute([':email' => $email, ':username' => $username]);
-    if ($existing->fetchColumn() !== false) { return null; }
+    $existingUuid = $existing->fetchColumn();
+    if ($existingUuid !== false) { return (string)$existingUuid; }
 
     // generates uuid and password hash
     $uuidBytes = random_bytes(16);
@@ -47,14 +48,63 @@ function createTestUser(PDO $database,
         ':description' => 'Sprint 3 test account.',
     ]);
 
-    // returns uuid if you need to do anything further with the user
+    // returns the uuid of the new (or already existing) user
     return $uuid;
 }
 
-function createStory(PDO $database): ?string {
+function createProfile(PDO $database, string $uuid, string $description): void {
+    $database->prepare(
+        'INSERT INTO profiles (uuid, description) VALUES (:uuid, :description)
+         ON DUPLICATE KEY UPDATE description = :description2'
+    )->execute([
+        ':uuid' => $uuid,
+        ':description' => $description,
+        ':description2' => $description,
+    ]);
+}
 
-    }
+function createStory(PDO $database,
+    string $uuid,
+    string $title,
+    string $chapterBody,
+    ?string $genre = null,
+    string $status = 'published'
+): int {
 
+    // returns 0 if UUID doesn't exist, or if a story with that name already exists
+    if ($uuid == null) { return 0; }
+    $existing = $database->prepare('SELECT 1 FROM stories WHERE storyTitle = :storyTitle LIMIT 1');
+    $existing->execute([':storyTitle' => $title]);
+    if ($existing->fetchColumn() !== false) { return 0; }
+    
+    // Inserts story into DB
+    $database->prepare(
+        'INSERT INTO stories (createdBy, storyTitle, genre, status)
+         VALUES (:createdBy, :storyTitle, :genre, :status)'
+    )->execute([
+        ':createdBy' => $uuid,
+        ':storyTitle' => $title,
+        ':genre' => $genre,
+        ':status' => $status,
+    ]);
+    $storyId = (int)$database->lastInsertId();
+
+    // Inserts a chapter into DB
+    $database->prepare(
+        'INSERT INTO chapters (storyId, chapterNum, chapterTitle, chapterBody, status)
+         VALUES (:storyId, 1, :chapterTitle, :chapterBody, :status)'
+    )->execute([
+        ':storyId' => $storyId,
+        ':chapterTitle' => $title,
+        ':chapterBody' => $chapterBody,
+        ':status' => $status,
+    ]);
+
+    // returns storyId in case you need it
+    return $storyId;
+}
+
+// SCRIPT
 $stage = 'connecting to the database';
 
 try {
@@ -68,45 +118,32 @@ try {
         "Kathy",
         'mechalily',
         'katherine@oortcloud.com',
-        'Kathy',
+        'Katherine',
         'Burger'
     );
     $nicholeUuid = createTestUser($database,
         "Nichole",
         'password',
-        'princess@gmail.com',
+        'mail@mail.uk',
         'Nichole',
         'Anonymous'
     );
 
-    // Her story is only seeded alongside a newly created account.
-    if ($nicholeUuid !== null) {
-        $stage = 'creating Nichole published story';
-        $database->prepare(
-            "INSERT INTO stories (createdBy, storyTitle, genre, status)
-             VALUES (:createdBy, :storyTitle, NULL, 'published')"
-        )->execute([
-            ':createdBy' => $nicholeUuid,
-            ':storyTitle' => 'The Tragedy of the Clinics',
-        ]);
-        $nicholeStoryId = (int)$database->lastInsertId();
-        $database->prepare(
-            "INSERT INTO chapters (storyId, chapterNum, chapterTitle, chapterBody, status)
-             VALUES (:storyId, 1, :chapterTitle, :chapterBody, 'published')"
-        )->execute([
-            ':storyId' => $nicholeStoryId,
-            ':chapterTitle' => 'The Tragedy of the Clinics',
-            ':chapterBody' => 'The story begins.',
-        ]);
-    }
+    $stage = 'creating profiles';
+    createProfile($database, $kathyUuid,
+        'Hello. It is I, Katherine. Prepare to witness my glory. That is all.'
+    );
+    createProfile($database, $nicholeUuid,
+        'idk what to put here. I write, i guess. look forward to more stories soon-ish.'
+    );
+
+    $stage = 'creating stories';
+    createStory($database, $nicholeUuid, 'The Tragedy of the Clinics', 'The story begins.');
 
     $stage = 'committing the transaction';
     $database->commit();
-    sendTextResponse(['success : true']);
+    sendTextResponse(['success' => true]);
 } catch (Throwable $exception) {
-    if (isset($database) && $database->inTransaction()) {
-        $database->rollBack();
-    }
-
-    sendTextResponse(['success : false', 'error : ' . $stage]);
+    if (isset($database) && $database->inTransaction()) { $database->rollBack(); }
+    sendTextResponse(['success' => false, 'error' => $stage]);
 }
