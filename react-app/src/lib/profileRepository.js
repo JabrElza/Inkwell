@@ -19,6 +19,39 @@ export async function getProfile(username) {
   }
 }
 
+// Resolves to true/false for whether the signed-in user follows `username`; unreadable replies count as not following.
+export async function getFollowStatus(username) {
+  try {
+    const query = new URLSearchParams({ target_username: username })
+    const response = await fetch(`backend/Follow.php?${query}`, { credentials: 'include', cache: 'no-store' })
+    const data = await response.json()
+    return response.ok && data.success === true && data.following === true
+  } catch {
+    return false
+  }
+}
+
+// Resolves to { loggedOut: true } on 401/403, otherwise { following } as reported by the server. Throws on failure.
+export async function setFollowing(username, follow) {
+  const query = new URLSearchParams({ target_username: username, action: follow ? 'follow' : 'unfollow' })
+  const response = await fetch(`backend/Follow.php?${query}`, {
+    method: 'POST',
+    credentials: 'include',
+    cache: 'no-store',
+  })
+
+  if (response.status === 401 || response.status === 403) {
+    return { loggedOut: true }
+  }
+
+  const data = await response.json()
+  if (!response.ok || data.success !== true || typeof data.following !== 'boolean') {
+    throw new Error('Unable to update follow status')
+  }
+
+  return { loggedOut: false, following: data.following }
+}
+
 export async function updateProfile({ description, email }) {
   const body = new URLSearchParams({ description, email })
   const response = await fetch('backend/ChangeProfile.php', {
