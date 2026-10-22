@@ -1,0 +1,132 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/dbCredentials.php';
+require_once __DIR__ . '/Auth.php';
+
+header('Content-Type: application/json; charset=utf-8');
+
+function sendJsonResponse(int $status, array $body): void
+{
+    http_response_code($status);
+    echo json_encode($body);
+    exit;
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    header('Allow: POST');
+    sendJsonResponse(405, [
+        'success' => false,
+        'error' => 'Method not allowed',
+    ]);
+}
+
+try {
+    $database = getDatabaseConnection();
+    $user = findSessionUser($database, getSessionToken());
+
+    if ($user === null) {
+        sendJsonResponse(401, [
+            'success' => false,
+            'error' => 'Authentication required',
+        ]);
+    }
+
+    $input = json_decode(file_get_contents('php://input'), true);
+    $storyId = is_array($input)
+        ? filter_var(
+            $input['storyId'] ?? null,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1]]
+        )
+        : false;
+    $userUuid = is_array($input) && is_string($input['userUuid'] ?? null)
+        ? strtolower(trim($input['userUuid']))
+        : '';
+
+    if (
+        $storyId === false ||
+        $storyId === null ||
+        preg_match(
+            '/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/',
+            $userUuid
+        ) !== 1
+    ) {
+        sendJsonResponse(400, [
+            'success' => false,
+            'error' => 'Invalid or incomplete collaboration data',
+        ]);
+    }
+
+    $database->beginTransaction();
+
+    try {
+        $statement = $database->prepare(
+            'SELECT createdBy
+             FROM stories
+             WHERE storyId = :storyId
+             FOR UPDATE'
+        );
+        $statement->execute([':storyId' => $storyId]);
+        $story = $statement->fetch();
+
+        if ($story === false) {
+            $database->rollBack();
+            sendJsonResponse(404, [
+                'success' => false,
+                'error' => 'Story not found',
+            ]);
+        }
+
+        if ($story['createdBy'] !== $user['uuid']) {
+            $database->rollBack();
+            sendJsonResponse(403, [
+                'success' => false,
+                'error' => 'Only the story creator may manage collaborators',
+            ]);
+        }
+
+        $statement = $database->prepare(
+            'DELETE FROM storyCollaborators
+             WHERE storyId = :storyId
+               AND userUuid = :userUuid'
+        );
+        $statement->execute([
+            ':storyId' => $storyId,
+            ':userUuid' => $userUuid,
+        ]);
+
+        if ($statement->rowCount() !== 1) {
+            $database->rollBack();
+            sendJsonResponse(404, [
+                'success' => false,
+                'error' => 'Collaboration not found',
+            ]);
+        }
+
+        $database->commit();
+
+        sendJsonResponse(200, [
+            'success' => true,
+            'message' => 'Collaboration access removed',
+            'collaboration' => [
+                'storyId' => (int)$storyId,
+                'userUuid' => $userUuid,
+            ],
+        ]);
+    } catch (Throwable $exception) {
+        if ($database->inTransaction()) {
+            $database->rollBack();
+        }
+
+        throw $exception;
+    }
+} catch (Throwable $exception) {
+    error_log('Remove story collaborator error: ' . $exception->getMessage());
+
+    sendJsonResponse(500, [
+        'success' => false,
+        'error' => 'Unable to remove collaboration access',
+    ]);
+}
