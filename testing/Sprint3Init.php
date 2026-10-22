@@ -13,19 +13,35 @@ function createTestUser(PDO $database,
     string $lastName
     ): string {
     
-    // if username or email already exists, returns the existing user's uuid without changes
+    // if username or email already exists, resets that user to the given details and returns its uuid
+    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+    if ($passwordHash === false) { throw new RuntimeException('Unable to hash test user password'); }
+
     $existing = $database->prepare('SELECT uuid FROM users WHERE email = :email OR username = :username LIMIT 1');
     $existing->execute([':email' => $email, ':username' => $username]);
     $existingUuid = $existing->fetchColumn();
-    if ($existingUuid !== false) { return (string)$existingUuid; }
+    if ($existingUuid !== false) {
+        $database->prepare(
+            'UPDATE users
+             SET email = :email, username = :username, password = :password,
+                 firstName = :firstName, lastName = :lastName
+             WHERE uuid = :uuid'
+        )->execute([
+            ':uuid' => $existingUuid,
+            ':email' => $email,
+            ':username' => $username,
+            ':password' => $passwordHash,
+            ':firstName' => $firstName,
+            ':lastName' => $lastName,
+        ]);
+        return (string)$existingUuid;
+    }
 
-    // generates uuid and password hash
+    // generates uuid
     $uuidBytes = random_bytes(16);
     $uuidBytes[6] = chr((ord($uuidBytes[6]) & 0x0f) | 0x40);
     $uuidBytes[8] = chr((ord($uuidBytes[8]) & 0x3f) | 0x80);
     $uuid = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($uuidBytes), 4));
-    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
-    if ($passwordHash === false) { throw new RuntimeException('Unable to hash test user password'); }
 
     // inserts user into DB
     $database->prepare(
