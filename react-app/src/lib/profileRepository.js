@@ -1,12 +1,22 @@
-export async function getProfile() {
-  const response = await fetch('backend/Profile.php', { credentials: 'include' })
-  const data = await response.json()
+export async function getProfile(username) {
+  const query = username ? `?${new URLSearchParams({ username })}` : ''
 
-  if (!response.ok || data.success !== true) {
-    throw new Error(data.error || 'Unable to load profile')
+  try {
+    const response = await fetch(`backend/Profile.php${query}`, { credentials: 'include' })
+    const data = await response.json()
+
+    if (response.status === 404) {
+      return null
+    }
+
+    if (!response.ok || data.success !== true) {
+      throw new Error('Unable to retrieve profile')
+    }
+
+    return data
+  } catch {
+    throw new Error('Could not load profile. Please try again.')
   }
-
-  return data
 }
 
 export async function updateProfile({ description, email }) {

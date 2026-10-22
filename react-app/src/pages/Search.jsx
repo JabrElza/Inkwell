@@ -81,7 +81,10 @@ export default function Search() {
             <article key={story.storyId} className="rounded-xl border border-border bg-card p-4">
               <div className="flex flex-wrap gap-1">{storyGenres(story).map(genre => <span key={genre} className="rounded-md bg-secondary px-2 py-1 text-xs text-secondary-foreground">{genre}</span>)}</div>
               <h3 className="mt-1 text-lg">{story.storyTitle}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">by {story.author || 'Unknown author'}</p>
+              <p className="mt-1 text-sm text-muted-foreground">by {story.author
+                ? <Link to={`/profile/${encodeURIComponent(story.author)}`} className="hover:text-foreground">{story.author}</Link>
+                : 'Unknown author'}
+              </p>
               <Link to={`/story/${story.storyId}`} className="mt-3 inline-block rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">Read story</Link>
             </article>
           ))}

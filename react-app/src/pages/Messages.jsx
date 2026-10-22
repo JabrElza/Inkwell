@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
 import { getConversations, getMessages, searchUsers, sendMessage } from '../lib/messageRepository.js'
 
@@ -277,7 +278,9 @@ export default function Messages() {
         {selected ? (
           <>
             <header className="border-b border-border px-5 py-4">
-              <h2 className="text-lg">{selected}</h2>
+              <h2 className="text-lg">
+                <Link to={`/profile/${encodeURIComponent(selected)}`} className="hover:text-foreground">{selected}</Link>
+              </h2>
               <p className="text-sm text-muted-foreground">@{selected}</p>
             </header>
 

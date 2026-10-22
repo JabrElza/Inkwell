@@ -62,7 +62,10 @@ export default function Home() {
             />
             <div className="flex min-w-0 flex-col items-start">
               <h2 className="text-xl leading-tight">{story.storyTitle}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">by {story.author}</p>
+              <p className="mt-1 text-sm text-muted-foreground">by {story.author
+                ? <Link to={`/profile/${encodeURIComponent(story.author)}`} className="hover:text-foreground">{story.author}</Link>
+                : 'Unknown author'}
+              </p>
               <div className="mt-2 flex flex-wrap gap-1">{storyGenres(story).map(genre => (
                 <span key={genre} className="rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">{genre}</span>
               ))}</div>

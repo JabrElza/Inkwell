@@ -224,7 +224,9 @@ export default function StoryView() {
             <div className="min-w-0">
               <h1 className="text-xl leading-tight">{story.storyTitle}</h1>
               <p className="mt-1 text-sm text-muted-foreground">
-                {story.author || 'Unknown author'}
+                {story.author
+                  ? <Link to={`/profile/${encodeURIComponent(story.author)}`} className="hover:text-foreground">{story.author}</Link>
+                  : 'Unknown author'}
               </p>
               <div className="mt-2 flex flex-wrap gap-1">{storyGenres(story).map(genre => <span key={genre} className="rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">{genre}</span>)}</div>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">{story.description || 'No description available.'}</p>

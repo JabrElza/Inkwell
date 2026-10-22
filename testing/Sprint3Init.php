@@ -1,14 +1,126 @@
 <?php
-
+// INIT
 declare(strict_types=1);
-
 require_once __DIR__ . '/../backend/dbCredentials.php';
 require_once __DIR__ . '/../backend/Response.php';
 
-const SPRINT_3_EMAIL = 'katherine@oortcloud.com';
-const SPRINT_3_USERNAME = 'katherine';
-const SPRINT_3_PASSWORD = 'mechalily';
+// FUNCTIONS
+function createTestUser(PDO $database,
+    string $username,
+    string $password,
+    string $email,
+    string $firstName,
+    string $lastName
+    ): string {
+    
+    // if username or email already exists, resets that user to the given details and returns its uuid
+    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+    if ($passwordHash === false) { throw new RuntimeException('Unable to hash test user password'); }
 
+    $existing = $database->prepare('SELECT uuid FROM users WHERE email = :email OR username = :username LIMIT 1');
+    $existing->execute([':email' => $email, ':username' => $username]);
+    $existingUuid = $existing->fetchColumn();
+    if ($existingUuid !== false) {
+        $database->prepare(
+            'UPDATE users
+             SET email = :email, username = :username, password = :password,
+                 firstName = :firstName, lastName = :lastName
+             WHERE uuid = :uuid'
+        )->execute([
+            ':uuid' => $existingUuid,
+            ':email' => $email,
+            ':username' => $username,
+            ':password' => $passwordHash,
+            ':firstName' => $firstName,
+            ':lastName' => $lastName,
+        ]);
+        return (string)$existingUuid;
+    }
+
+    // generates uuid
+    $uuidBytes = random_bytes(16);
+    $uuidBytes[6] = chr((ord($uuidBytes[6]) & 0x0f) | 0x40);
+    $uuidBytes[8] = chr((ord($uuidBytes[8]) & 0x3f) | 0x80);
+    $uuid = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($uuidBytes), 4));
+
+    // inserts user into DB
+    $database->prepare(
+        'INSERT INTO users (uuid, email, username, password, firstName, lastName)
+         VALUES (:uuid, :email, :username, :password, :firstName, :lastName)'
+    )->execute([
+        ':uuid' => $uuid,
+        ':email' => $email,
+        ':username' => $username,
+        ':password' => $passwordHash,
+        ':firstName' => $firstName,
+        ':lastName' => $lastName,
+    ]);
+
+    // placeholder description
+    $database->prepare(
+        'INSERT INTO profiles (uuid, description) VALUES (:uuid, :description)'
+    )->execute([
+        ':uuid' => $uuid,
+        ':description' => 'Sprint 3 test account.',
+    ]);
+
+    // returns the uuid of the new (or already existing) user
+    return $uuid;
+}
+
+function createProfile(PDO $database, string $uuid, string $description): void {
+    $database->prepare(
+        'INSERT INTO profiles (uuid, description) VALUES (:uuid, :description)
+         ON DUPLICATE KEY UPDATE description = :description2'
+    )->execute([
+        ':uuid' => $uuid,
+        ':description' => $description,
+        ':description2' => $description,
+    ]);
+}
+
+function createStory(PDO $database,
+    string $uuid,
+    string $title,
+    string $chapterBody,
+    ?string $genre = null,
+    string $status = 'published'
+): int {
+
+    // returns 0 if UUID doesn't exist, or if a story with that name already exists
+    if ($uuid == null) { return 0; }
+    $existing = $database->prepare('SELECT 1 FROM stories WHERE storyTitle = :storyTitle LIMIT 1');
+    $existing->execute([':storyTitle' => $title]);
+    if ($existing->fetchColumn() !== false) { return 0; }
+    
+    // Inserts story into DB
+    $database->prepare(
+        'INSERT INTO stories (createdBy, storyTitle, genre, status)
+         VALUES (:createdBy, :storyTitle, :genre, :status)'
+    )->execute([
+        ':createdBy' => $uuid,
+        ':storyTitle' => $title,
+        ':genre' => $genre,
+        ':status' => $status,
+    ]);
+    $storyId = (int)$database->lastInsertId();
+
+    // Inserts a chapter into DB
+    $database->prepare(
+        'INSERT INTO chapters (storyId, chapterNum, chapterTitle, chapterBody, status)
+         VALUES (:storyId, 1, :chapterTitle, :chapterBody, :status)'
+    )->execute([
+        ':storyId' => $storyId,
+        ':chapterTitle' => $title,
+        ':chapterBody' => $chapterBody,
+        ':status' => $status,
+    ]);
+
+    // returns storyId in case you need it
+    return $storyId;
+}
+
+// SCRIPT
 $stage = 'connecting to the database';
 
 try {
@@ -17,92 +129,37 @@ try {
     $stage = 'starting the transaction';
     $database->beginTransaction();
 
-    $stage = 'clearing existing Sprint 3 tester data';
-    $statement = $database->prepare(
-        'SELECT DISTINCT uuid FROM users WHERE email = :email OR username = :username'
+    $stage = 'creating users';
+    $kathyUuid = createTestUser($database,
+        "Kathy",
+        'mechalily',
+        'katherine@oortcloud.com',
+        'Katherine',
+        'Burger'
     );
-    $statement->execute([
-        ':email' => SPRINT_3_EMAIL,
-        ':username' => SPRINT_3_USERNAME,
-    ]);
+    $nicholeUuid = createTestUser($database,
+        "Nichole",
+        'password',
+        'mail@mail.uk',
+        'Nichole',
+        'Anonymous'
+    );
 
-    foreach ($statement->fetchAll(PDO::FETCH_COLUMN) as $existingUuid) {
-        $storyIds = $database->prepare('SELECT storyId FROM stories WHERE createdBy = :uuid');
-        $storyIds->execute([':uuid' => $existingUuid]);
-        $existingStoryIds = $storyIds->fetchAll(PDO::FETCH_COLUMN);
+    $stage = 'creating profiles';
+    createProfile($database, $kathyUuid,
+        'Hello. It is I, Katherine. Prepare to witness my glory. That is all.'
+    );
+    createProfile($database, $nicholeUuid,
+        'idk what to put here. I write, i guess. look forward to more stories soon-ish.'
+    );
 
-        if ($existingStoryIds !== []) {
-            $placeholders = implode(',', array_fill(0, count($existingStoryIds), '?'));
-            foreach (['storyGenres', 'comments', 'storyRatings'] as $table) {
-                $database->prepare("DELETE FROM {$table} WHERE storyId IN ($placeholders)")
-                    ->execute($existingStoryIds);
-            }
-
-            $ratingColumns = $database->query('SHOW COLUMNS FROM chapterRatings')
-                ->fetchAll(PDO::FETCH_COLUMN);
-            if (in_array('chapterId', $ratingColumns, true)) {
-                $database->prepare(
-                    "DELETE FROM chapterRatings WHERE chapterId IN (
-                         SELECT chapterId FROM chapters WHERE storyId IN ($placeholders))"
-                )->execute($existingStoryIds);
-            }
-        }
-
-        $database->prepare('DELETE FROM comments WHERE userUuid = :uuid')
-            ->execute([':uuid' => $existingUuid]);
-        $database->prepare('DELETE FROM sessions WHERE uuid = :uuid')
-            ->execute([':uuid' => $existingUuid]);
-        $database->prepare('DELETE FROM passwordResets WHERE uuid = :uuid')
-            ->execute([':uuid' => $existingUuid]);
-        $database->prepare('DELETE FROM profiles WHERE uuid = :uuid')
-            ->execute([':uuid' => $existingUuid]);
-        $database->prepare(
-            'DELETE FROM chapters
-             WHERE storyId IN (SELECT storyId FROM stories WHERE createdBy = :uuid)'
-        )->execute([':uuid' => $existingUuid]);
-        $database->prepare('DELETE FROM stories WHERE createdBy = :uuid')
-            ->execute([':uuid' => $existingUuid]);
-        $database->prepare('DELETE FROM users WHERE uuid = :uuid')
-            ->execute([':uuid' => $existingUuid]);
-    }
-
-    $stage = 'creating the Sprint 3 tester user and profile';
-    $uuidBytes = random_bytes(16);
-    $uuidBytes[6] = chr((ord($uuidBytes[6]) & 0x0f) | 0x40);
-    $uuidBytes[8] = chr((ord($uuidBytes[8]) & 0x3f) | 0x80);
-    $uuid = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($uuidBytes), 4));
-
-    $passwordHash = password_hash(SPRINT_3_PASSWORD, PASSWORD_DEFAULT);
-    if ($passwordHash === false) {
-        throw new RuntimeException('Unable to hash test user password');
-    }
-
-    $database->prepare(
-        'INSERT INTO users (uuid, email, username, password, firstName, lastName)
-         VALUES (:uuid, :email, :username, :password, :firstName, :lastName)'
-    )->execute([
-        ':uuid' => $uuid,
-        ':email' => SPRINT_3_EMAIL,
-        ':username' => SPRINT_3_USERNAME,
-        ':password' => $passwordHash,
-        ':firstName' => 'Katherine',
-        ':lastName' => 'di Altavilla',
-    ]);
-
-    $database->prepare(
-        'INSERT INTO profiles (uuid, description) VALUES (:uuid, :description)'
-    )->execute([
-        ':uuid' => $uuid,
-        ':description' => 'Sprint 3 test account.',
-    ]);
+    $stage = 'creating stories';
+    createStory($database, $nicholeUuid, 'The Tragedy of the Clinics', 'The story begins.');
 
     $stage = 'committing the transaction';
     $database->commit();
-    sendTextResponse(['success : true']);
+    sendTextResponse(['success' => true]);
 } catch (Throwable $exception) {
-    if (isset($database) && $database->inTransaction()) {
-        $database->rollBack();
-    }
-
-    sendTextResponse(['success : false', 'error : ' . $stage]);
+    if (isset($database) && $database->inTransaction()) { $database->rollBack(); }
+    sendTextResponse(['success' => false, 'error' => $stage]);
 }

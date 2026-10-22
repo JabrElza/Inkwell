@@ -63,8 +63,16 @@ export default function App() {
               </AuthOnlyRoute>
             )}
           />
-                    <Route
+          <Route
             path="/profile"
+            element={(
+              <AuthOnlyRoute>
+                <Profile />
+              </AuthOnlyRoute>
+            )}
+          />
+          <Route
+            path="/profile/:username"
             element={(
               <AuthOnlyRoute>
                 <Profile />
@@ -113,4 +121,3 @@ export default function App() {
     </AuthProvider>
   )
 }
-
