@@ -49,8 +49,12 @@ async function request(url, options = {}) {
   return data;
 }
 
+const TEXT_COLORS = [['Black', '#111827'], ['Red', '#dc2626'], ['Blue', '#2563eb'], ['Green', '#15803d'], ['Purple', '#7e22ce']];
+const HIGHLIGHT_COLORS = [['Yellow', '#fde047'], ['Green', '#bbf7d0'], ['Pink', '#fbcfe8'], ['Blue', '#bfdbfe'], ['None', 'transparent']];
+const FONT_OPTIONS = [['Arial', 'Arial'], ['Georgia', 'Georgia'], ['Courier', 'Courier New'], ['Times', 'Times New Roman']];
+
 const TOOLBAR_ACTIONS = [
-  ['H1', 'block', 'h1'], ['H2', 'block', 'h2'], ['B', 'format', 'bold'], ['I', 'format', 'italic'], ['U', 'format', 'underline'],
+  ['H1', 'block', 'h1'], ['H2', 'block', 'h2'], ['B', 'format', 'bold'], ['I', 'format', 'italic'], ['U', 'format', 'underline'], ['S̶', 'format', 'strikeThrough'],
   ['—', 'format', 'insertHorizontalRule'], ['❝', 'block', 'blockquote'], ['•', 'format', 'insertUnorderedList'], ['1.', 'format', 'insertOrderedList'],
 ];
 
@@ -74,6 +78,7 @@ export default function Editor() {
   const [showPreview, setShowPreview] = useState(false);
   const [tagError, setTagError] = useState('');
   const [tagMenuOpen, setTagMenuOpen] = useState(false);
+  const [formatMenu, setFormatMenu] = useState(null);
 
   const editorRef = useRef(null);
   const tagMenuRef = useRef(null);
@@ -526,6 +531,16 @@ export default function Editor() {
               <input type="text" value={activeChapter?.title ?? ''} disabled={!activeChapter} onChange={event => updateActiveChapter({ title: event.target.value })} placeholder="Chapter title" className="w-full px-4 py-3 rounded-xl text-base font-semibold outline-none disabled:opacity-50" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)', fontFamily: 'Fraunces, serif' }} />
               {!showPreview && <div className="flex items-center gap-1 px-3 py-2 rounded-xl flex-wrap" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
                 {TOOLBAR_ACTIONS.map(([label, type, arg]) => <button key={label} onMouseDown={event => { event.preventDefault(); if (type === 'block') toggleBlockFormat(arg); else applyFormat(arg); }} className="px-2.5 py-1 rounded-lg text-xs" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{label}</button>)}
+                {[["Text Color", "color"], ["Highlight", "highlight"], ["Font", "font"]].map(([label, menu]) => (
+                  <div key={menu} className="relative">
+                    <button type="button" aria-label={label} aria-expanded={formatMenu === menu} onMouseDown={event => event.preventDefault()} onClick={() => setFormatMenu(current => current === menu ? null : menu)} className="px-2.5 py-1 rounded-lg text-xs" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{label} ▾</button>
+                    {formatMenu === menu && <div className="absolute top-full left-0 z-30 mt-1 p-2 rounded-lg shadow-lg flex flex-wrap gap-1 min-w-36 max-w-56" style={{ background: 'var(--background)', border: '1px solid var(--border)' }}>
+                      {(menu === 'color' ? TEXT_COLORS : menu === 'highlight' ? HIGHLIGHT_COLORS : FONT_OPTIONS).map(([name, value]) => (
+                        <button key={name} type="button" title={name} aria-label={`${label}: ${name}`} onMouseDown={event => { event.preventDefault(); applyFormat(menu === 'color' ? 'foreColor' : menu === 'highlight' ? 'hiliteColor' : 'fontName', value); setFormatMenu(null); }} className="rounded px-2 py-1 text-xs border" style={{ borderColor: 'var(--border)', background: menu === 'highlight' && value !== 'transparent' ? value : 'var(--card)', color: menu === 'color' ? value : 'var(--foreground)', fontFamily: menu === 'font' ? value : undefined }}>{menu === 'font' ? name : menu === 'color' ? `● ${name}` : name}</button>
+                      ))}
+                    </div>}
+                  </div>
+                ))}
               </div>}
               {showPreview ? <div className="rounded-2xl p-5 min-h-96" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}><h2 className="text-lg font-semibold mb-4" style={{ fontFamily: 'Fraunces, serif' }}>{activeChapter?.title}</h2><div className="text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: activeChapter?.content ?? '' }} /></div> :
                 <div key={activeChapterId} contentEditable suppressContentEditableWarning ref={editorRef} onInput={syncEditorContent} className="w-full rounded-2xl p-5 text-sm outline-none min-h-96 [&:empty:before]:content-['Start_writing_your_chapter…'] [&:empty:before]:text-muted-foreground [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-semibold [&_blockquote]:border-l-4 [&_blockquote]:pl-4 [&_blockquote]:italic [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6" style={{ background: 'var(--card)', border: '1.5px solid var(--border)', color: 'var(--foreground)', lineHeight: 1.8, fontFamily: 'Outfit, sans-serif' }} />}
