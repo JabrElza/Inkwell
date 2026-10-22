@@ -4,58 +4,87 @@ declare(strict_types=1);
 require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Auth.php';
 
-header('Content-Type: application/json');
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+
+function sendProfileResponse(array $data, int $status = 200): void
+{
+    http_response_code($status);
+    echo json_encode($data);
+    exit;
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
+    header('Allow: GET');
+    sendProfileResponse(['success' => false, 'error' => 'Method not allowed'], 405);
+}
 
 try {
     $database = getDatabaseConnection();
 
     $user = findSessionUser($database, getSessionToken());
-
     if ($user === null) {
-        echo json_encode([
-            'success' => false,
-        ]);
-        exit;
+        sendProfileResponse(['success' => false, 'error' => 'Not signed in'], 401);
     }
 
-    // findSessionUser doesn't return email, so fetch it separately here
-    // rather than modifying the shared Auth.php used by other completed tasks.
-    $statement = $database->prepare(
-        'SELECT email FROM users WHERE uuid = :uuid'
-    );
-    $statement->execute([':uuid' => $user['uuid']]);
-    $userRow = $statement->fetch();
-    $email = $userRow['email'] ?? '';
+    $requestedUsername = $_GET['username'] ?? null;
+    if ($requestedUsername !== null && (!is_string($requestedUsername) || trim($requestedUsername) === '')) {
+        sendProfileResponse(['success' => false, 'error' => 'Username is required'], 400);
+    }
+
+    if ($requestedUsername === null) {
+        $profileUser = $user;
+    } else {
+        $statement = $database->prepare(
+            'SELECT uuid, username FROM users WHERE username = :username LIMIT 1'
+        );
+        $statement->execute([':username' => trim($requestedUsername)]);
+        $profileUser = $statement->fetch();
+
+        if ($profileUser === false) {
+            sendProfileResponse(['success' => false, 'error' => 'Profile not found'], 404);
+        }
+    }
 
     $statement = $database->prepare(
-        'SELECT description FROM profiles WHERE uuid = :uuid'
+        'SELECT users.email, profiles.description
+         FROM users
+         LEFT JOIN profiles ON profiles.uuid = users.uuid
+         WHERE users.uuid = :uuid
+         LIMIT 1'
     );
-    $statement->execute([':uuid' => $user['uuid']]);
-    $profile = $statement->fetch();
+    $statement->execute([':uuid' => $profileUser['uuid']]);
+    $profileDetails = $statement->fetch();
 
-    $description = $profile['description'] ?? '';
+    if ($profileDetails === false) {
+        sendProfileResponse(['success' => false, 'error' => 'Profile not found'], 404);
+    }
 
     $statement = $database->prepare(
-        'SELECT storyTitle FROM stories WHERE createdBy = :uuid'
+        "SELECT storyId, storyTitle
+         FROM stories
+         WHERE createdBy = :uuid AND status = 'published'
+         ORDER BY storyId"
     );
-    $statement->execute([':uuid' => $user['uuid']]);
+    $statement->execute([':uuid' => $profileUser['uuid']]);
     $stories = $statement->fetchAll();
 
     $storiesAuthored = array_map(
-        fn($row) => $row['storyTitle'],
+        static fn(array $row): array => [
+            'storyId' => (int)$row['storyId'],
+            'storyTitle' => $row['storyTitle'],
+        ],
         $stories
     );
 
-    echo json_encode([
+    sendProfileResponse([
         'success' => true,
-        'username' => $user['username'],
-        'email' => $email,
-        'description' => $description,
+        'username' => $profileUser['username'],
+        'email' => $profileDetails['email'],
+        'description' => $profileDetails['description'] ?? '',
         'stories_authored' => $storiesAuthored,
     ]);
 } catch (Throwable $exception) {
     error_log('Profile error: ' . $exception->getMessage());
-    echo json_encode([
-        'success' => false,
-    ]);
+    sendProfileResponse(['success' => false, 'error' => 'Unable to retrieve profile'], 500);
 }

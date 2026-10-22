@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { fetchResetTokenState, resetPassword } from '../lib/api.js'
 import AuthShell, { BackToSignIn, FieldError, Spinner } from '../components/AuthShell.jsx'
@@ -8,8 +8,10 @@ import { inputClass, submitClass } from '../components/authFormStyles.js'
 
 function validatePassword(password) {
   if (!password) return { level: 'warning', message: 'Please enter a password' }
-  if (password.length < 8) return { level: 'danger', message: 'Please enter a password at least 8 characters long' }
-  if (password.length >= 255) return { level: 'danger', message: 'Please enter a password shorter than 255 characters' }
+  // Spread counts code points, so emoji count as one character like they do for users.
+  const length = [...password].length
+  if (length < 8) return { level: 'danger', message: 'Please enter a password at least 8 characters long' }
+  if (length >= 255) return { level: 'danger', message: 'Please enter a password shorter than 255 characters' }
   return null
 }
 
@@ -28,6 +30,8 @@ export default function ResetPassword() {
   const [submitting, setSubmitting] = useState(false)
   const [done, setDone] = useState(false)
 
+  const expiredHeadingRef = useRef(null)
+
   useEffect(() => {
     let cancelled = false
     fetchResetTokenState()
@@ -35,6 +39,11 @@ export default function ResetPassword() {
       .catch(() => { if (!cancelled) setTokenState('none') })
     return () => { cancelled = true }
   }, [])
+
+  // The form (and its focused control) is replaced by the expired notice, so move focus to it.
+  useEffect(() => {
+    if (tokenState === 'invalid') expiredHeadingRef.current?.focus()
+  }, [tokenState])
 
   const passwordError = validatePassword(password)
   const confirmError = validateConfirm(password, confirmPassword)
@@ -76,12 +85,18 @@ export default function ResetPassword() {
       quote="A fresh chapter starts with a secure account."
       blurb="Choose a new password and get back to the stories waiting for you."
     >
+      <p className="sr-only" role="status" aria-live="polite">
+        {done ? 'Password updated. Redirecting to sign in.' : submitting ? 'Resetting password…' : ''}
+      </p>
       {tokenState === 'invalid' ? (
         <div className="space-y-6">
-          <h1 className="text-3xl font-semibold">Link expired</h1>
+          <h1 ref={expiredHeadingRef} tabIndex={-1} className="text-3xl font-semibold outline-none">Link expired</h1>
           <p className="text-muted-foreground">
             This token has either expired or been used already. Try sending another request to reset your password.
           </p>
+                      <p className="text-sm text-muted-foreground">
+                        Tip: open the emailed link in the same browser you used to request it, and use it within 15 minutes of opening it.
+                      </p>
           <button
             type="button"
             onClick={() => navigate('/forgot-password')}
@@ -115,7 +130,7 @@ export default function ResetPassword() {
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="••••••••"
                 autoComplete="new-password"
-                aria-invalid={Boolean(passwordError)}
+                aria-invalid={Boolean(shownPasswordError)}
                 aria-describedby={shownPasswordError ? 'reset-password-error' : undefined}
                 className={inputClass(shownPasswordError)}
               />
@@ -133,7 +148,7 @@ export default function ResetPassword() {
                 onChange={(event) => setConfirmPassword(event.target.value)}
                 placeholder="••••••••"
                 autoComplete="new-password"
-                aria-invalid={Boolean(confirmError)}
+                aria-invalid={Boolean(shownConfirmError)}
                 aria-describedby={shownConfirmError ? 'confirm-password-error' : undefined}
                 className={inputClass(shownConfirmError)}
               />
@@ -142,7 +157,7 @@ export default function ResetPassword() {
 
             <button
               type="submit"
-              disabled={Boolean(passwordError || confirmError) || submitting || done}
+              aria-disabled={Boolean(passwordError || confirmError) || submitting || done}
               className={submitClass}
             >
               {submitting && !done && <Spinner />}

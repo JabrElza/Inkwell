@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Auth.php';
+require_once __DIR__ . '/Genre.php';
 
 header('Content-Type: application/json');
 
@@ -19,7 +20,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
 try {
     $database = getDatabaseConnection();
 
-    // Identify the logged-in user.
     $user = findSessionUser($database, getSessionToken());
 
     if ($user === null) {
@@ -31,7 +31,6 @@ try {
         exit;
     }
 
-    // Read JSON request body.
     $input = json_decode(file_get_contents('php://input'), true);
 
     if (!is_array($input)) {
@@ -58,16 +57,11 @@ try {
         exit;
     }
 
-    // Require the complete story state.
     if (
         !array_key_exists('storyTitle', $input) ||
-        !array_key_exists('genre', $input) ||
+        (!array_key_exists('genre', $input) && !array_key_exists('genres', $input)) ||
         !array_key_exists('storyStatus', $input) ||
         !is_string($input['storyTitle']) ||
-        (
-            $input['genre'] !== null &&
-            !is_string($input['genre'])
-        ) ||
         !is_string($input['storyStatus'])
     ) {
         http_response_code(400);
@@ -79,10 +73,9 @@ try {
     }
 
     $storyTitle = trim($input['storyTitle']);
-    $genre = $input['genre'];
+    $genres = parseStoryGenres($input);
     $storyStatus = $input['storyStatus'];
 
-    // Validate story title.
     if ($storyTitle === '') {
         http_response_code(400);
         echo json_encode([
@@ -92,21 +85,15 @@ try {
         exit;
     }
 
-    // Validate genre.
-    if ($genre !== null) {
-        $genre = trim($genre);
-
-        if ($genre === '' || strlen($genre) > 50) {
-            http_response_code(400);
-            echo json_encode([
-                'success' => false,
-                'error' => 'Invalid story genre',
-            ]);
-            exit;
-        }
+    if ($genres === null) {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'error' => 'Invalid story genre',
+        ]);
+        exit;
     }
 
-    // Validate publication status.
     if (!in_array($storyStatus, ['draft', 'published'], true)) {
         http_response_code(400);
         echo json_encode([
@@ -116,7 +103,6 @@ try {
         exit;
     }
 
-    // Find the story and verify ownership.
     $statement = $database->prepare(
         'SELECT storyId, createdBy
          FROM stories
@@ -138,7 +124,6 @@ try {
         exit;
     }
 
-    // Only the story's author may update it.
     if ($story['createdBy'] !== $user['uuid']) {
         http_response_code(403);
         echo json_encode([
@@ -147,31 +132,30 @@ try {
         ]);
         exit;
     }
-// A published story must have at least one published chapter.
-if ($storyStatus === 'published') {
-    $statement = $database->prepare(
-        "SELECT COUNT(*)
-         FROM chapters
-         WHERE storyId = :storyId
-           AND status = 'published'"
-    );
 
-    $statement->execute([
-        ':storyId' => $storyId,
-    ]);
+    if ($storyStatus === 'published') {
+        $statement = $database->prepare(
+            "SELECT COUNT(*)
+             FROM chapters
+             WHERE storyId = :storyId
+               AND status = 'published'"
+        );
 
-    $publishedChapterCount = (int)$statement->fetchColumn();
-
-    if ($publishedChapterCount === 0) {
-        http_response_code(400);
-        echo json_encode([
-            'success' => false,
-            'error' => 'A story must have at least one published chapter before it can be published',
+        $statement->execute([
+            ':storyId' => $storyId,
         ]);
-        exit;
+
+        if ((int)$statement->fetchColumn() === 0) {
+            http_response_code(400);
+            echo json_encode([
+                'success' => false,
+                'error' => 'A story must have at least one published chapter before it can be published',
+            ]);
+            exit;
+        }
     }
-}
-    // Update story metadata and publication status.
+
+    $database->beginTransaction();
     $statement = $database->prepare(
         'UPDATE stories
          SET storyTitle = :storyTitle,
@@ -182,23 +166,27 @@ if ($storyStatus === 'published') {
 
     $statement->execute([
         ':storyTitle' => $storyTitle,
-        ':genre' => $genre,
+        ':genre' => $genres[0] ?? null,
         ':status' => $storyStatus,
         ':storyId' => $storyId,
     ]);
+    replaceStoryGenres($database, $storyId, $genres);
+    $database->commit();
 
-    // Return the updated story state.
     echo json_encode([
         'success' => true,
         'story' => [
             'storyId' => (int)$story['storyId'],
             'storyTitle' => $storyTitle,
-            'genre' => $genre,
+            'genre' => $genres[0] ?? null,
+            'genres' => $genres,
             'status' => $storyStatus,
         ],
     ]);
-
 } catch (Throwable $exception) {
+    if (isset($database) && $database->inTransaction()) {
+        $database->rollBack();
+    }
     error_log('Update story error: ' . $exception->getMessage());
 
     http_response_code(500);

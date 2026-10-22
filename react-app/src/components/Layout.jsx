@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
+import { logout } from '../lib/api.js'
 import FlashMessage from './FlashMessage.jsx'
 
 const NAV_LINKS = [
@@ -12,7 +13,10 @@ const NAV_LINKS = [
 ]
 
 export default function Layout() {
-  const { loading, guest } = useAuth()
+  const { loading, guest, refresh } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [loggingOut, setLoggingOut] = useState(false)
   const [theme, setTheme] = useState(() => {
     try {
       return localStorage.getItem('inkwell-theme') === 'dark' ? 'dark' : 'light'
@@ -29,6 +33,26 @@ export default function Layout() {
       // Browsers can disable local storage; the current page still changes theme.
     }
   }, [theme])
+
+  async function handleLogout() {
+    if (loggingOut) return
+
+    setLoggingOut(true)
+    const resultPromise = logout().catch(() => ({ success: false }))
+    const [result] = await Promise.all([
+      resultPromise,
+      new Promise((resolve) => setTimeout(resolve, 1000)),
+    ])
+    setLoggingOut(false)
+
+    if (result.success) {
+      await refresh()
+      navigate('/', { replace: true })
+      return
+    }
+
+    navigate(location.pathname, { state: { flash: 'Error: could not log you out', flashType: 'error' } })
+  }
 
   return (
     <div className="flex-1 flex flex-col">
@@ -53,27 +77,52 @@ export default function Layout() {
               </NavLink>
             ))}
           </nav>
-          <button
-            type="button"
-            onClick={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
-            aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-            className="ml-auto rounded-md border border-border p-2 text-foreground hover:bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            {theme === 'light' ? (
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" />
-              </svg>
-            ) : (
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-              </svg>
-            )}
-          </button>
+          <div className="ml-auto flex shrink-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
+              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              className="rounded-md border border-border p-2 text-foreground hover:bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              {theme === 'light' ? (
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z" />
+                </svg>
+              ) : (
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+                </svg>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:brightness-95 active:brightness-75 disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              Logout
+            </button>
+          </div>
         </header>
       )}
       <main className="flex-1 flex flex-col">
         <Outlet />
       </main>
+      {loggingOut && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 px-4" role="presentation">
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex min-w-64 flex-col items-center gap-4 rounded-xl bg-background px-8 py-6 text-center shadow-xl"
+          >
+            <span className="font-medium">Logging you out</span>
+            <span
+              aria-label="Loading"
+              className="aha-spinner h-8 w-8 rounded-full border-4 border-border border-t-primary"
+            />
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -44,6 +44,25 @@ export async function signIn(email, password) {
   }
 }
 
+export async function logout() {
+  const response = await fetch('backend/Logout.php', {
+    method: 'POST',
+    credentials: 'include',
+    cache: 'no-store',
+  })
+  const text = await response.text()
+  let data
+  try {
+    data = JSON.parse(text)
+  } catch {
+    data = parseTextResponse(text)
+  }
+
+  return {
+    success: response.ok && data.success === true,
+  }
+}
+
 // backend/SignUp.php expects a POST with the Sign Up form fields.
 export async function signUp(
   firstName,

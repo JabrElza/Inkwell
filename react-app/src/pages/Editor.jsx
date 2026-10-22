@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { requiredTagOptions, tagName } from '../lib/tagRepository.js';
 
 const createTemporaryChapter = chapterNum => ({
@@ -23,13 +23,9 @@ const chapterFromApi = chapter => ({
 const storyFromApi = story => ({
   id: story.storyId ?? story.id,
   title: story.storyTitle ?? story.title ?? '',
-  genre: story.genre ?? null,
+  genres: Array.isArray(story.genres) ? story.genres : (story.genre ? [story.genre] : []),
   status: story.status ?? 'draft',
 });
-
-const tagForGenre = genre => requiredTagOptions.find(option =>
-  option.name === genre || (option.id === 'sci_fi' && genre === 'Sci-Fi')
-)?.id;
 
 function errorMessage(data, fallback) {
   return data?.error || data?.message || fallback;
@@ -53,15 +49,19 @@ async function request(url, options = {}) {
   return data;
 }
 
+const TOOLBAR_ACTIONS = [
+  ['H1', 'block', 'h1'], ['H2', 'block', 'h2'], ['B', 'format', 'bold'], ['I', 'format', 'italic'], ['U', 'format', 'underline'],
+  ['—', 'format', 'insertHorizontalRule'], ['❝', 'block', 'blockquote'], ['•', 'format', 'insertUnorderedList'], ['1.', 'format', 'insertOrderedList'],
+];
+
 export default function Editor() {
   const [searchParams] = useSearchParams();
-  const location = useLocation();
   const navigate = useNavigate();
   const initialStoryId = searchParams.get('storyId');
 
   const [storyId, setStoryId] = useState(initialStoryId);
   const [title, setTitle] = useState('');
-  const [genre, setGenre] = useState('Fantasy');
+  const [genres, setGenres] = useState([]);
   const [storyStatus, setStoryStatus] = useState('draft');
   const [chapters, setChapters] = useState([]);
   const [activeChapterId, setActiveChapterId] = useState(null);
@@ -122,7 +122,7 @@ export default function Editor() {
         if (!cancelled) {
           setStoryId(null);
           setTitle('');
-          setGenre('Fantasy');
+          setGenres([]);
           setStoryStatus('draft');
           setChapters([firstChapter]);
           setActiveChapterId(firstChapter.id);
@@ -152,7 +152,7 @@ export default function Editor() {
 
         setStoryId(story.id);
         setTitle(story.title);
-        setGenre(story.genre);
+        setGenres(story.genres);
         setStoryStatus(story.status);
         setChapters(loadedChapters);
         setActiveChapterId(loadedChapters[0]?.id ?? null);
@@ -197,18 +197,19 @@ export default function Editor() {
   }, [publishSuccess]);
 
   const chooseTag = (tagId) => {
-    if (tagForGenre(genre) === tagId) {
+    const name = tagName(tagId);
+    if (genres.includes(name)) {
       setTagError('This story is already tagged.');
       return;
     }
-    setGenre(tagName(tagId));
+    setGenres(previous => [...previous, name]);
     setTagError('');
     setTagMenuOpen(false);
     markDirty();
   };
 
-  const deleteTag = () => {
-    setGenre(null);
+  const deleteTag = (name) => {
+    setGenres(previous => previous.filter(genre => genre !== name));
     setTagError('');
     markDirty();
   };
@@ -218,7 +219,7 @@ export default function Editor() {
 
     const data = await request('backend/CreateStory.php', {
       method: 'POST',
-      body: JSON.stringify({ storyTitle: title.trim(), genre }),
+      body: JSON.stringify({ storyTitle: title.trim(), genres }),
     });
     const created = storyFromApi(data.story ?? data);
     const createdStoryId = created.id ?? data.storyId;
@@ -321,7 +322,7 @@ export default function Editor() {
         body: JSON.stringify({
           storyId: savedStoryId,
           storyTitle,
-          genre,
+          genres,
           // Normal saves preserve story visibility. Only the visibility
           // control below is allowed to change this value.
           storyStatus,
@@ -360,7 +361,7 @@ export default function Editor() {
     if (!initializedRef.current || saveStatus !== 'unsaved') return undefined;
     const timer = window.setTimeout(() => persist(), 2000);
     return () => window.clearTimeout(timer);
-  }, [title, genre, chapters, saveStatus, storyStatus]); // Every meaningful story/chapter edit resets the 2-second debounce.
+  }, [title, genres, chapters, saveStatus, storyStatus]); // Every meaningful story/chapter edit resets the 2-second debounce.
 
   const updateActiveChapter = changes => {
     setChapters(previous =>
@@ -426,7 +427,7 @@ export default function Editor() {
         body: JSON.stringify({
           storyId,
           storyTitle: title.trim(),
-          genre,
+          genres,
           storyStatus: nextStatus,
         }),
       });
@@ -461,28 +462,39 @@ export default function Editor() {
           </div>
         </header>
 
-        {saveError && <div className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--card)', border: '1px solid #ef4444', color: '#ef4444' }}>{saveError}</div>}
-        {publishSuccess && <div role="status" className="rounded-lg border px-4 py-2 text-sm font-medium" style={{ background: 'color-mix(in srgb, #22c55e 16%, var(--background))', borderColor: '#22c55e', color: 'var(--foreground)' }}>
+        {saveError && <div className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--card)', border: '1px solid var(--danger)', color: 'var(--danger)' }}>{saveError}</div>}
+        {publishSuccess && <div role="status" className="rounded-lg border px-4 py-2 text-sm font-medium" style={{ background: 'color-mix(in srgb, var(--success) 16%, var(--background))', borderColor: 'var(--success)', color: 'var(--foreground)' }}>
           Published!
         </div>}
-        {loadError && <div className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--card)', border: '1px solid #ef4444', color: '#ef4444' }}>{loadError}</div>}
+        {loadError && <div className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--card)', border: '1px solid var(--danger)', color: 'var(--danger)' }}>{loadError}</div>}
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
           <aside className="lg:col-span-1 space-y-4">
             <section className="rounded-2xl p-4 space-y-3" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
               <p className="text-xs font-semibold" style={{ color: 'var(--muted-foreground)' }}>Story Details</p>
               <input value={title} onChange={event => { setTitle(event.target.value); markDirty(); }} placeholder="Story title" className="w-full px-3 py-2 rounded-xl text-sm outline-none font-medium" style={{ background: 'var(--background)', border: '1px solid var(--border)', color: 'var(--foreground)' }} />
-              <select value={genre} onChange={event => { setGenre(event.target.value); markDirty(); }} className="w-full px-3 py-2 rounded-xl text-xs outline-none" style={{ background: 'var(--background)', border: '1px solid var(--border)', color: 'var(--foreground)' }}>
-              {requiredTagOptions.map(option => (
-                <option key={option.id} value={option.name}>
-                  {option.name}
-                </option>
-              ))}
-              </select>
+              <div className="relative" ref={tagMenuRef}>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-semibold">Tags:</span>
+                  {genres.map(name => (
+                    <span key={name} className="inline-flex items-center gap-2 rounded-md bg-secondary px-2 py-1 font-medium text-secondary-foreground">
+                      {name}
+                      <button type="button" onClick={() => deleteTag(name)} aria-label={`Remove ${name} tag`} className="text-danger">×</button>
+                    </span>
+                  ))}
+                  <button type="button" onClick={() => { setTagMenuOpen(open => !open); setTagError(''); }} aria-expanded={tagMenuOpen} className="rounded-md border border-border px-2 py-1">+ Add Tag</button>
+                </div>
+                {tagMenuOpen && <div className="absolute z-10 mt-2 max-h-48 w-48 overflow-y-auto rounded-md border border-border bg-card shadow-sm">
+                  {requiredTagOptions.map(option => (
+                    <button key={option.id} type="button" onClick={() => chooseTag(option.id)} className={`block w-full px-3 py-2 text-left text-xs hover:bg-muted ${genres.includes(option.name) ? 'opacity-50' : ''}`}>{option.name}</button>
+                  ))}
+                </div>}
+                {tagError && <p role="alert" className="mt-2 text-xs text-danger">{tagError}</p>}
+              </div>
               <div className="rounded-xl p-3 space-y-2" style={{ background: 'var(--background)', border: '1px solid var(--border)' }}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold" style={{ color: 'var(--foreground)' }}>Visibility</span>
-                  <span className="rounded-full px-2 py-1 text-[10px] font-semibold uppercase" style={{ background: storyStatus === 'published' ? '#DCFCE7' : 'var(--surface-yellow)', color: storyStatus === 'published' ? '#166534' : 'var(--foreground)' }}>
+                  <span className="rounded-full px-2 py-1 text-[10px] font-semibold uppercase" style={{ background: storyStatus === 'published' ? 'var(--success-bg)' : 'var(--surface-yellow)', color: storyStatus === 'published' ? 'var(--success)' : 'var(--foreground)' }}>
                     {storyStatus}
                   </span>
                 </div>
@@ -513,12 +525,10 @@ export default function Editor() {
             {!activeChapter && !loading ? <div className="rounded-2xl p-5 text-sm" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--muted-foreground)' }}>Add a chapter to begin writing.</div> : <>
               <input type="text" value={activeChapter?.title ?? ''} disabled={!activeChapter} onChange={event => updateActiveChapter({ title: event.target.value })} placeholder="Chapter title" className="w-full px-4 py-3 rounded-xl text-base font-semibold outline-none disabled:opacity-50" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)', fontFamily: 'Fraunces, serif' }} />
               {!showPreview && <div className="flex items-center gap-1 px-3 py-2 rounded-xl flex-wrap" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
-                {[
-                  ['H1', () => toggleBlockFormat('h1')], ['H2', () => toggleBlockFormat('h2')], ['B', () => applyFormat('bold')], ['I', () => applyFormat('italic')], ['U', () => applyFormat('underline')], ['—', () => applyFormat('insertHorizontalRule')], ['❝', () => toggleBlockFormat('blockquote')], ['•', () => applyFormat('insertUnorderedList')], ['1.', () => applyFormat('insertOrderedList')],
-                ].map(([label, action]) => <button key={label} onMouseDown={event => { event.preventDefault(); action(); }} className="px-2.5 py-1 rounded-lg text-xs" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{label}</button>)}
+                {TOOLBAR_ACTIONS.map(([label, type, arg]) => <button key={label} onMouseDown={event => { event.preventDefault(); if (type === 'block') toggleBlockFormat(arg); else applyFormat(arg); }} className="px-2.5 py-1 rounded-lg text-xs" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{label}</button>)}
               </div>}
               {showPreview ? <div className="rounded-2xl p-5 min-h-96" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}><h2 className="text-lg font-semibold mb-4" style={{ fontFamily: 'Fraunces, serif' }}>{activeChapter?.title}</h2><div className="text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: activeChapter?.content ?? '' }} /></div> :
-                <div key={activeChapterId} contentEditable suppressContentEditableWarning ref={editorRef} onInput={syncEditorContent} className="w-full rounded-2xl p-5 text-sm outline-none min-h-96 [&:empty:before]:content-['Start_writing_your_chapter…'] [&:empty:before]:text-gray-400 [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-semibold [&_blockquote]:border-l-4 [&_blockquote]:pl-4 [&_blockquote]:italic [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6" style={{ background: 'var(--card)', border: '1.5px solid var(--border)', color: 'var(--foreground)', lineHeight: 1.8, fontFamily: 'Outfit, sans-serif' }} />}
+                <div key={activeChapterId} contentEditable suppressContentEditableWarning ref={editorRef} onInput={syncEditorContent} className="w-full rounded-2xl p-5 text-sm outline-none min-h-96 [&:empty:before]:content-['Start_writing_your_chapter…'] [&:empty:before]:text-muted-foreground [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-semibold [&_blockquote]:border-l-4 [&_blockquote]:pl-4 [&_blockquote]:italic [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6" style={{ background: 'var(--card)', border: '1.5px solid var(--border)', color: 'var(--foreground)', lineHeight: 1.8, fontFamily: 'Outfit, sans-serif' }} />}
               <div className="flex justify-between text-xs" style={{ color: 'var(--muted-foreground)' }}><span>{wordCount} words</span><span>{getPlainText(activeChapter?.content).length} characters</span></div>
             </>}
           </main>

@@ -50,7 +50,7 @@ try {
         $body = "Hello {$user['username']},\n\n"
             . "It seems you made a request to change your password because you forgot your old one! "
             . "No worries. If you are the one who sent that request, then click on this link "
-            . "(or paste it into your URL bar and hit enter) and just type your new password - {$link}\n\n"
+            . "(or paste it into your URL bar and hit enter) and just type your new password -\n{$link}\n\n"
             . "This link will expire about 24 hours after you've received it. If you did not send us "
             . "a reset request, then contact us as there may have been an issue. Either way, thanks for "
             . "using our app!\n\n"

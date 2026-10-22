@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react'
 import { getProfile, updateProfile } from '../lib/profileRepository.js'
+import { Link, Navigate, useParams } from 'react-router-dom'
+import { useAuth } from '../context/useAuth.js'
 
 export default function Profile() {
+  const { username: requestedUsername } = useParams()
+  const { username: signedInUsername } = useAuth()
+  const isOwnProfile = !requestedUsername
+    || requestedUsername.toLocaleLowerCase() === signedInUsername?.toLocaleLowerCase()
   const [status, setStatus] = useState('loading')
   const [profile, setProfile] = useState(null)
   const [description, setDescription] = useState('')
@@ -16,11 +22,15 @@ export default function Profile() {
     async function loadProfile() {
       setStatus('loading')
       try {
-        const result = await getProfile()
+        const result = await getProfile(isOwnProfile ? undefined : requestedUsername)
         if (!active) return
+        if (result === null) {
+          setStatus('not-found')
+          return
+        }
         setProfile(result)
         setDescription(result.description ?? '')
-        setEmail(result.email)
+        setEmail(result.email ?? '')
         setStatus('ready')
       } catch {
         if (active) setStatus('error')
@@ -29,7 +39,15 @@ export default function Profile() {
 
     loadProfile()
     return () => { active = false }
-  }, [])
+  }, [isOwnProfile, requestedUsername])
+
+  if (requestedUsername && isOwnProfile) {
+    return <Navigate to="/profile" replace />
+  }
+
+  if (status === 'not-found') {
+    return <Navigate to="/404" replace />
+  }
 
   function startEditing() {
     setDescription(profile.description ?? '')
@@ -67,7 +85,7 @@ export default function Profile() {
           <h1 className="text-2xl font-semibold">{profile.username}</h1>
           {!isEditing && <p className="text-sm text-muted-foreground">{profile.email}</p>}
         </div>
-        {!isEditing && (
+        {isOwnProfile && !isEditing && (
           <button
             type="button"
             onClick={startEditing}
@@ -123,7 +141,7 @@ export default function Profile() {
         <div className="space-y-2">
           <h2 className="text-sm font-semibold text-muted-foreground">Description</h2>
           <p className="text-sm">
-            {profile.description ? profile.description : 'No description yet. Click Edit Profile to add one.'}
+            {profile.description || (isOwnProfile ? 'No description yet. Click Edit Profile to add one.' : 'No description provided.')}
           </p>
         </div>
       )}
@@ -131,8 +149,17 @@ export default function Profile() {
       <div className="space-y-2">
         <h2 className="text-sm font-semibold text-muted-foreground">Stories Authored</h2>
         <ul className="list-disc pl-5 text-sm">
-          {profile.stories_authored.map((title) => (
-            <li key={title}>{title}</li>
+          {profile.stories_authored.map((story) => (
+            <li key={story.storyId}>
+              <Link
+                to={isOwnProfile
+                  ? `/editor?storyId=${encodeURIComponent(story.storyId)}`
+                  : `/story/${encodeURIComponent(story.storyId)}`}
+                className="underline"
+              >
+                {story.storyTitle}
+              </Link>
+            </li>
           ))}
         </ul>
       </div>

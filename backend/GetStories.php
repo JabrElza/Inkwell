@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/dbCredentials.php';
+require_once __DIR__ . '/Genre.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -30,6 +31,8 @@ try {
          ORDER BY stories.storyId DESC"
     );
 
+    $rows = $statement->fetchAll();
+    $genres = genresForStories($database, array_map(static fn(array $row): int => (int)$row['storyId'], $rows));
     $stories = array_map(
         static fn(array $story): array => [
             'storyId' => (int)$story['storyId'],
@@ -37,11 +40,12 @@ try {
             'author' => $story['author'],
             'description' => null,
             'genre' => $story['genre'],
+            'genres' => $genres[(int)$story['storyId']] ?? [],
             'coverUrl' => null,
             'rating' => $story['rating'] === null ? null : round((float)$story['rating'], 1),
             'chapterCount' => (int)$story['chapterCount'],
         ],
-        $statement->fetchAll()
+        $rows
     );
 
     echo json_encode(['success' => true, 'stories' => $stories]);

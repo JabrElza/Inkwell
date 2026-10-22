@@ -6,5 +6,4 @@ backend/dbCredentials.php
 /.htaccess
 /react-app/.htaccess
 /react-app/favicon.svg
-/testing/Sprint2Helper.php
-/testing/Sprint2Init.php
+/local_testing/
