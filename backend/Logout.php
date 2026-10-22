@@ -16,6 +16,7 @@ try {
 	clearSessionCookie();
 	sendTextResponse(['success : ' . ($success ? 'true' : 'false')]);
 } catch (Throwable $exception) {
+	error_log('Logout error: ' . $exception->getMessage());
 	clearSessionCookie();
 	sendTextResponse(['success : false']);
 }

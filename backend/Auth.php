@@ -41,13 +41,13 @@ function findSessionUser(PDO $database, ?string $token): ?array
 function deleteSession(PDO $database, ?string $token): bool
 {
     if ($token === null || !preg_match('/^[a-f0-9]{64}$/', $token)) {
-        return false;
+        return true;
     }
 
     $statement = $database->prepare('DELETE FROM sessions WHERE token_hash = :token_hash');
     $statement->execute([':token_hash' => hash('sha256', $token)]);
 
-    return $statement->rowCount() === 1;
+    return true;
 }
 
 function getSessionToken(): ?string
