@@ -49,3 +49,15 @@ export async function sendMessage(recipientUsername, messageText) {
 
   return data.message
 }
+
+export async function searchUsers(text) {
+  const query = new URLSearchParams({ query: text })
+  const response = await fetch(`backend/SearchUsers.php?${query}`, { credentials: 'include' })
+  const data = await readJson(response)
+
+  if (!response.ok || data.success !== true || !Array.isArray(data.users)) {
+    throw new Error(data.error || 'Unable to search users')
+  }
+
+  return data.users.map((user) => user.username)
+}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/useAuth.js'
-import { getConversations, getMessages, sendMessage } from '../lib/messageRepository.js'
+import { getConversations, getMessages, searchUsers, sendMessage } from '../lib/messageRepository.js'
 
 function formatTime(value) {
   if (!value) return ''
@@ -29,10 +29,12 @@ export default function Messages() {
   const [recipient, setRecipient] = useState('')
   const [recipientError, setRecipientError] = useState('')
   const [starting, setStarting] = useState(false)
+  const [suggestions, setSuggestions] = useState([])
 
   const recipientInputRef = useRef(null)
   const threadEndRef = useRef(null)
   const selectedRef = useRef(null)
+  const skipSearchRef = useRef(false)
 
   const loadConversations = useCallback(async () => {
     try {
@@ -67,6 +69,28 @@ export default function Messages() {
   useEffect(() => {
     selectedRef.current = selected
   }, [selected])
+
+  useEffect(() => {
+    const text = recipient.trim().replace(/^@/, '')
+    if (!modalOpen || text === '' || skipSearchRef.current) {
+      skipSearchRef.current = false
+      setSuggestions([])
+      return undefined
+    }
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      try {
+        const names = await searchUsers(text)
+        if (!cancelled) setSuggestions(names)
+      } catch {
+        if (!cancelled) setSuggestions([])
+      }
+    }, 250)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [recipient, modalOpen])
 
   useEffect(() => {
     const timer = setInterval(async () => {
@@ -108,12 +132,22 @@ export default function Messages() {
   function openModal() {
     setRecipient('')
     setRecipientError('')
+    setSuggestions([])
     setModalOpen(true)
   }
 
   function closeModal() {
     setModalOpen(false)
     setRecipientError('')
+    setSuggestions([])
+  }
+
+  function pickSuggestion(username) {
+    if (username !== recipient) skipSearchRef.current = true
+    setRecipient(username)
+    setSuggestions([])
+    setRecipientError('')
+    recipientInputRef.current?.focus()
   }
 
   async function handleStartConversation(event) {
@@ -336,10 +370,27 @@ export default function Messages() {
                 type="text"
                 value={recipient}
                 onChange={(event) => setRecipient(event.target.value)}
+                autoComplete="off"
+                aria-autocomplete="list"
                 aria-invalid={recipientError ? 'true' : undefined}
                 aria-describedby={recipientError ? 'send-to-error' : undefined}
                 className="w-full rounded-lg border border-border bg-background px-4 py-2 focus-visible:outline-2 focus-visible:outline-primary"
               />
+              {suggestions.length > 0 && (
+                <ul aria-label="Suggested users" className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-border bg-background">
+                  {suggestions.map((username) => (
+                    <li key={username}>
+                      <button
+                        type="button"
+                        onClick={() => pickSuggestion(username)}
+                        className="w-full px-4 py-2 text-left hover:bg-card focus-visible:outline-2 focus-visible:outline-primary"
+                      >
+                        {username}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {recipientError && (
                 <p id="send-to-error" role="alert" className="aha-error mt-2 text-sm text-danger">
                   {recipientError}
