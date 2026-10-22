@@ -414,7 +414,7 @@ export default function Editor() {
 
   const setActiveChapterToPublish = async () => {
     const didSave = await persist({ publishActiveChapter: true, manual: true });
-    if (didSave) window.alert('Chapter set to publish.');
+    //if (didSave) window.alert('Chapter set to publish.');
   };
 
   const setStoryVisibility = async nextStatus => {
@@ -433,7 +433,7 @@ export default function Editor() {
       });
       const updatedStory = storyFromApi(data.story ?? data);
       setStoryStatus(updatedStory.status ?? nextStatus);
-      window.alert(nextStatus === 'published' ? 'Story published successfully.' : 'Story set to draft.');
+      //window.alert(nextStatus === 'published' ? 'Story published successfully.' : 'Story set to draft.');
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Unable to update story visibility.');
     }
