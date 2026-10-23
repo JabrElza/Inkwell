@@ -57,6 +57,24 @@ const FONT_OPTIONS = [['Arial', 'Arial'], ['Georgia', 'Georgia'], ['Courier', 'C
 const COVER_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
 
+async function hasSupportedCoverSignature(file) {
+  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const ascii = (start, end) => String.fromCharCode(...bytes.slice(start, end));
+  const matchesType =
+    (file.type === 'image/jpeg' && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) ||
+    (file.type === 'image/png' && bytes.length >= 8 && bytes[0] === 0x89 && ascii(1, 4) === 'PNG' && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) ||
+    (file.type === 'image/webp' && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP');
+  if (!matchesType) return false;
+  try {
+    const image = await createImageBitmap(file);
+    const valid = image.width > 0 && image.height > 0;
+    image.close();
+    return valid;
+  } catch {
+    return false;
+  }
+}
+
 const TOOLBAR_ACTIONS = [
   ['H1', 'block', 'h1'], ['H2', 'block', 'h2'], ['B', 'format', 'bold'], ['I', 'format', 'italic'], ['U', 'format', 'underline'], ['S̶', 'format', 'strikeThrough'],
   ['—', 'format', 'insertHorizontalRule'], ['❝', 'block', 'blockquote'], ['•', 'format', 'insertUnorderedList'], ['1.', 'format', 'insertOrderedList'],
@@ -238,11 +256,11 @@ export default function Editor() {
     markDirty();
   };
 
-  const chooseCover = event => {
+  const chooseCover = async event => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    if (!COVER_IMAGE_TYPES.has(file.type)) {
+    if (!COVER_IMAGE_TYPES.has(file.type) || !(await hasSupportedCoverSignature(file))) {
       setCoverError('Unsupported file type. Choose a JPG, PNG, or WebP image.');
       return;
     }
