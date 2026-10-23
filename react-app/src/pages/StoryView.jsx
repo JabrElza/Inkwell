@@ -4,6 +4,7 @@ import { getChapter, getStory, getTableOfContents } from '../lib/storyRepository
 import placeholderCover from '../assets/story-cover-placeholder.svg'
 import { storyGenres } from '../lib/tagRepository.js'
 import CommentSection from '../components/CommentSection.jsx'
+import AnnotatedChapter from '../components/AnnotatedChapter.jsx'
 import { getStoryRating, submitStoryRating } from '../lib/ratingRepository.js'
 
 function readableBlocks(html) {
@@ -428,17 +429,7 @@ export default function StoryView() {
           ) : blocks.length === 0 ? (
             <p className="mt-5 text-muted-foreground">No chapter text available yet.</p>
           ) : (
-            <article className="reader-prose mt-5" style={{ fontSize, lineHeight: lineSpacing }} aria-label={chapter.chapterTitle || `Chapter ${chapter.chapterNum} text`}>
-              {blocks.map((block, index) => {
-                if (block.tag === 'h1' || block.tag === 'h2') {
-                  return <h3 key={index}>{block.text}</h3>
-                }
-                if (block.tag === 'blockquote') {
-                  return <blockquote key={index}>{block.text}</blockquote>
-                }
-                return <p key={index}>{block.text}</p>
-              })}
-            </article>
+          <AnnotatedChapter key={selectedChapterId} chapterId={selectedChapterId} blocks={blocks} fontSize={fontSize} lineSpacing={lineSpacing} label={chapter.chapterTitle || `Chapter ${chapter.chapterNum} text`} />
           )}
             </div>
           )}
