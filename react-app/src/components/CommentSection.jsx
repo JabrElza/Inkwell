@@ -80,7 +80,7 @@ export default function CommentSection({ storyId }) {
         {comments.map((comment) => (
           <article key={comment.commentId} className="rounded-xl border border-border bg-card p-4">
             <p className="text-sm font-semibold">{comment.username}</p>
-            <p className="mt-1 text-sm">{comment.commentText}</p>
+            <p className="mt-1 break-words text-sm">{comment.commentText}</p>
           </article>
         ))}
       </div>
