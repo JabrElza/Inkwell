@@ -51,7 +51,7 @@ try {
 
     // Retrieve the story only if it belongs to this user.
     $statement = $database->prepare(
-        'SELECT storyId, storyTitle, genre, status
+        'SELECT storyId, storyTitle, genre, status, coverUrl
          FROM stories
          WHERE storyId = :storyId
            AND createdBy = :createdBy
@@ -83,6 +83,7 @@ try {
             'genre' => $story['genre'],
             'genres' => $genres[(int)$story['storyId']] ?? [],
             'status' => $story['status'],
+            'coverUrl' => $story['coverUrl'],
         ],
     ]);
 
