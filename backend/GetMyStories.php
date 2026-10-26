@@ -38,6 +38,7 @@ try {
             s.storyTitle,
             s.genre,
             s.status,
+            s.coverUrl,
             (
                 SELECT COUNT(DISTINCT c.chapterId)
                 FROM chapters c
@@ -67,6 +68,7 @@ try {
             'genre' => $story['genre'],
             'genres' => $genres[(int)$story['storyId']] ?? [],
             'status' => $story['status'],
+            'coverUrl' => $story['coverUrl'],
             'chapterCount' => (int)$story['chapterCount'],
             'publishedChapterCount' => (int)$story['publishedChapterCount'],
         ],

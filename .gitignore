@@ -1,6 +1,7 @@
 backend/config.local.php
 backend/dbCredentials.php
 /assets/
+/uploads/
 /index.html
 /favicon.svg
 /.htaccess
