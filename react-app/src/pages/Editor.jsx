@@ -714,7 +714,27 @@ function EditorSession({ initialStoryId }) {
 
           <main className="lg:col-span-3 min-w-0 space-y-3">
             {!activeChapter && !loading ? <div className="rounded-2xl p-5 text-sm" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--muted-foreground)' }}>Add a chapter to begin writing.</div> : <>
-              <input type="text" value={activeChapter?.title ?? ''} disabled={accessRevoked || !activeChapter} onChange={event => updateActiveChapter({ title: event.target.value })} placeholder="Chapter title" className="w-full px-4 py-3 rounded-xl text-base font-semibold outline-none disabled:opacity-50" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)', fontFamily: 'Fraunces, serif' }} />
+              <div>
+  <input
+    type="text"
+    value={activeChapter?.title ?? ''}
+    disabled={accessRevoked || !activeChapter}
+    maxLength={150}
+    onChange={event => updateActiveChapter({ title: event.target.value })}
+    placeholder="Chapter title"
+    className="w-full px-4 py-3 rounded-xl text-base font-semibold outline-none disabled:opacity-50"
+    style={{
+      background: 'var(--card)',
+      border: '1px solid var(--border)',
+      color: 'var(--foreground)',
+      fontFamily: 'Fraunces, serif',
+    }}
+  />
+  <div className="flex justify-between mt-1 px-1 text-xs" style={{ color: 'var(--muted-foreground)' }}>
+    <span>Maximum 150 characters</span>
+    <span>{activeChapter?.title?.length ?? 0}/150</span>
+  </div>
+</div>
               {!showPreview && <div className="flex items-center gap-1 px-3 py-2 rounded-xl flex-wrap" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
                 {TOOLBAR_ACTIONS.map(([label, type, arg]) => <button key={label} onMouseDown={event => { event.preventDefault(); if (type === 'block') toggleBlockFormat(arg); else applyFormat(arg); }} className="px-2.5 py-1 rounded-lg text-xs" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{label}</button>)}
                 {[["Text Color", "color"], ["Highlight", "highlight"], ["Font", "font"]].map(([label, menu]) => (
@@ -739,4 +759,3 @@ function EditorSession({ initialStoryId }) {
     </div>
   );
 }
-
