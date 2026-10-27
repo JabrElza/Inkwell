@@ -35,7 +35,7 @@ export default function CollaborationPanel({storyId}) {
   useEffect(() => {
     let cancelled = false;
     setUsers([]);
-    if (!query.trim()) { setSearching(false); return; }
+    if (!query.trim() || selectedUser) { setSearching(false); return; }
     setSearching(true);
     const timer = setTimeout(() => {
       api('backend/SearchCollaborationUsers.php?query=' + encodeURIComponent(query.trim()))
@@ -46,7 +46,7 @@ export default function CollaborationPanel({storyId}) {
         .finally(() => { if (!cancelled) setSearching(false); });
     }, 300);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [query]);
+  }, [query, selectedUser]);
   async function change(user, remove) {
     if (busy || !loaded) return;
     setBusy(true); setError(''); setNotice('');
@@ -60,32 +60,80 @@ export default function CollaborationPanel({storyId}) {
     } catch(e) { setError(e.message); }
     finally { setBusy(false); }
   }
-  return <section className="rounded-2xl border border-border bg-card p-4 space-y-3">
-    <h2 className="font-semibold">Collaborators</h2>
-    {error && <p role="alert">{error}</p>}
-    {notice && <p role="status">{notice}</p>}
-    {!loaded && !error && <p>Loading collaborators…</p>}
-    {loaded && collaborators.length === 0 && <p>No collaborators yet.</p>}
-    <ul>{collaborators.map(user => <li key={user.userUuid} className="flex justify-between gap-2">
-      <span>{user.username}</span>
-      <button type="button" disabled={busy} onClick={() => change(user, true)}>Remove</button>
-    </li>)}</ul>
-    <label className="block">Add collaborator
-      <input className="block w-full border rounded p-2" value={query} maxLength={100}
-        disabled={!loaded || busy} onChange={e => {
-          setQuery(e.target.value); setSelectedUser(null); setError('');
-        }} />
-    </label>
-    {searching && <p>Searching…</p>}
-    {!searching && query.trim() && users.length === 0 && <p>No authors found.</p>}
-    <ul aria-label="Author suggestions">{users.map(user => <li key={user.userUuid}>
-      <button type="button" disabled={busy || collaborators.some(u => u.userUuid === user.userUuid)}
-        aria-pressed={selectedUser?.userUuid === user.userUuid}
-        onClick={() => setSelectedUser(user)}>{user.username}</button>
-    </li>)}</ul>
-    <button type="button" disabled={!loaded || busy || !selectedUser ||
-      collaborators.some(u => u.userUuid === selectedUser?.userUuid)}
-      onClick={() => change(selectedUser, false)}>Add collaborator</button>
-  </section>;
-}
+  function selectUser(user) {
+    setSelectedUser(user);
+    setQuery(user.username);
+    setUsers([]);
+    setSearching(false);
+    setNotice('');
+  }
 
+  return (
+    <section className="rounded-2xl p-4 space-y-3"
+      style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}>
+      <h2 className="text-xs font-semibold" style={{ color: 'var(--muted-foreground)' }}>Collaborators</h2>
+      {error && <p role="alert" className="rounded-xl px-3 py-2 text-xs"
+        style={{ background: 'var(--background)', border: '1px solid var(--danger)', color: 'var(--danger)' }}>{error}</p>}
+      {notice && <p role="status" className="rounded-xl px-3 py-2 text-xs"
+        style={{ background: 'var(--success-bg, var(--background))', border: '1px solid var(--success)', color: 'var(--foreground)' }}>{notice}</p>}
+      {!loaded && !error && <p className="text-xs" style={{ color: 'var(--muted-foreground)' }}>Loading collaborators…</p>}
+      {loaded && collaborators.length === 0 && <p className="text-xs" style={{ color: 'var(--muted-foreground)' }}>No collaborators yet.</p>}
+      <ul className="space-y-2">{collaborators.map(user => (
+        <li key={user.userUuid} className="flex items-center justify-between gap-2 rounded-xl px-3 py-2"
+          style={{ background: 'var(--background)', border: '1px solid var(--border)' }}>
+          <span className="min-w-0 break-words text-xs font-medium">{user.username}</span>
+          <button type="button" disabled={busy} onClick={() => change(user, true)}
+            aria-label={`Remove ${user.username} as collaborator`}
+            className="shrink-0 rounded-xl px-3 py-2 text-xs font-medium transition-opacity hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            style={{ background: 'var(--muted)', border: '1px solid var(--border)', color: 'var(--foreground)' }}>
+            Remove
+          </button>
+        </li>
+      ))}</ul>
+      <div className="space-y-2">
+        <label className="block text-xs font-semibold">
+          Look up an author
+          <input type="text" autoComplete="off" placeholder="Search by username"
+            className="mt-2 block w-full rounded-xl px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+            style={{ background: 'var(--background)', border: '2px solid var(--border)', color: 'var(--foreground)', outlineColor: 'var(--primary)' }}
+            value={query} maxLength={100} disabled={!loaded || busy}
+            onChange={event => {
+              setQuery(event.target.value); setSelectedUser(null); setUsers([]); setError(''); setNotice('');
+            }} />
+        </label>
+        {searching && <p role="status" className="text-xs" style={{ color: 'var(--muted-foreground)' }}>Searching…</p>}
+        {!searching && !selectedUser && query.trim() && users.length === 0 && !error &&
+          <p className="text-xs" style={{ color: 'var(--muted-foreground)' }}>No authors found.</p>}
+        {!selectedUser && users.length > 0 && (
+          <ul aria-label="Author suggestions" className="max-h-48 overflow-y-auto rounded-xl shadow-sm"
+            style={{ background: 'var(--background)', border: '2px solid var(--border)' }}>
+            {users.map(user => {
+              const alreadyAdded = collaborators.some(u => u.userUuid === user.userUuid);
+              return (
+                <li key={user.userUuid}>
+                  <button type="button" disabled={busy || alreadyAdded}
+                    className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-xs transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                    style={{ color: 'var(--foreground)', borderBottom: '1px solid var(--border)' }}
+                    onClick={() => selectUser(user)}>
+                    <span className="min-w-0 break-words font-medium">{user.username}</span>
+                    {alreadyAdded && <span className="shrink-0" style={{ color: 'var(--muted-foreground)' }}>Added</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {selectedUser && <p role="status" className="text-xs" style={{ color: 'var(--muted-foreground)' }}>
+          Selected: <span className="font-semibold" style={{ color: 'var(--foreground)' }}>{selectedUser.username}</span>
+        </p>}
+      </div>
+      <button type="button" disabled={!loaded || busy || !selectedUser ||
+        collaborators.some(u => u.userUuid === selectedUser?.userUuid)}
+        onClick={() => change(selectedUser, false)}
+        className="w-full rounded-xl px-4 py-2.5 text-xs font-semibold transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
+        style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}>
+        Add collaborator
+      </button>
+    </section>
+  );
+}
