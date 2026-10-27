@@ -87,12 +87,52 @@ function createStory(PDO $database,
     string $status = 'published'
 ): int {
 
-    // returns 0 if UUID doesn't exist, or if a story with that name already exists
-    if ($uuid == null) { return 0; }
-    $existing = $database->prepare('SELECT 1 FROM stories WHERE storyTitle = :storyTitle LIMIT 1');
+    // returns 0 if UUID is empty
+    if ($uuid === '') { return 0; }
+
+    // if a story with that title already exists, resets it (and its first chapter) to the given details
+    $existing = $database->prepare('SELECT storyId FROM stories WHERE storyTitle = :storyTitle ORDER BY storyId LIMIT 1');
     $existing->execute([':storyTitle' => $title]);
-    if ($existing->fetchColumn() !== false) { return 0; }
-    
+    $existingId = $existing->fetchColumn();
+    if ($existingId !== false) {
+        $storyId = (int)$existingId;
+        $database->prepare(
+            'UPDATE stories SET createdBy = :createdBy, genre = :genre, status = :status
+             WHERE storyId = :storyId'
+        )->execute([
+            ':createdBy' => $uuid,
+            ':genre' => $genre,
+            ':status' => $status,
+            ':storyId' => $storyId,
+        ]);
+
+        $chapter = $database->prepare('SELECT chapterId FROM chapters WHERE storyId = :storyId AND chapterNum = 1 LIMIT 1');
+        $chapter->execute([':storyId' => $storyId]);
+        $chapterId = $chapter->fetchColumn();
+        if ($chapterId !== false) {
+            $database->prepare(
+                'UPDATE chapters SET chapterTitle = :chapterTitle, chapterBody = :chapterBody, status = :status
+                 WHERE chapterId = :chapterId'
+            )->execute([
+                ':chapterTitle' => $title,
+                ':chapterBody' => $chapterBody,
+                ':status' => $status,
+                ':chapterId' => $chapterId,
+            ]);
+        } else {
+            $database->prepare(
+                'INSERT INTO chapters (storyId, chapterNum, chapterTitle, chapterBody, status)
+                 VALUES (:storyId, 1, :chapterTitle, :chapterBody, :status)'
+            )->execute([
+                ':storyId' => $storyId,
+                ':chapterTitle' => $title,
+                ':chapterBody' => $chapterBody,
+                ':status' => $status,
+            ]);
+        }
+        return $storyId;
+    }
+
     // Inserts story into DB
     $database->prepare(
         'INSERT INTO stories (createdBy, storyTitle, genre, status)
@@ -197,5 +237,8 @@ try {
     sendTextResponse(['success' => true]);
 } catch (Throwable $exception) {
     if (isset($database) && $database->inTransaction()) { $database->rollBack(); }
-    sendTextResponse(['success' => false, 'error' => $stage]);
+    sendTextResponse([
+        'success' => false,
+        'error' => 'Failed while ' . $stage . ': ' . $exception->getMessage(),
+    ]);
 }
