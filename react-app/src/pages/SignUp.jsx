@@ -25,36 +25,58 @@ export default function SignUp() {
         : 'bg-card text-foreground border-border hover:border-primary'
     }`
 
-  function updateField(field, value, setValue) {
-    setValue(value)
+  function updateField(field, value, setValue, overLimit = value.length > MAX_FIELD_LENGTH) {
+    setValue(value.slice(0, MAX_FIELD_LENGTH))
     setFieldErrors((current) => ({
       ...current,
-      [field]: value.length > MAX_FIELD_LENGTH ? FIELD_LENGTH_ERROR : '',
+      [field]: overLimit ? FIELD_LENGTH_ERROR : '',
     }))
+  }
+
+  function handlePaste(event, field, setValue) {
+    const input = event.currentTarget
+    const pastedText = event.clipboardData.getData('text')
+    const selectionStart = input.selectionStart ?? input.value.length
+    const selectionEnd = input.selectionEnd ?? input.value.length
+    const nextValue =
+      input.value.slice(0, selectionStart) +
+      pastedText +
+      input.value.slice(selectionEnd)
+
+    if (nextValue.length <= MAX_FIELD_LENGTH) {
+      return
+    }
+
+    event.preventDefault()
+    updateField(field, nextValue, setValue, true)
+    const cursorPosition = Math.min(selectionStart + pastedText.length, MAX_FIELD_LENGTH)
+    requestAnimationFrame(() => {
+      input.setSelectionRange(cursorPosition, cursorPosition)
+    })
   }
 
   function validateForm() {
     const errors = {}
 
-    if (firstName.length > MAX_FIELD_LENGTH) {
+    if (fieldErrors.firstName === FIELD_LENGTH_ERROR || firstName.length > MAX_FIELD_LENGTH) {
       errors.firstName = FIELD_LENGTH_ERROR
     } else if (!firstName.trim()) {
       errors.firstName = 'First name is required'
     }
 
-    if (lastName.length > MAX_FIELD_LENGTH) {
+    if (fieldErrors.lastName === FIELD_LENGTH_ERROR || lastName.length > MAX_FIELD_LENGTH) {
       errors.lastName = FIELD_LENGTH_ERROR
     } else if (!lastName.trim()) {
       errors.lastName = 'Last name is required'
     }
 
-    if (username.length > MAX_FIELD_LENGTH) {
+    if (fieldErrors.username === FIELD_LENGTH_ERROR || username.length > MAX_FIELD_LENGTH) {
       errors.username = FIELD_LENGTH_ERROR
     } else if (!username.trim()) {
       errors.username = 'Username is required'
     }
 
-    if (email.length > MAX_FIELD_LENGTH) {
+    if (fieldErrors.email === FIELD_LENGTH_ERROR || email.length > MAX_FIELD_LENGTH) {
       errors.email = FIELD_LENGTH_ERROR
     } else if (!email.trim()) {
       errors.email = 'Email is required'
@@ -66,7 +88,7 @@ export default function SignUp() {
       }
     }
 
-    if (password.length > MAX_FIELD_LENGTH) {
+    if (fieldErrors.password === FIELD_LENGTH_ERROR || password.length > MAX_FIELD_LENGTH) {
       errors.password = FIELD_LENGTH_ERROR
     } else if (!password) {
       errors.password = 'Password is required'
@@ -181,6 +203,8 @@ export default function SignUp() {
                   id="signup-first-name"
                   type="text"
                   value={firstName}
+                  maxLength={MAX_FIELD_LENGTH}
+                  onPaste={(event) => handlePaste(event, 'firstName', setFirstName)}
                   onChange={(event) =>
                     updateField('firstName', event.target.value, setFirstName)
                   }
@@ -207,6 +231,8 @@ export default function SignUp() {
                   id="signup-last-name"
                   type="text"
                   value={lastName}
+                  maxLength={MAX_FIELD_LENGTH}
+                  onPaste={(event) => handlePaste(event, 'lastName', setLastName)}
                   onChange={(event) =>
                     updateField('lastName', event.target.value, setLastName)
                   }
@@ -236,6 +262,8 @@ export default function SignUp() {
                 id="signup-username"
                 type="text"
                 value={username}
+                maxLength={MAX_FIELD_LENGTH}
+                onPaste={(event) => handlePaste(event, 'username', setUsername)}
                 onChange={(event) =>
                   updateField('username', event.target.value, setUsername)
                 }
@@ -263,6 +291,8 @@ export default function SignUp() {
                 id="signup-email"
                 type="email"
                 value={email}
+                maxLength={MAX_FIELD_LENGTH}
+                onPaste={(event) => handlePaste(event, 'email', setEmail)}
                 onChange={(event) =>
                   updateField('email', event.target.value, setEmail)
                 }
@@ -296,6 +326,8 @@ export default function SignUp() {
                 id="signup-password"
                 type="password"
                 value={password}
+                maxLength={MAX_FIELD_LENGTH}
+                onPaste={(event) => handlePaste(event, 'password', setPassword)}
                 onChange={(event) =>
                   updateField('password', event.target.value, setPassword)
                 }
