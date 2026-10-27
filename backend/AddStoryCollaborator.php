@@ -91,7 +91,7 @@ try {
 
         $statement = $database->prepare(
             'SELECT uuid
-             FROM SignUp
+             FROM users
              WHERE uuid = :userUuid
              LIMIT 1'
         );
