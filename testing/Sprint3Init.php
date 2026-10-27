@@ -126,6 +126,16 @@ $stage = 'connecting to the database';
 try {
     $database = getDatabaseConnection();
 
+    $stage = 'creating follows table';
+    $database->exec(
+        'CREATE TABLE IF NOT EXISTS follows (
+            uuid CHAR(36) NOT NULL PRIMARY KEY,
+            followerOf JSON NOT NULL,
+            followedBy JSON NOT NULL,
+            updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB'
+    );
+
     $stage = 'starting the transaction';
     $database->beginTransaction();
 
@@ -152,6 +162,32 @@ try {
     createProfile($database, $nicholeUuid,
         'idk what to put here. I write, i guess. look forward to more stories soon-ish.'
     );
+
+    $stage = 'initializing follow relationships';
+    $createFollowEntry = $database->prepare(
+        "INSERT INTO follows (uuid, followerOf, followedBy)
+         VALUES (:uuid, '[]', '[]')
+         ON DUPLICATE KEY UPDATE uuid = uuid"
+    );
+    $createFollowEntry->execute([':uuid' => $kathyUuid]);
+    $createFollowEntry->execute([':uuid' => $nicholeUuid]);
+
+    $setFollowLists = $database->prepare(
+        'UPDATE follows
+         SET followerOf = :followerOf, followedBy = :followedBy,
+             updatedAt = CURRENT_TIMESTAMP
+         WHERE uuid = :uuid'
+    );
+    $setFollowLists->execute([
+        ':uuid' => $kathyUuid,
+        ':followerOf' => json_encode([$nicholeUuid], JSON_THROW_ON_ERROR),
+        ':followedBy' => '[]',
+    ]);
+    $setFollowLists->execute([
+        ':uuid' => $nicholeUuid,
+        ':followerOf' => '[]',
+        ':followedBy' => json_encode([$kathyUuid], JSON_THROW_ON_ERROR),
+    ]);
 
     $stage = 'creating stories';
     createStory($database, $nicholeUuid, 'The Tragedy of the Clinics', 'The story begins.');
