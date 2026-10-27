@@ -39,6 +39,8 @@ try {
         sendJsonError(400, 'Valid chapter ID is required');
     }
 
+    if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+
     // Both draft and published rows can share a chapterId. They always share
     // the same story, so either row is sufficient for the access check.
     $statement = $database->prepare(
@@ -114,6 +116,15 @@ try {
     // browser's EventSource reconnects automatically and immediately receives
     // the current authoritative state again.
     while (!connection_aborted() && time() - $startedAt < 25) {
+        // Revocation applies to existing streams, not just reconnects.
+        $statement->execute([':chapterId' => $chapterId, ':userUuid' => $user['uuid']]);
+        $latestAccess = $statement->fetch();
+        if (!$latestAccess || ($latestAccess['createdBy'] !== $user['uuid'] && !(int)$latestAccess['isCollaborator'])) {
+            echo "event: access-revoked\n";
+            echo 'data: {"error":"Collaboration access removed"}' . "\n\n";
+            flush();
+            break;
+        }
         $chapterStatement->execute([
             ':chapterId' => $chapterId,
         ]);
@@ -177,3 +188,4 @@ try {
     ]) . "\n\n";
     flush();
 }
+
