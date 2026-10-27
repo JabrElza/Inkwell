@@ -1,3 +1,4 @@
+import CollaboratingStories from './CollaboratingStories.jsx';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { storyGenres } from '../lib/tagRepository.js';
@@ -92,6 +93,8 @@ export default function MyStories() {
           </button>
         </div>
 
+        <CollaboratingStories />
+        <h2 className="text-lg font-semibold">Owned Stories</h2>
         {loading && (
           <div
             className="rounded-2xl p-5 text-sm"
@@ -190,3 +193,4 @@ export default function MyStories() {
     </div>
   );
 }
+

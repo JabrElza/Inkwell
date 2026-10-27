@@ -23,7 +23,7 @@ try {
         respond(403, ['success'=>false, 'error'=>'Only the story creator may manage collaborators']);
     $statement = $database->prepare(
         'SELECT sc.userUuid, u.username FROM storyCollaborators sc
-         INNER JOIN SignUp u ON u.uuid = sc.userUuid
+         INNER JOIN users u ON u.uuid = sc.userUuid
          WHERE sc.storyId = :id ORDER BY u.username, sc.userUuid'
     );
     $statement->execute([':id'=>$storyId]);
