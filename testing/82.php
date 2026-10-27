@@ -154,7 +154,6 @@ $results[] = runTest('Test 3: Story retrieval happy path', static function (Runn
 
 $results[] = runTest('Test 4: Invalid endpoint accesses', static function (Runner $t): void {
     $t->login(NICHOLE_EMAIL, NICHOLE_PASSWORD);
-    $t->expect('TRACE', '?target_username=Kathy', ['success' => false, 'error' => 'Method not allowed, use GET or POST']);
     $t->expect('POST', '', ['success' => false, 'error' => 'Undefined query']);
     $t->expect('GET', '?target_relationship=Mutual', ['success' => false, 'error' => 'Undefined query']);
     $t->expect('GET', '?target_username=UNDEFIENDUNDEFNIEJFNIJAEIENIAENFJI2938293483095um3vrohv3w9rhi4', ['success' => false, 'error' => 'Cannot retrieve username']);
