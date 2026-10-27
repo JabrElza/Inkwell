@@ -618,8 +618,37 @@ export default function Editor() {
 
           <main className="lg:col-span-2 min-w-0 space-y-3">
             {!activeChapter && !loading ? <div className="rounded-2xl p-5 text-sm" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--muted-foreground)' }}>Add a chapter to begin writing.</div> : <>
-              <input type="text" value={activeChapter?.title ?? ''} disabled={!activeChapter} onChange={event => updateActiveChapter({ title: event.target.value })} placeholder="Chapter title" className="w-full px-4 py-3 rounded-xl text-base font-semibold outline-none disabled:opacity-50" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)', fontFamily: 'Fraunces, serif' }} />
-              {!showPreview && <div className="flex items-center gap-1 px-3 py-2 rounded-xl flex-wrap" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
+<div>
+  <input
+    type="text"
+    value={activeChapter?.title ?? ''}
+    disabled={!activeChapter}
+    maxLength={150}
+    onChange={event => updateActiveChapter({ title: event.target.value })}
+    placeholder="Chapter title"
+    className="w-full px-4 py-3 rounded-xl text-base font-semibold outline-none disabled:opacity-50"
+    style={{
+      background: 'var(--card)',
+      border: '1px solid var(--border)',
+      color: 'var(--foreground)',
+      fontFamily: 'Fraunces, serif',
+    }}
+  />
+  <p
+  className="text-xs text-right mt-1"
+  style={{ color: 'var(--muted-foreground)' }}
+>
+  Chapter title: {activeChapter?.title?.length ?? 0}/150 characters (maximum)
+</p>
+  <div className="flex justify-between mt-1 px-1 text-xs" style={{ color: (activeChapter?.title?.length ?? 0) >= 150 ? '#dc2626' : 'var(--muted-foreground)' }}>
+    <span>
+      {(activeChapter?.title?.length ?? 0) >= 150
+        ? 'Chapter titles cannot exceed 150 characters.'
+        : 'Maximum 150 characters'}
+    </span>
+    <span>{activeChapter?.title?.length ?? 0}/150</span>
+  </div>
+</div>              {!showPreview && <div className="flex items-center gap-1 px-3 py-2 rounded-xl flex-wrap" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
                 {TOOLBAR_ACTIONS.map(([label, type, arg]) => <button key={label} onMouseDown={event => { event.preventDefault(); if (type === 'block') toggleBlockFormat(arg); else applyFormat(arg); }} className="px-2.5 py-1 rounded-lg text-xs" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{label}</button>)}
                 {[["Text Color", "color"], ["Highlight", "highlight"], ["Font", "font"]].map(([label, menu]) => (
                   <div key={menu} className="relative">
