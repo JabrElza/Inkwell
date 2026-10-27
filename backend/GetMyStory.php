@@ -52,7 +52,7 @@ try {
     // Creators and registered collaborators may load the private editor story.
     $statement = $database->prepare(
         'SELECT storyId, storyTitle, genre, status, coverUrl, createdBy,
-                (SELECT username FROM SignUp WHERE uuid = stories.createdBy) AS creatorUsername
+                (SELECT username FROM users WHERE uuid = stories.createdBy) AS creatorUsername
          FROM stories
          WHERE storyId = :storyId
            AND (createdBy = :createdBy OR EXISTS (
@@ -103,6 +103,6 @@ try {
     echo json_encode([
         'success' => false,
         'error' => 'Unable to load your story',
+        'debug' => $exception->getMessage(),
     ]);
 }
-
