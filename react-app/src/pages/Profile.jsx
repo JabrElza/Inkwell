@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
-import { getProfile, updateProfile } from '../lib/profileRepository.js'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { getFollowStatus, getProfile, setFollowing, updateProfile } from '../lib/profileRepository.js'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
 
 export default function Profile() {
   const { username: requestedUsername } = useParams()
-  const { username: signedInUsername } = useAuth()
+  const { username: signedInUsername, refresh } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [isFollowing, setIsFollowing] = useState(false)
+  const [followBusy, setFollowBusy] = useState(false)
   const isOwnProfile = !requestedUsername
     || requestedUsername.toLocaleLowerCase() === signedInUsername?.toLocaleLowerCase()
   const [status, setStatus] = useState('loading')
@@ -31,6 +35,9 @@ export default function Profile() {
         setProfile(result)
         setDescription(result.description ?? '')
         setEmail(result.email ?? '')
+        const following = isOwnProfile ? false : await getFollowStatus(result.username)
+        if (!active) return
+        setIsFollowing(following)
         setStatus('ready')
       } catch {
         if (active) setStatus('error')
@@ -54,6 +61,30 @@ export default function Profile() {
     setEmail(profile.email)
     setSaveError('')
     setIsEditing(true)
+  }
+
+  async function handleToggleFollow() {
+    if (followBusy) return
+    const wasFollowing = isFollowing
+    setFollowBusy(true)
+    try {
+      const result = await setFollowing(profile.username, !wasFollowing)
+      if (result.loggedOut) {
+        await refresh()
+        navigate('/', { replace: true })
+        return
+      }
+      setIsFollowing(result.following)
+    } catch {
+      navigate(location.pathname, {
+        state: {
+          flash: `Could not ${wasFollowing ? 'unfollow' : 'follow'} this user, try again later`,
+          flashType: 'error',
+        },
+      })
+    } finally {
+      setFollowBusy(false)
+    }
   }
 
   async function handleSave() {
@@ -92,6 +123,20 @@ export default function Profile() {
             className="rounded-xl border border-border px-4 py-2 text-sm font-semibold"
           >
             Edit Profile
+          </button>
+        )}
+        {!isOwnProfile && (
+          <button
+            type="button"
+            onClick={handleToggleFollow}
+            disabled={followBusy}
+            className={`shrink-0 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition disabled:cursor-wait ${
+              isFollowing
+                ? 'brightness-90 hover:brightness-75 active:brightness-60'
+                : 'hover:brightness-90 active:brightness-75'
+            }`}
+          >
+            {isFollowing ? 'Following' : 'Follow'}
           </button>
         )}
       </div>

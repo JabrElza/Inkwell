@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { requiredTagOptions, tagName } from '../lib/tagRepository.js';
+import { removeStoryCover, uploadStoryCover } from '../lib/coverRepository.js';
 
 const createTemporaryChapter = chapterNum => ({
   id: `new-${crypto.randomUUID()}`,
@@ -25,6 +26,7 @@ const storyFromApi = story => ({
   title: story.storyTitle ?? story.title ?? '',
   genres: Array.isArray(story.genres) ? story.genres : (story.genre ? [story.genre] : []),
   status: story.status ?? 'draft',
+  coverUrl: story.coverUrl ?? null,
 });
 
 function errorMessage(data, fallback) {
@@ -49,8 +51,32 @@ async function request(url, options = {}) {
   return data;
 }
 
+const TEXT_COLORS = [['Black', '#111827'], ['Red', '#dc2626'], ['Blue', '#2563eb'], ['Green', '#15803d'], ['Purple', '#7e22ce']];
+const HIGHLIGHT_COLORS = [['Yellow', '#fde047'], ['Green', '#bbf7d0'], ['Pink', '#fbcfe8'], ['Blue', '#bfdbfe'], ['None', 'transparent']];
+const FONT_OPTIONS = [['Arial', 'Arial'], ['Georgia', 'Georgia'], ['Courier', 'Courier New'], ['Times', 'Times New Roman']];
+const COVER_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_COVER_BYTES = 5 * 1024 * 1024;
+
+async function hasSupportedCoverSignature(file) {
+  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const ascii = (start, end) => String.fromCharCode(...bytes.slice(start, end));
+  const matchesType =
+    (file.type === 'image/jpeg' && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) ||
+    (file.type === 'image/png' && bytes.length >= 8 && bytes[0] === 0x89 && ascii(1, 4) === 'PNG' && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) ||
+    (file.type === 'image/webp' && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP');
+  if (!matchesType) return false;
+  try {
+    const image = await createImageBitmap(file);
+    const valid = image.width > 0 && image.height > 0;
+    image.close();
+    return valid;
+  } catch {
+    return false;
+  }
+}
+
 const TOOLBAR_ACTIONS = [
-  ['H1', 'block', 'h1'], ['H2', 'block', 'h2'], ['B', 'format', 'bold'], ['I', 'format', 'italic'], ['U', 'format', 'underline'],
+  ['H1', 'block', 'h1'], ['H2', 'block', 'h2'], ['B', 'format', 'bold'], ['I', 'format', 'italic'], ['U', 'format', 'underline'], ['S̶', 'format', 'strikeThrough'],
   ['—', 'format', 'insertHorizontalRule'], ['❝', 'block', 'blockquote'], ['•', 'format', 'insertUnorderedList'], ['1.', 'format', 'insertOrderedList'],
 ];
 
@@ -63,6 +89,10 @@ export default function Editor() {
   const [title, setTitle] = useState('');
   const [genres, setGenres] = useState([]);
   const [storyStatus, setStoryStatus] = useState('draft');
+  const [savedCoverUrl, setSavedCoverUrl] = useState(null);
+  const [coverChange, setCoverChange] = useState(null);
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState(null);
+  const [coverError, setCoverError] = useState('');
   const [chapters, setChapters] = useState([]);
   const [activeChapterId, setActiveChapterId] = useState(null);
   const [dirtyChapterIds, setDirtyChapterIds] = useState(() => new Set());
@@ -70,10 +100,11 @@ export default function Editor() {
   const [loadError, setLoadError] = useState('');
   const [saveStatus, setSaveStatus] = useState('saved');
   const [saveError, setSaveError] = useState('');
-  const [publishSuccess, setPublishSuccess] = useState(false);
+  const [saveNotice, setSaveNotice] = useState('');
   const [showPreview, setShowPreview] = useState(false);
   const [tagError, setTagError] = useState('');
   const [tagMenuOpen, setTagMenuOpen] = useState(false);
+  const [formatMenu, setFormatMenu] = useState(null);
 
   const editorRef = useRef(null);
   const tagMenuRef = useRef(null);
@@ -81,6 +112,7 @@ export default function Editor() {
   const savingRef = useRef(false);
   const revisionRef = useRef(0);
   const savedRevisionRef = useRef(0);
+  const coverInputRef = useRef(null);
 
   const activeChapter = useMemo(
     () => chapters.find(chapter => chapter.id === activeChapterId) ?? null,
@@ -116,6 +148,7 @@ export default function Editor() {
       setLoadError('');
       setSaveError('');
       setTagError('');
+      setCoverError('');
 
       if (!initialStoryId) {
         const firstChapter = createTemporaryChapter(1);
@@ -124,6 +157,8 @@ export default function Editor() {
           setTitle('');
           setGenres([]);
           setStoryStatus('draft');
+          setSavedCoverUrl(null);
+          setCoverChange(null);
           setChapters([firstChapter]);
           setActiveChapterId(firstChapter.id);
           setDirtyChapterIds(new Set());
@@ -154,6 +189,8 @@ export default function Editor() {
         setTitle(story.title);
         setGenres(story.genres);
         setStoryStatus(story.status);
+        setSavedCoverUrl(story.coverUrl);
+        setCoverChange(null);
         setChapters(loadedChapters);
         setActiveChapterId(loadedChapters[0]?.id ?? null);
         setDirtyChapterIds(new Set());
@@ -176,6 +213,11 @@ export default function Editor() {
   }, [initialStoryId]);
 
   useEffect(() => {
+    if (!coverPreviewUrl) return undefined;
+    return () => URL.revokeObjectURL(coverPreviewUrl);
+  }, [coverPreviewUrl]);
+
+  useEffect(() => {
     if (!showPreview && editorRef.current) {
       editorRef.current.innerHTML = activeChapter?.content ?? '';
     }
@@ -191,10 +233,10 @@ export default function Editor() {
   }, [tagMenuOpen]);
 
   useEffect(() => {
-    if (!publishSuccess) return undefined;
-    const timeout = window.setTimeout(() => setPublishSuccess(false), 3000);
+    if (!saveNotice) return undefined;
+    const timeout = window.setTimeout(() => setSaveNotice(''), 3000);
     return () => window.clearTimeout(timeout);
-  }, [publishSuccess]);
+  }, [saveNotice]);
 
   const chooseTag = (tagId) => {
     const name = tagName(tagId);
@@ -212,6 +254,33 @@ export default function Editor() {
     setGenres(previous => previous.filter(genre => genre !== name));
     setTagError('');
     markDirty();
+  };
+
+  const chooseCover = async event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!COVER_IMAGE_TYPES.has(file.type) || !(await hasSupportedCoverSignature(file))) {
+      setCoverError('Unsupported file type. Choose a JPG, PNG, or WebP image.');
+      return;
+    }
+    if (file.size > MAX_COVER_BYTES) {
+      setCoverError('Cover image is too large. Choose a file that is 5 MB or smaller.');
+      return;
+    }
+    setCoverError('');
+    setCoverPreviewUrl(URL.createObjectURL(file));
+    setCoverChange({ type: 'upload', file });
+    setSaveError('');
+    setSaveNotice('');
+  };
+
+  const clearCover = () => {
+    setCoverChange({ type: 'remove' });
+    setCoverPreviewUrl(null);
+    setCoverError('');
+    setSaveError('');
+    setSaveNotice('');
   };
 
   const createStoryIfNeeded = async () => {
@@ -329,6 +398,19 @@ export default function Editor() {
         }),
       });
 
+      if (manual && coverChange?.type === 'upload') {
+        const coverUrl = await uploadStoryCover(savedStoryId, coverChange.file);
+        setSavedCoverUrl(coverUrl);
+        setCoverChange(null);
+        setCoverPreviewUrl(null);
+        setSaveNotice(storyStatus === 'published' ? 'Your published story has been updated' : 'Cover saved');
+      } else if (manual && coverChange?.type === 'remove') {
+        if (savedCoverUrl) await removeStoryCover(savedStoryId);
+        setSavedCoverUrl(null);
+        setCoverChange(null);
+        setSaveNotice(storyStatus === 'published' ? 'Your published story has been updated' : 'Cover removed');
+      }
+
       setChapters(persisted);
       setActiveChapterId(previousId => {
         const persistedId = idMap.get(previousId) ?? previousId;
@@ -413,8 +495,8 @@ export default function Editor() {
   const manualSave = () => persist({ manual: true });
 
   const setActiveChapterToPublish = async () => {
-    const didSave = await persist({ publishActiveChapter: true, manual: true });
-    if (didSave) window.alert('Chapter set to publish.');
+    await persist({ publishActiveChapter: true, manual: true });
+    //if (didSave) window.alert('Chapter set to publish.');
   };
 
   const setStoryVisibility = async nextStatus => {
@@ -433,7 +515,7 @@ export default function Editor() {
       });
       const updatedStory = storyFromApi(data.story ?? data);
       setStoryStatus(updatedStory.status ?? nextStatus);
-      window.alert(nextStatus === 'published' ? 'Story published successfully.' : 'Story set to draft.');
+      //window.alert(nextStatus === 'published' ? 'Story published successfully.' : 'Story set to draft.');
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Unable to update story visibility.');
     }
@@ -442,6 +524,8 @@ export default function Editor() {
   const wordCount = getPlainText(activeChapter?.content).trim().split(/\s+/).filter(Boolean).length;
   const chapterIsSetToPublish =
     activeChapter?.status === 'published' && !dirtyChapterIds.has(activeChapter.id);
+  const displayedCoverUrl = coverChange?.type === 'remove' ? null : coverPreviewUrl || savedCoverUrl;
+  const hasUnsavedCover = Boolean(coverChange);
 
   return (
     <div className="min-h-screen pb-20 md:pb-8" style={{ background: 'var(--background)' }}>
@@ -450,23 +534,23 @@ export default function Editor() {
           <h1 className="text-xl font-semibold" style={{ fontFamily: 'Fraunces, serif', color: 'var(--foreground)' }}>Story Editor</h1>
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs" style={{ color: 'var(--muted-foreground)' }}>
-              {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'saved' ? 'Saved' : 'Unsaved changes'}
+              {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'saved' && !hasUnsavedCover ? 'Saved' : 'Unsaved changes'}
             </span>
             <button onClick={() => setShowPreview(value => !value)} className="px-3 py-2 rounded-xl text-xs font-medium" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}>
               {showPreview ? 'Edit' : 'Preview'}
             </button>
-            <button onClick={manualSave} disabled={loading || saveStatus === 'saving'} className="px-3 py-2 rounded-xl text-xs font-medium disabled:opacity-50" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}>Save Draft</button>
+            <button onClick={manualSave} disabled={loading || saveStatus === 'saving'} className="px-3 py-2 rounded-xl text-xs font-medium disabled:opacity-50" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}>{storyStatus === 'published' && hasUnsavedCover ? 'Publish' : 'Save Draft'}</button>
             <button onClick={setActiveChapterToPublish} disabled={loading || saveStatus === 'saving' || !activeChapter || chapterIsSetToPublish} className="px-4 py-2 rounded-xl text-xs font-semibold disabled:opacity-50" style={{ background: chapterIsSetToPublish ? 'var(--muted)' : 'var(--primary)', color: chapterIsSetToPublish ? 'var(--muted-foreground)' : 'var(--primary-foreground)' }}>
               {chapterIsSetToPublish ? 'Set to publish ✓' : 'Set to publish'}
             </button>
           </div>
         </header>
 
-        {saveError && <div className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--card)', border: '1px solid var(--danger)', color: 'var(--danger)' }}>{saveError}</div>}
-        {publishSuccess && <div role="status" className="rounded-lg border px-4 py-2 text-sm font-medium" style={{ background: 'color-mix(in srgb, var(--success) 16%, var(--background))', borderColor: 'var(--success)', color: 'var(--foreground)' }}>
-          Published!
+        {saveError && <div role="alert" className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--card)', border: '1px solid var(--danger)', color: 'var(--danger)' }}>{saveError}</div>}
+        {saveNotice && <div role="status" className="rounded-lg border px-4 py-2 text-sm font-medium" style={{ background: 'color-mix(in srgb, var(--success) 16%, var(--background))', borderColor: 'var(--success)', color: 'var(--foreground)' }}>
+          {saveNotice}
         </div>}
-        {loadError && <div className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--card)', border: '1px solid var(--danger)', color: 'var(--danger)' }}>{loadError}</div>}
+        {loadError && <div role="alert" className="rounded-xl px-4 py-3 text-sm" style={{ background: 'var(--card)', border: '1px solid var(--danger)', color: 'var(--danger)' }}>{loadError}</div>}
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
           <aside className="lg:col-span-1 space-y-4">
@@ -502,7 +586,18 @@ export default function Editor() {
                   {storyStatus === 'published' ? 'Set story to draft' : 'Publish story'}
                 </button>
               </div>
-              <div className="rounded-xl flex flex-col items-center justify-center py-5 gap-2" style={{ border: '2px dashed var(--border)', color: 'var(--muted-foreground)' }}><span className="text-xs">Upload cover image</span></div>
+              <div className="space-y-2">
+                <input ref={coverInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseCover} className="sr-only" aria-label="Upload cover image" />
+                <div className="group relative w-full max-w-56">
+                  <button type="button" onClick={() => coverInputRef.current?.click()} disabled={loading || Boolean(loadError)} className="w-full aspect-square overflow-hidden rounded-xl flex flex-col items-center justify-center disabled:opacity-50" style={{ border: displayedCoverUrl ? '1px solid var(--border)' : '2px dashed var(--border)', color: 'var(--muted-foreground)' }} aria-label={displayedCoverUrl ? 'Change cover image' : 'Upload cover image'}>
+                    {displayedCoverUrl ? <img src={displayedCoverUrl} alt="Story cover preview" className="h-full w-full object-cover" /> : <span className="text-xs">Upload cover image</span>}
+                  </button>
+                  {displayedCoverUrl && <button type="button" onClick={clearCover} aria-label="Remove cover image" title="Remove cover image" className="pointer-events-none absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-md text-lg leading-none text-white opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100" style={{ background: 'rgba(20, 20, 20, 0.8)' }}>×</button>}
+                </div>
+                <p className="text-xs" style={{ color: 'var(--muted-foreground)' }}>JPG, PNG, or WebP · 5 MB max</p>
+                {coverError && <p role="alert" className="text-xs" style={{ color: 'var(--danger)' }}>{coverError}</p>}
+                {hasUnsavedCover && <p className="text-xs" style={{ color: 'var(--muted-foreground)' }}>Save the story to keep this cover.</p>}
+              </div>
             </section>
 
             <section className="rounded-2xl overflow-hidden" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
@@ -521,11 +616,21 @@ export default function Editor() {
             </section>
           </aside>
 
-          <main className="lg:col-span-2 space-y-3">
+          <main className="lg:col-span-2 min-w-0 space-y-3">
             {!activeChapter && !loading ? <div className="rounded-2xl p-5 text-sm" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--muted-foreground)' }}>Add a chapter to begin writing.</div> : <>
               <input type="text" value={activeChapter?.title ?? ''} disabled={!activeChapter} onChange={event => updateActiveChapter({ title: event.target.value })} placeholder="Chapter title" className="w-full px-4 py-3 rounded-xl text-base font-semibold outline-none disabled:opacity-50" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)', fontFamily: 'Fraunces, serif' }} />
               {!showPreview && <div className="flex items-center gap-1 px-3 py-2 rounded-xl flex-wrap" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
                 {TOOLBAR_ACTIONS.map(([label, type, arg]) => <button key={label} onMouseDown={event => { event.preventDefault(); if (type === 'block') toggleBlockFormat(arg); else applyFormat(arg); }} className="px-2.5 py-1 rounded-lg text-xs" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{label}</button>)}
+                {[["Text Color", "color"], ["Highlight", "highlight"], ["Font", "font"]].map(([label, menu]) => (
+                  <div key={menu} className="relative">
+                    <button type="button" aria-label={label} aria-expanded={formatMenu === menu} onMouseDown={event => event.preventDefault()} onClick={() => setFormatMenu(current => current === menu ? null : menu)} className="px-2.5 py-1 rounded-lg text-xs" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{label} ▾</button>
+                    {formatMenu === menu && <div className="absolute top-full left-0 z-30 mt-1 p-2 rounded-lg shadow-lg flex flex-wrap gap-1 min-w-36 max-w-56" style={{ background: 'var(--background)', border: '1px solid var(--border)' }}>
+                      {(menu === 'color' ? TEXT_COLORS : menu === 'highlight' ? HIGHLIGHT_COLORS : FONT_OPTIONS).map(([name, value]) => (
+                        <button key={name} type="button" title={name} aria-label={`${label}: ${name}`} onMouseDown={event => { event.preventDefault(); applyFormat(menu === 'color' ? 'foreColor' : menu === 'highlight' ? 'hiliteColor' : 'fontName', value); setFormatMenu(null); }} className="rounded px-2 py-1 text-xs border" style={{ borderColor: 'var(--border)', background: menu === 'highlight' && value !== 'transparent' ? value : 'var(--card)', color: menu === 'color' ? value : 'var(--foreground)', fontFamily: menu === 'font' ? value : undefined }}>{menu === 'font' ? name : menu === 'color' ? `● ${name}` : name}</button>
+                      ))}
+                    </div>}
+                  </div>
+                ))}
               </div>}
               {showPreview ? <div className="rounded-2xl p-5 min-h-96" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}><h2 className="text-lg font-semibold mb-4" style={{ fontFamily: 'Fraunces, serif' }}>{activeChapter?.title}</h2><div className="text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: activeChapter?.content ?? '' }} /></div> :
                 <div key={activeChapterId} contentEditable suppressContentEditableWarning ref={editorRef} onInput={syncEditorContent} className="w-full rounded-2xl p-5 text-sm outline-none min-h-96 [&:empty:before]:content-['Start_writing_your_chapter…'] [&:empty:before]:text-muted-foreground [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-semibold [&_blockquote]:border-l-4 [&_blockquote]:pl-4 [&_blockquote]:italic [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6" style={{ background: 'var(--card)', border: '1.5px solid var(--border)', color: 'var(--foreground)', lineHeight: 1.8, fontFamily: 'Outfit, sans-serif' }} />}

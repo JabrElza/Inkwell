@@ -51,7 +51,7 @@ try {
 
     // Creators and registered collaborators may load the private editor story.
     $statement = $database->prepare(
-        'SELECT storyId, storyTitle, genre, status, createdBy,
+        'SELECT storyId, storyTitle, genre, status, coverUrl, createdBy,
                 (SELECT username FROM SignUp WHERE uuid = stories.createdBy) AS creatorUsername
          FROM stories
          WHERE storyId = :storyId
@@ -88,6 +88,7 @@ try {
             'genre' => $story['genre'],
             'genres' => $genres[(int)$story['storyId']] ?? [],
             'status' => $story['status'],
+            'coverUrl' => $story['coverUrl'],
             'createdBy' => $story['createdBy'],
             'creatorUsername' => $story['creatorUsername'],
             'isOwner' => $story['createdBy'] === $user['uuid'],

@@ -41,7 +41,7 @@ if (!is_string($tag) || ($tag !== '' && !isset($tagToGenre[$tag]))) {
 try {
     $database = getDatabaseConnection();
     $statement = $database->prepare(
-        "SELECT stories.storyId, stories.storyTitle, stories.genre, users.username AS author,
+        "SELECT stories.storyId, stories.storyTitle, stories.genre, stories.coverUrl, users.username AS author,
                 (SELECT AVG(storyRatings.rating) FROM storyRatings
                  WHERE storyRatings.storyId = stories.storyId) AS rating,
                 (SELECT COUNT(*) FROM chapters
@@ -69,7 +69,7 @@ try {
             'description' => null,
             'genre' => $story['genre'],
             'genres' => $genres[(int)$story['storyId']] ?? [],
-            'coverUrl' => null,
+            'coverUrl' => $story['coverUrl'],
             'rating' => $story['rating'] === null ? null : round((float)$story['rating'], 1),
             'chapterCount' => (int)$story['chapterCount'],
         ],
