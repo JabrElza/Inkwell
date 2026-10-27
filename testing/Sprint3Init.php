@@ -5,6 +5,13 @@ require_once __DIR__ . '/../backend/dbCredentials.php';
 require_once __DIR__ . '/../backend/Response.php';
 
 // FUNCTIONS
+function sendJsonResponse(array $body): never {
+    sendNoCacheHeaders();
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($body);
+    exit;
+}
+
 function createTestUser(PDO $database,
     string $username,
     string $password,
@@ -234,10 +241,10 @@ try {
 
     $stage = 'committing the transaction';
     $database->commit();
-    sendTextResponse(['success' => true]);
+    sendJsonResponse(['success' => true]);
 } catch (Throwable $exception) {
     if (isset($database) && $database->inTransaction()) { $database->rollBack(); }
-    sendTextResponse([
+    sendJsonResponse([
         'success' => false,
         'error' => 'Failed while ' . $stage . ': ' . $exception->getMessage(),
     ]);
