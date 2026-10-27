@@ -71,7 +71,11 @@ try {
         exit;
     }
 
-    if ($story['createdBy'] !== $user['uuid']) {
+    $accessStatement = $database->prepare(
+        'SELECT 1 FROM storyCollaborators WHERE storyId = :storyId AND userUuid = :userUuid'
+    );
+    $accessStatement->execute([':storyId' => $storyId, ':userUuid' => $user['uuid']]);
+    if ($story['createdBy'] !== $user['uuid'] && $accessStatement->fetchColumn() === false) {
         http_response_code(403);
 
         echo json_encode([
