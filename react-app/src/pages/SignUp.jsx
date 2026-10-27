@@ -25,6 +25,14 @@ export default function SignUp() {
         : 'bg-card text-foreground border-border hover:border-primary'
     }`
 
+  function updateField(field, value, setValue) {
+    setValue(value)
+    setFieldErrors((current) => ({
+      ...current,
+      [field]: value.length > MAX_FIELD_LENGTH ? FIELD_LENGTH_ERROR : '',
+    }))
+  }
+
   function validateForm() {
     const errors = {}
 
@@ -173,16 +181,9 @@ export default function SignUp() {
                   id="signup-first-name"
                   type="text"
                   value={firstName}
-                  onChange={(event) => {
-                    setFirstName(event.target.value)
-
-                    if (fieldErrors.firstName) {
-                      setFieldErrors((current) => ({
-                        ...current,
-                        firstName: '',
-                      }))
-                    }
-                  }}
+                  onChange={(event) =>
+                    updateField('firstName', event.target.value, setFirstName)
+                  }
                   aria-invalid={Boolean(fieldErrors.firstName)}
                   className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all bg-card text-foreground border-[1.5px] border-border focus:border-primary aria-invalid:border-danger"
                 />
@@ -206,16 +207,9 @@ export default function SignUp() {
                   id="signup-last-name"
                   type="text"
                   value={lastName}
-                  onChange={(event) => {
-                    setLastName(event.target.value)
-
-                    if (fieldErrors.lastName) {
-                      setFieldErrors((current) => ({
-                        ...current,
-                        lastName: '',
-                      }))
-                    }
-                  }}
+                  onChange={(event) =>
+                    updateField('lastName', event.target.value, setLastName)
+                  }
                   aria-invalid={Boolean(fieldErrors.lastName)}
                   className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all bg-card text-foreground border-[1.5px] border-border focus:border-primary aria-invalid:border-danger"
                 />
@@ -242,16 +236,9 @@ export default function SignUp() {
                 id="signup-username"
                 type="text"
                 value={username}
-                onChange={(event) => {
-                  setUsername(event.target.value)
-
-                  if (fieldErrors.username) {
-                    setFieldErrors((current) => ({
-                      ...current,
-                      username: '',
-                    }))
-                  }
-                }}
+                onChange={(event) =>
+                  updateField('username', event.target.value, setUsername)
+                }
                 aria-invalid={Boolean(fieldErrors.username)}
                 className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all bg-card text-foreground border-[1.5px] border-border focus:border-primary aria-invalid:border-danger"
               />
@@ -276,16 +263,9 @@ export default function SignUp() {
                 id="signup-email"
                 type="email"
                 value={email}
-                onChange={(event) => {
-                  setEmail(event.target.value)
-
-                  if (fieldErrors.email) {
-                    setFieldErrors((current) => ({
-                      ...current,
-                      email: '',
-                    }))
-                  }
-                }}
+                onChange={(event) =>
+                  updateField('email', event.target.value, setEmail)
+                }
                 aria-invalid={Boolean(fieldErrors.email)}
                 className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all bg-card text-foreground border-[1.5px] border-border focus:border-primary aria-invalid:border-danger"
               />
@@ -316,16 +296,9 @@ export default function SignUp() {
                 id="signup-password"
                 type="password"
                 value={password}
-                onChange={(event) => {
-                  setPassword(event.target.value)
-
-                  if (fieldErrors.password) {
-                    setFieldErrors((current) => ({
-                      ...current,
-                      password: '',
-                    }))
-                  }
-                }}
+                onChange={(event) =>
+                  updateField('password', event.target.value, setPassword)
+                }
                 aria-invalid={Boolean(fieldErrors.password)}
                 className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all bg-card text-foreground border-[1.5px] border-border focus:border-primary aria-invalid:border-danger"
               />
