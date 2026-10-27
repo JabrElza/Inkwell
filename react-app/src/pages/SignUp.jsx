@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { signUp } from '../lib/api.js'
 
+const MAX_FIELD_LENGTH = 512
+const FIELD_LENGTH_ERROR = 'Must be shorter than 512 characters'
+
 export default function SignUp() {
   const navigate = useNavigate()
 
@@ -25,19 +28,27 @@ export default function SignUp() {
   function validateForm() {
     const errors = {}
 
-    if (!firstName.trim()) {
+    if (firstName.length > MAX_FIELD_LENGTH) {
+      errors.firstName = FIELD_LENGTH_ERROR
+    } else if (!firstName.trim()) {
       errors.firstName = 'First name is required'
     }
 
-    if (!lastName.trim()) {
+    if (lastName.length > MAX_FIELD_LENGTH) {
+      errors.lastName = FIELD_LENGTH_ERROR
+    } else if (!lastName.trim()) {
       errors.lastName = 'Last name is required'
     }
 
-    if (!username.trim()) {
+    if (username.length > MAX_FIELD_LENGTH) {
+      errors.username = FIELD_LENGTH_ERROR
+    } else if (!username.trim()) {
       errors.username = 'Username is required'
     }
 
-    if (!email.trim()) {
+    if (email.length > MAX_FIELD_LENGTH) {
+      errors.email = FIELD_LENGTH_ERROR
+    } else if (!email.trim()) {
       errors.email = 'Email is required'
     } else {
       const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -47,7 +58,9 @@ export default function SignUp() {
       }
     }
 
-    if (!password) {
+    if (password.length > MAX_FIELD_LENGTH) {
+      errors.password = FIELD_LENGTH_ERROR
+    } else if (!password) {
       errors.password = 'Password is required'
     } else if (password.length < 8) {
       errors.password = 'Password must be at least 8 characters long'
