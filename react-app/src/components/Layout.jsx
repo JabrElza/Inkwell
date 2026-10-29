@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
+import useConversations from '../hooks/useConversations.js'
 import { logout } from '../lib/api.js'
 import FlashMessage from './FlashMessage.jsx'
+import UnreadBadge from './UnreadBadge.jsx'
 
 const NAV_LINKS = [
   { to: '/home', label: 'Feed' },
@@ -13,10 +15,11 @@ const NAV_LINKS = [
 ]
 
 export default function Layout() {
-  const { loading, guest, refresh } = useAuth()
+  const { guest, refresh } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
   const [loggingOut, setLoggingOut] = useState(false)
+  const { conversations, conversationError, unreadTotal, refreshConversations } = useConversations()
   const [theme, setTheme] = useState(() => {
     try {
       return localStorage.getItem('inkwell-theme') === 'dark' ? 'dark' : 'light'
@@ -57,23 +60,35 @@ export default function Layout() {
   return (
     <div className="flex-1 flex flex-col">
       <FlashMessage />
-      {!loading && !guest && (
+      {!guest && (
         <header className="sticky top-0 z-20 flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-border bg-background px-5 py-4 md:px-8">
           <NavLink to="/home" className="font-serif text-xl font-bold" aria-label="Inkwell home">
             inkwell
           </NavLink>
-          <nav className="order-3 flex w-full items-center gap-5 overflow-x-auto md:order-none md:w-auto" aria-label="Main navigation">
+          <nav className="order-3 -mt-2 flex w-full items-center gap-5 overflow-x-auto pt-2 md:order-none md:w-auto" aria-label="Main navigation">
             {NAV_LINKS.map(({ to, label }) => (
               <NavLink
                 key={to}
                 to={to}
+                aria-label={label === 'Messages' && unreadTotal > 0
+                  ? `Messages, ${unreadTotal} unread messages`
+                  : undefined}
                 className={({ isActive }) =>
                   `text-sm font-medium pb-1.5 border-b-2 transition-colors ${
                     isActive ? 'text-foreground border-primary' : 'text-muted-foreground border-transparent hover:text-foreground'
                   }`
                 }
               >
-                {label}
+                <span className="relative inline-flex items-center">
+                  {label}
+                  {label === 'Messages' && (
+                    <UnreadBadge
+                      count={unreadTotal}
+                      decorative
+                      className="absolute -right-3.5 -top-2 rounded-full ring-2 ring-background"
+                    />
+                  )}
+                </span>
               </NavLink>
             ))}
           </nav>
@@ -106,7 +121,7 @@ export default function Layout() {
         </header>
       )}
       <main className="flex-1 flex flex-col">
-        <Outlet />
+        <Outlet context={{ conversations, conversationError, refreshConversations }} />
       </main>
       {loggingOut && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 px-4" role="presentation">

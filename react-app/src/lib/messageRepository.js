@@ -14,7 +14,13 @@ export async function getConversations() {
     throw new Error(data.error || 'Unable to load conversations')
   }
 
-  return data.conversations
+  return data.conversations.map((conversation) => {
+    const unreadCount = Number(conversation.unreadCount)
+    return {
+      ...conversation,
+      unreadCount: Number.isSafeInteger(unreadCount) && unreadCount > 0 ? unreadCount : 0,
+    }
+  })
 }
 
 export async function getMessages(username) {
