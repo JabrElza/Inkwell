@@ -11,6 +11,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
 	sendTextResponse(['success : false']);
 }
 
+// Reject forged cross-site requests before doing any work.
+requireCsrfToken();
+
 try {
 	$success = deleteSession(getDatabaseConnection(), getSessionToken());
 	clearSessionCookie();

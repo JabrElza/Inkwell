@@ -17,6 +17,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     fail(405, 'Method not allowed');
 }
 
+// Reject forged cross-site requests before doing any work.
+requireCsrfToken();
+
 try {
     $database = getDatabaseConnection();
 
