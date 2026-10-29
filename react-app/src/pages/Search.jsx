@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { searchStories } from '../lib/storyRepository.js'
 import { requiredTagOptions, storyGenres } from '../lib/tagRepository.js'
+import placeholderCover from '../assets/story-cover-placeholder.svg'
 
 export default function Search() {
   const [term, setTerm] = useState('')
@@ -78,16 +79,50 @@ export default function Search() {
       {status === 'ready' && visibleStories.length > 0 && (
         <div className="mt-4 space-y-3">
           {visibleStories.map((story) => (
-            <article key={story.storyId} className="rounded-xl border border-border bg-card p-4">
-              <div className="flex flex-wrap gap-1">{storyGenres(story).map(genre => <span key={genre} className="rounded-md bg-secondary px-2 py-1 text-xs text-secondary-foreground">{genre}</span>)}</div>
-              <h3 className="mt-1 text-lg">{story.storyTitle}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">by {story.author
-                ? <Link to={`/profile/${encodeURIComponent(story.author)}`} className="hover:text-foreground">{story.author}</Link>
-                : 'Unknown author'}
-              </p>
-              <Link to={`/story/${story.storyId}`} className="mt-3 inline-block rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">Read story</Link>
-            </article>
-          ))}
+  <article
+    key={story.storyId}
+    className="flex gap-4 rounded-xl border border-border bg-card p-4"
+  >
+    <img
+      src={story.coverUrl || placeholderCover}
+      alt={`Cover of ${story.storyTitle}`}
+      className="h-36 w-24 flex-none rounded-md object-cover sm:h-40 sm:w-28"
+    />
+
+    <div className="flex min-w-0 flex-col items-start">
+      <div className="flex flex-wrap gap-1">
+        {storyGenres(story).map(genre => (
+          <span
+            key={genre}
+            className="rounded-md bg-secondary px-2 py-1 text-xs text-secondary-foreground"
+          >
+            {genre}
+          </span>
+        ))}
+      </div>
+
+      <h3 className="mt-1 text-lg">{story.storyTitle}</h3>
+
+      <p className="mt-1 text-sm text-muted-foreground">
+        by {story.author
+          ? <Link
+              to={`/profile/${encodeURIComponent(story.author)}`}
+              className="hover:text-foreground"
+            >
+              {story.author}
+            </Link>
+          : 'Unknown author'}
+      </p>
+
+      <Link
+        to={`/story/${story.storyId}`}
+        className="mt-3 inline-block rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground"
+      >
+        Read story
+      </Link>
+    </div>
+  </article>
+))}
         </div>
       )}
     </div>
