@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
+import UnreadBadge from '../components/UnreadBadge.jsx'
 import { useAuth } from '../context/useAuth.js'
 import { getMessages, searchUsers, sendMessage } from '../lib/messageRepository.js'
 
@@ -248,14 +249,7 @@ export default function Messages() {
                   <span className="flex items-baseline justify-between gap-3">
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="truncate font-medium">{conversation.username}</span>
-                      {conversation.unreadCount > 0 && (
-                        <span
-                          aria-label={`${conversation.unreadCount} unread messages`}
-                          className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-semibold leading-none text-white"
-                        >
-                          {conversation.unreadCount}
-                        </span>
-                      )}
+                      <UnreadBadge count={conversation.unreadCount} />
                     </span>
                     <span className="shrink-0 text-xs text-muted-foreground">{formatTime(conversation.lastMessageAt)}</span>
                   </span>
