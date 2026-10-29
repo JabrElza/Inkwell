@@ -50,6 +50,12 @@ export default function Layout() {
       setConversationState({ username, conversations: freshConversations })
       setConversationErrorState({ username, message: '' })
     } catch (error) {
+      setConversationState((current) => ({
+        username,
+        conversations: current.username === username
+          ? current.conversations.map((conversation) => ({ ...conversation, unreadCount: 0 }))
+          : [],
+      }))
       setConversationErrorState({
         username,
         message: error.message || 'Unable to load conversations',
