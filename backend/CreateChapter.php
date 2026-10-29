@@ -17,6 +17,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     exit;
 }
 
+// Reject forged cross-site requests before doing any work.
+requireCsrfToken();
+
 try {
     $database = getDatabaseConnection();
 
