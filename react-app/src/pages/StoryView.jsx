@@ -6,6 +6,7 @@ import { storyGenres } from '../lib/tagRepository.js'
 import CommentSection from '../components/CommentSection.jsx'
 import AnnotatedChapter from '../components/AnnotatedChapter.jsx'
 import { getStoryRating, submitStoryRating } from '../lib/ratingRepository.js'
+import BookmarkButton from '../components/BookmarkButton.jsx'
 
 function readableBlocks(html) {
   if (!html) return []
@@ -254,9 +255,7 @@ export default function StoryView() {
             </div>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-            <button type="button" disabled title="Bookmarking is not available yet" className="rounded-md border border-border bg-card px-3 py-2 font-medium disabled:cursor-not-allowed disabled:opacity-60">
-              Bookmark
-            </button>
+            <BookmarkButton storyId={storyId} />
             <button
               type="button"
               onClick={() => {
