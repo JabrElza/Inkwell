@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { signUp } from '../lib/api.js'
 
+const MAX_FIELD_LENGTH = 512
+const FIELD_LENGTH_ERROR = 'Must be shorter than 512 characters'
+
 export default function SignUp() {
   const navigate = useNavigate()
 
@@ -22,22 +25,60 @@ export default function SignUp() {
         : 'bg-card text-foreground border-border hover:border-primary'
     }`
 
+  function updateField(field, value, setValue, overLimit = value.length > MAX_FIELD_LENGTH) {
+    setValue(value.slice(0, MAX_FIELD_LENGTH))
+    setFieldErrors((current) => ({
+      ...current,
+      [field]: overLimit ? FIELD_LENGTH_ERROR : '',
+    }))
+  }
+
+  function handlePaste(event, field, setValue) {
+    const input = event.currentTarget
+    const pastedText = event.clipboardData.getData('text')
+    const selectionStart = input.selectionStart ?? input.value.length
+    const selectionEnd = input.selectionEnd ?? input.value.length
+    const nextValue =
+      input.value.slice(0, selectionStart) +
+      pastedText +
+      input.value.slice(selectionEnd)
+
+    if (nextValue.length <= MAX_FIELD_LENGTH) {
+      return
+    }
+
+    event.preventDefault()
+    updateField(field, nextValue, setValue, true)
+    const cursorPosition = Math.min(selectionStart + pastedText.length, MAX_FIELD_LENGTH)
+    requestAnimationFrame(() => {
+      input.setSelectionRange(cursorPosition, cursorPosition)
+    })
+  }
+
   function validateForm() {
     const errors = {}
 
-    if (!firstName.trim()) {
+    if (fieldErrors.firstName === FIELD_LENGTH_ERROR || firstName.length > MAX_FIELD_LENGTH) {
+      errors.firstName = FIELD_LENGTH_ERROR
+    } else if (!firstName.trim()) {
       errors.firstName = 'First name is required'
     }
 
-    if (!lastName.trim()) {
+    if (fieldErrors.lastName === FIELD_LENGTH_ERROR || lastName.length > MAX_FIELD_LENGTH) {
+      errors.lastName = FIELD_LENGTH_ERROR
+    } else if (!lastName.trim()) {
       errors.lastName = 'Last name is required'
     }
 
-    if (!username.trim()) {
+    if (fieldErrors.username === FIELD_LENGTH_ERROR || username.length > MAX_FIELD_LENGTH) {
+      errors.username = FIELD_LENGTH_ERROR
+    } else if (!username.trim()) {
       errors.username = 'Username is required'
     }
 
-    if (!email.trim()) {
+    if (fieldErrors.email === FIELD_LENGTH_ERROR || email.length > MAX_FIELD_LENGTH) {
+      errors.email = FIELD_LENGTH_ERROR
+    } else if (!email.trim()) {
       errors.email = 'Email is required'
     } else {
       const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -47,7 +88,9 @@ export default function SignUp() {
       }
     }
 
-    if (!password) {
+    if (fieldErrors.password === FIELD_LENGTH_ERROR || password.length > MAX_FIELD_LENGTH) {
+      errors.password = FIELD_LENGTH_ERROR
+    } else if (!password) {
       errors.password = 'Password is required'
     } else if (password.length < 8) {
       errors.password = 'Password must be at least 8 characters long'
@@ -160,16 +203,11 @@ export default function SignUp() {
                   id="signup-first-name"
                   type="text"
                   value={firstName}
-                  onChange={(event) => {
-                    setFirstName(event.target.value)
-
-                    if (fieldErrors.firstName) {
-                      setFieldErrors((current) => ({
-                        ...current,
-                        firstName: '',
-                      }))
-                    }
-                  }}
+                  maxLength={MAX_FIELD_LENGTH}
+                  onPaste={(event) => handlePaste(event, 'firstName', setFirstName)}
+                  onChange={(event) =>
+                    updateField('firstName', event.target.value, setFirstName)
+                  }
                   aria-invalid={Boolean(fieldErrors.firstName)}
                   className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all bg-card text-foreground border-[1.5px] border-border focus:border-primary aria-invalid:border-danger"
                 />
@@ -193,16 +231,11 @@ export default function SignUp() {
                   id="signup-last-name"
                   type="text"
                   value={lastName}
-                  onChange={(event) => {
-                    setLastName(event.target.value)
-
-                    if (fieldErrors.lastName) {
-                      setFieldErrors((current) => ({
-                        ...current,
-                        lastName: '',
-                      }))
-                    }
-                  }}
+                  maxLength={MAX_FIELD_LENGTH}
+                  onPaste={(event) => handlePaste(event, 'lastName', setLastName)}
+                  onChange={(event) =>
+                    updateField('lastName', event.target.value, setLastName)
+                  }
                   aria-invalid={Boolean(fieldErrors.lastName)}
                   className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all bg-card text-foreground border-[1.5px] border-border focus:border-primary aria-invalid:border-danger"
                 />
@@ -229,16 +262,11 @@ export default function SignUp() {
                 id="signup-username"
                 type="text"
                 value={username}
-                onChange={(event) => {
-                  setUsername(event.target.value)
-
-                  if (fieldErrors.username) {
-                    setFieldErrors((current) => ({
-                      ...current,
-                      username: '',
-                    }))
-                  }
-                }}
+                maxLength={MAX_FIELD_LENGTH}
+                onPaste={(event) => handlePaste(event, 'username', setUsername)}
+                onChange={(event) =>
+                  updateField('username', event.target.value, setUsername)
+                }
                 aria-invalid={Boolean(fieldErrors.username)}
                 className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all bg-card text-foreground border-[1.5px] border-border focus:border-primary aria-invalid:border-danger"
               />
@@ -263,16 +291,11 @@ export default function SignUp() {
                 id="signup-email"
                 type="email"
                 value={email}
-                onChange={(event) => {
-                  setEmail(event.target.value)
-
-                  if (fieldErrors.email) {
-                    setFieldErrors((current) => ({
-                      ...current,
-                      email: '',
-                    }))
-                  }
-                }}
+                maxLength={MAX_FIELD_LENGTH}
+                onPaste={(event) => handlePaste(event, 'email', setEmail)}
+                onChange={(event) =>
+                  updateField('email', event.target.value, setEmail)
+                }
                 aria-invalid={Boolean(fieldErrors.email)}
                 className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all bg-card text-foreground border-[1.5px] border-border focus:border-primary aria-invalid:border-danger"
               />
@@ -303,16 +326,11 @@ export default function SignUp() {
                 id="signup-password"
                 type="password"
                 value={password}
-                onChange={(event) => {
-                  setPassword(event.target.value)
-
-                  if (fieldErrors.password) {
-                    setFieldErrors((current) => ({
-                      ...current,
-                      password: '',
-                    }))
-                  }
-                }}
+                maxLength={MAX_FIELD_LENGTH}
+                onPaste={(event) => handlePaste(event, 'password', setPassword)}
+                onChange={(event) =>
+                  updateField('password', event.target.value, setPassword)
+                }
                 aria-invalid={Boolean(fieldErrors.password)}
                 className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all bg-card text-foreground border-[1.5px] border-border focus:border-primary aria-invalid:border-danger"
               />
