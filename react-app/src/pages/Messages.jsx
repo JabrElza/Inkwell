@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useOutletContext } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
-import { getConversations, getMessages, searchUsers, sendMessage } from '../lib/messageRepository.js'
+import { getMessages, searchUsers, sendMessage } from '../lib/messageRepository.js'
 
 function formatTime(value) {
   if (!value) return ''
@@ -15,9 +15,8 @@ function formatTime(value) {
 export default function Messages() {
   const auth = useAuth()
   const me = auth?.username ?? null
+  const { conversations, conversationError: listError, refreshConversations } = useOutletContext()
 
-  const [conversations, setConversations] = useState([])
-  const [listError, setListError] = useState('')
   const [selected, setSelected] = useState(null)
   const [messages, setMessages] = useState([])
   const [threadError, setThreadError] = useState('')
@@ -36,19 +35,6 @@ export default function Messages() {
   const threadEndRef = useRef(null)
   const selectedRef = useRef(null)
   const skipSearchRef = useRef(false)
-
-  const loadConversations = useCallback(async () => {
-    try {
-      setConversations(await getConversations())
-      setListError('')
-    } catch (error) {
-      setListError(error.message)
-    }
-  }, [])
-
-  useEffect(() => {
-    loadConversations()
-  }, [loadConversations])
 
   useEffect(() => {
     if (modalOpen) recipientInputRef.current?.focus()
@@ -96,7 +82,6 @@ export default function Messages() {
   useEffect(() => {
     const timer = setInterval(async () => {
       if (document.hidden || sending) return
-      loadConversations()
       const current = selectedRef.current
       if (!current) return
       try {
@@ -112,7 +97,7 @@ export default function Messages() {
       }
     }, 5000)
     return () => clearInterval(timer)
-  }, [sending, loadConversations])
+  }, [sending])
 
   async function openConversation(username) {
     setSelected(username)
@@ -200,7 +185,7 @@ export default function Messages() {
       } catch {
         // The message was sent; it will show the next time the conversation loads.
       }
-      loadConversations()
+      refreshConversations()
     } catch (error) {
       setSendError(error.message || 'Unable to send message')
     } finally {
@@ -256,7 +241,17 @@ export default function Messages() {
                   }`}
                 >
                   <span className="flex items-baseline justify-between gap-3">
-                    <span className="truncate font-medium">{conversation.username}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="truncate font-medium">{conversation.username}</span>
+                      {conversation.unreadCount > 0 && (
+                        <span
+                          aria-label={`${conversation.unreadCount} unread messages`}
+                          className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-semibold leading-none text-white"
+                        >
+                          {conversation.unreadCount}
+                        </span>
+                      )}
+                    </span>
                     <span className="shrink-0 text-xs text-muted-foreground">{formatTime(conversation.lastMessageAt)}</span>
                   </span>
                   <span className="block truncate text-sm text-muted-foreground">

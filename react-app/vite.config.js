@@ -8,6 +8,18 @@ export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss()],
   server: {
+    // `npm run dev` sends backend/*.php calls to the deployed aptitude backend (and therefore its database).
+    proxy: {
+      '/backend': {
+        target: 'https://aptitude.cse.buffalo.edu',
+        changeOrigin: true,
+        rewrite: (path) => `/CSE442/2026-Fall/cse-442e${path}`,
+        cookieDomainRewrite: '',
+        cookiePathRewrite: '/',
+      },
+    },
+  },
+  server: {
     // Forward backend/*.php calls from `npm run dev` to the PHP backend (and its database) on aptitude.
     proxy: {
       '/backend': {

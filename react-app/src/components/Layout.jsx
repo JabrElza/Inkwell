@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
 import { logout } from '../lib/api.js'
+import { getConversations } from '../lib/messageRepository.js'
 import FlashMessage from './FlashMessage.jsx'
 
 const NAV_LINKS = [
@@ -13,10 +14,19 @@ const NAV_LINKS = [
 ]
 
 export default function Layout() {
-  const { loading, guest, refresh } = useAuth()
+  const { loading, guest, username, refresh } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
   const [loggingOut, setLoggingOut] = useState(false)
+  const [conversationState, setConversationState] = useState({ username: null, conversations: [] })
+  const [conversationErrorState, setConversationErrorState] = useState({ username: null, message: '' })
+  const conversations = !guest && conversationState.username === username
+    ? conversationState.conversations
+    : []
+  const conversationError = !guest && conversationErrorState.username === username
+    ? conversationErrorState.message
+    : ''
+  const unreadTotal = conversations.reduce((total, conversation) => total + conversation.unreadCount, 0)
   const [theme, setTheme] = useState(() => {
     try {
       return localStorage.getItem('inkwell-theme') === 'dark' ? 'dark' : 'light'
@@ -33,6 +43,38 @@ export default function Layout() {
       // Browsers can disable local storage; the current page still changes theme.
     }
   }, [theme])
+
+  const refreshConversations = useCallback(async () => {
+    try {
+      const freshConversations = await getConversations()
+      setConversationState({ username, conversations: freshConversations })
+      setConversationErrorState({ username, message: '' })
+    } catch (error) {
+      setConversationErrorState({
+        username,
+        message: error.message || 'Unable to load conversations',
+      })
+    }
+  }, [username])
+
+  useEffect(() => {
+    if (guest) return undefined
+
+    let pending = false
+    const poll = async () => {
+      if (pending) return
+      pending = true
+      try {
+        await refreshConversations()
+      } finally {
+        pending = false
+      }
+    }
+
+    poll()
+    const timer = setInterval(poll, 5000)
+    return () => clearInterval(timer)
+  }, [guest, refreshConversations])
 
   async function handleLogout() {
     if (loggingOut) return
@@ -67,13 +109,26 @@ export default function Layout() {
               <NavLink
                 key={to}
                 to={to}
+                aria-label={label === 'Messages' && unreadTotal > 0
+                  ? `Messages, ${unreadTotal} unread messages`
+                  : undefined}
                 className={({ isActive }) =>
                   `text-sm font-medium pb-1.5 border-b-2 transition-colors ${
                     isActive ? 'text-foreground border-primary' : 'text-muted-foreground border-transparent hover:text-foreground'
                   }`
                 }
               >
-                {label}
+                <span className="inline-flex items-center gap-1.5">
+                  {label}
+                  {label === 'Messages' && unreadTotal > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-semibold leading-none text-white"
+                    >
+                      {unreadTotal}
+                    </span>
+                  )}
+                </span>
               </NavLink>
             ))}
           </nav>
@@ -106,7 +161,7 @@ export default function Layout() {
         </header>
       )}
       <main className="flex-1 flex flex-col">
-        <Outlet />
+        <Outlet context={{ conversations, conversationError, refreshConversations }} />
       </main>
       {loggingOut && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 px-4" role="presentation">
