@@ -269,6 +269,10 @@ function runFollowEndpoint(): void
         sendFollowResponse(['success' => false, 'error' => 'Method not allowed, use GET or POST'], 405);
     }
 
+    if ($method === 'POST') {
+        requireCsrfToken();
+    }
+
     $routeKeys = ['target_username', 'followers_of', 'followed_by', 'follow_feed'];
     $allowedQueryKeys = $method === 'GET' ? $routeKeys : ['target_username', 'action'];
     $providedRouteKeys = array_values(array_filter(

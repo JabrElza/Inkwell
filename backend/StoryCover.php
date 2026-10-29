@@ -54,6 +54,8 @@ if ($method !== 'POST' && $method !== 'DELETE') {
     coverResponse(405, ['success' => false, 'error' => 'Method not allowed']);
 }
 
+requireCsrfToken();
+
 // PHP empties both form fields and files when the entire request exceeds post_max_size.
 if ($method === 'POST' && empty($_POST) && empty($_FILES)
     && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > phpSizeInBytes((string) ini_get('post_max_size'))) {
