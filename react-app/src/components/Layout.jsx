@@ -79,13 +79,13 @@ export default function Layout() {
                   }`
                 }
               >
-                <span className={`relative inline-flex items-center ${label === 'Messages' ? 'pr-6' : ''}`}>
+                <span className="relative inline-flex items-center">
                   {label}
                   {label === 'Messages' && (
                     <UnreadBadge
                       count={unreadTotal}
                       decorative
-                      className="absolute right-1 -top-1.5 rounded-full ring-2 ring-background"
+                      className="absolute -right-3.5 -top-2 rounded-full ring-2 ring-background"
                     />
                   )}
                 </span>
