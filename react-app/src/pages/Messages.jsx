@@ -112,6 +112,7 @@ export default function Messages() {
       setThreadError(error.message)
     } finally {
       setThreadLoading(false)
+      await refreshConversations()
     }
   }
 
