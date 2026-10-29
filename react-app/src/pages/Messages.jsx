@@ -37,6 +37,10 @@ export default function Messages() {
   const skipSearchRef = useRef(false)
 
   useEffect(() => {
+    refreshConversations()
+  }, [refreshConversations])
+
+  useEffect(() => {
     if (modalOpen) recipientInputRef.current?.focus()
   }, [modalOpen])
 
