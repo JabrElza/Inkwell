@@ -77,12 +77,46 @@ try {
         $stories
     );
 
+    $earnedBadges = [];
+    if ($storiesAuthored !== []) {
+        $earnedBadges[] = 'first_story';
+    }
+
+    $statement = $database->prepare(
+        "SELECT 1 FROM chapters c
+         JOIN stories s ON s.storyId = c.storyId
+         WHERE s.createdBy = :uuid AND c.status = 'published'
+         LIMIT 1"
+    );
+    $statement->execute([':uuid' => $profileUser['uuid']]);
+    if ($statement->fetchColumn() !== false) {
+        $earnedBadges[] = 'first_chapter';
+    }
+
+    // Comments are created by the comment feature when it is first used.
+    if ($database->query("SHOW TABLES LIKE 'comments'")->fetchColumn() !== false) {
+        $statement = $database->prepare(
+            'SELECT 1 FROM comments c
+             JOIN stories s ON s.storyId = c.storyId
+             WHERE c.userUuid = :reviewer AND s.createdBy <> :author
+             LIMIT 1'
+        );
+        $statement->execute([
+            ':reviewer' => $profileUser['uuid'],
+            ':author' => $profileUser['uuid'],
+        ]);
+        if ($statement->fetchColumn() !== false) {
+            $earnedBadges[] = 'first_review';
+        }
+    }
+
     sendProfileResponse([
         'success' => true,
         'username' => $profileUser['username'],
         'email' => $profileDetails['email'],
         'description' => $profileDetails['description'] ?? '',
         'stories_authored' => $storiesAuthored,
+        'earned_badges' => $earnedBadges,
     ]);
 } catch (Throwable $exception) {
     error_log('Profile error: ' . $exception->getMessage());
