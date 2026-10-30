@@ -42,7 +42,7 @@ try {
                 creator.username AS creatorUsername
          FROM storyCollaborators sc
          INNER JOIN stories s ON s.storyId = sc.storyId
-         INNER JOIN SignUp creator ON creator.uuid = s.createdBy
+         INNER JOIN users creator ON creator.uuid = s.createdBy
          WHERE sc.userUuid = :userUuid
          ORDER BY s.storyId DESC'
     );

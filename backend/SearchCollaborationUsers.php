@@ -20,7 +20,7 @@ try {
     if ($query === '') respond(200, ['success'=>true, 'users'=>[]]);
     // LOCATE treats user-entered percent and underscore literally.
     $statement = $database->prepare(
-        'SELECT uuid AS userUuid, username FROM SignUp
+        'SELECT uuid AS userUuid, username FROM users
          WHERE LOCATE(:query, username) > 0 AND uuid <> :me
          ORDER BY username, uuid LIMIT 8'
     );
