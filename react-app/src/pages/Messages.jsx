@@ -35,11 +35,12 @@ export default function Messages() {
   const recipientInputRef = useRef(null)
   const threadEndRef = useRef(null)
   const selectedRef = useRef(null)
+  const selectionIdRef = useRef(0)
+  const messageRequestIdRef = useRef(0)
+  const pollInFlightRef = useRef(false)
+  const sendingRef = useRef(false)
+  const threadLoadingRef = useRef(false)
   const skipSearchRef = useRef(false)
-
-  useEffect(() => {
-    refreshConversations()
-  }, [refreshConversations])
 
   useEffect(() => {
     if (modalOpen) recipientInputRef.current?.focus()
@@ -57,10 +58,6 @@ export default function Messages() {
   useEffect(() => {
     threadEndRef.current?.scrollIntoView?.({ block: 'end' })
   }, [messages, selected])
-
-  useEffect(() => {
-    selectedRef.current = selected
-  }, [selected])
 
   useEffect(() => {
     const text = recipient.trim().replace(/^@/, '')
@@ -86,12 +83,19 @@ export default function Messages() {
 
   useEffect(() => {
     const timer = setInterval(async () => {
-      if (document.hidden || sending) return
+      if (document.hidden || sendingRef.current || threadLoadingRef.current || pollInFlightRef.current) return
       const current = selectedRef.current
       if (!current) return
+      const selectionId = selectionIdRef.current
+      const requestId = ++messageRequestIdRef.current
+      pollInFlightRef.current = true
       try {
         const fresh = await getMessages(current)
-        if (selectedRef.current !== current) return
+        if (
+          selectedRef.current !== current
+          || selectionIdRef.current !== selectionId
+          || messageRequestIdRef.current !== requestId
+        ) return
         setMessages((old) =>
           old.length === fresh.length && old[old.length - 1]?.messageId === fresh[fresh.length - 1]?.messageId
             ? old
@@ -99,24 +103,42 @@ export default function Messages() {
         )
       } catch {
         // Keep showing the current messages; the next check will try again.
+      } finally {
+        pollInFlightRef.current = false
       }
     }, 5000)
     return () => clearInterval(timer)
-  }, [sending])
+  }, [])
 
   async function openConversation(username) {
+    const selectionId = ++selectionIdRef.current
+    selectedRef.current = username
+    const requestId = ++messageRequestIdRef.current
     setSelected(username)
     setMessages([])
     setThreadError('')
     setSendError('')
     setDraft('')
+    threadLoadingRef.current = true
     setThreadLoading(true)
     try {
-      setMessages(await getMessages(username))
+      const fresh = await getMessages(username)
+      if (
+        selectedRef.current === username
+        && selectionIdRef.current === selectionId
+        && messageRequestIdRef.current === requestId
+      ) {
+        setMessages(fresh)
+      }
     } catch (error) {
-      setThreadError(error.message)
+      if (selectionIdRef.current === selectionId && messageRequestIdRef.current === requestId) {
+        setThreadError(error.message)
+      }
     } finally {
-      setThreadLoading(false)
+      if (selectionIdRef.current === selectionId) {
+        threadLoadingRef.current = false
+        setThreadLoading(false)
+      }
       await refreshConversations()
     }
   }
@@ -154,12 +176,19 @@ export default function Messages() {
       return
     }
 
+    const selectionIdAtStart = selectionIdRef.current
     setStarting(true)
     try {
       const existing = await getMessages(username)
+      if (selectionIdRef.current !== selectionIdAtStart) return
+      ++selectionIdRef.current
+      selectedRef.current = username
+      ++messageRequestIdRef.current
       setModalOpen(false)
       setRecipientError('')
       setSelected(username)
+      threadLoadingRef.current = false
+      setThreadLoading(false)
       setMessages(existing)
       setThreadError('')
       setSendError('')
@@ -173,7 +202,8 @@ export default function Messages() {
 
   async function handleSend(event) {
     event.preventDefault()
-    if (!selected || sending) return
+    const recipientUsername = selectedRef.current
+    if (!recipientUsername || sendingRef.current) return
 
     const text = draft.trim()
     if (text === '') {
@@ -181,20 +211,35 @@ export default function Messages() {
       return
     }
 
+    const selectionId = selectionIdRef.current
+    sendingRef.current = true
     setSending(true)
     setSendError('')
     try {
-      await sendMessage(selected, text)
-      setDraft('')
-      try {
-        setMessages(await getMessages(selected))
-      } catch {
-        // The message was sent; it will show the next time the conversation loads.
+      await sendMessage(recipientUsername, text)
+      if (selectionIdRef.current === selectionId) {
+        setDraft((current) => current.trim() === text ? '' : current)
+        const requestId = ++messageRequestIdRef.current
+        try {
+          const fresh = await getMessages(recipientUsername)
+          if (
+            selectedRef.current === recipientUsername
+            && selectionIdRef.current === selectionId
+            && messageRequestIdRef.current === requestId
+          ) {
+            setMessages(fresh)
+          }
+        } catch {
+          // The message was sent; it will show the next time the conversation loads.
+        }
       }
       refreshConversations()
     } catch (error) {
-      setSendError(error.message || 'Unable to send message')
+      if (selectionIdRef.current === selectionId) {
+        setSendError(error.message || 'Unable to send message')
+      }
     } finally {
+      sendingRef.current = false
       setSending(false)
     }
   }
