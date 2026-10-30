@@ -1,8 +1,188 @@
 import CollaborationPanel from './CollaborationPanel.jsx';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { requiredTagOptions, tagName } from '../lib/tagRepository.js';
 import { removeStoryCover, uploadStoryCover } from '../lib/coverRepository.js';
+
+// Caret offsets use DOM UTF-16 units, with explicit separators for block/BR
+// boundaries. Never compare raw HTML offsets: formatting is not chapter text.
+const CARET_BLOCKS = new Set(['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'UL', 'OL', 'BLOCKQUOTE', 'PRE']);
+
+function editorTextModel(root) {
+  const parts = [];
+  const segments = [];
+  const positions = new WeakMap();
+  let length = 0;
+  let lastCharacter = '';
+  const append = (text, start, end, node = null) => {
+    if (!text) return;
+    segments.push({ from: length, to: length + text.length, start, end, node });
+    parts.push(text);
+    length += text.length;
+    lastCharacter = text[text.length - 1];
+  };
+  const walk = node => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      positions.set(node, length);
+      append(node.data, { node, offset: 0 }, { node, offset: node.length }, node);
+      return;
+    }
+    const start = length;
+    const boundaries = [length];
+    const children = Array.from(node.childNodes);
+    children.forEach((child, index) => {
+      if (child.nodeName === 'BR') {
+        positions.set(child, [length]);
+        append('\n', { node, offset: index }, { node, offset: index + 1 });
+      } else {
+        walk(child);
+        if (CARET_BLOCKS.has(child.nodeName) && (length === boundaries[index] || lastCharacter !== '\n')) {
+          append('\n', { node: child, offset: child.childNodes.length }, { node, offset: index + 1 });
+        }
+      }
+      boundaries.push(length);
+    });
+    positions.set(node, boundaries.length ? boundaries : [start]);
+  };
+  walk(root);
+  return {
+    text: parts.join(''),
+    offsetAt(node, offset) {
+      const position = positions.get(node);
+      if (typeof position === 'number') return position + Math.min(offset, node.length);
+      return position?.[Math.min(offset, position.length - 1)] ?? null;
+    },
+    pointAt(offset) {
+      const target = Math.max(0, Math.min(offset, length));
+      let low = 0;
+      let high = segments.length - 1;
+      while (low <= high) {
+        const mid = (low + high) >> 1;
+        const segment = segments[mid];
+        if (target < segment.from) high = mid - 1;
+        else if (target >= segment.to) low = mid + 1;
+        else if (segment.node) return { node: segment.node, offset: target - segment.from };
+        else return target === segment.from ? segment.start : segment.end;
+      }
+      return segments[segments.length - 1]?.end ?? { node: root, offset: 0 };
+    },
+  };
+}
+
+function chapterTextChanges(before, after) {
+  let prefix = 0;
+  while (prefix < before.length && prefix < after.length && before[prefix] === after[prefix]) prefix += 1;
+  let suffix = 0;
+  while (suffix < before.length - prefix && suffix < after.length - prefix &&
+    before[before.length - 1 - suffix] === after[after.length - 1 - suffix]) suffix += 1;
+  const oldText = before.slice(prefix, before.length - suffix);
+  const newText = after.slice(prefix, after.length - suffix);
+  const wrap = changes => [
+    ...(prefix ? [{ type: 'equal', length: prefix }] : []),
+    ...changes,
+    ...(suffix ? [{ type: 'equal', length: suffix }] : []),
+  ];
+  if (!oldText.length) return wrap(newText.length ? [{ type: 'insert', length: newText.length }] : []);
+  if (!newText.length) return wrap([{ type: 'delete', length: oldText.length }]);
+
+  // Bounded Myers diff follows unchanged runs across multiple separate edits.
+  // For very large rewrites, use the surviving prefix/suffix and a replacement
+  // boundary instead of blocking typing with an unbounded comparison.
+  let budget = 500000;
+  const furthest = new Map([[1, 0]]);
+  const trace = [];
+  for (let distance = 0; distance <= Math.min(oldText.length + newText.length, 256); distance += 1) {
+    trace.push(new Map(furthest));
+    for (let diagonal = -distance; diagonal <= distance; diagonal += 2) {
+      if (--budget < 0) return wrap([{ type: 'replace', oldLength: oldText.length, length: newText.length }]);
+      let x = diagonal === -distance || (diagonal !== distance &&
+        (furthest.get(diagonal - 1) ?? -Infinity) < (furthest.get(diagonal + 1) ?? -Infinity))
+        ? (furthest.get(diagonal + 1) ?? 0) : (furthest.get(diagonal - 1) ?? 0) + 1;
+      let y = x - diagonal;
+      while (x < oldText.length && y < newText.length && oldText[x] === newText[y]) {
+        x += 1;
+        y += 1;
+        if (--budget < 0) return wrap([{ type: 'replace', oldLength: oldText.length, length: newText.length }]);
+      }
+      furthest.set(diagonal, x);
+      if (x < oldText.length || y < newText.length) continue;
+      const reversed = [];
+      for (let step = trace.length - 1; step >= 0; step -= 1) {
+        const previous = trace[step];
+        const k = x - y;
+        const previousK = k === -step || (k !== step &&
+          (previous.get(k - 1) ?? -Infinity) < (previous.get(k + 1) ?? -Infinity)) ? k + 1 : k - 1;
+        const previousX = previous.get(previousK) ?? 0;
+        const previousY = previousX - previousK;
+        const equalLength = Math.min(x - previousX, y - previousY);
+        if (equalLength > 0) {
+          reversed.push({ type: 'equal', length: equalLength });
+          x -= equalLength;
+          y -= equalLength;
+        }
+        if (step === 0) break;
+        if (x === previousX) { reversed.push({ type: 'insert', length: 1 }); y -= 1; }
+        else { reversed.push({ type: 'delete', length: 1 }); x -= 1; }
+      }
+      return wrap(reversed.reverse());
+    }
+  }
+  return wrap([{ type: 'replace', oldLength: oldText.length, length: newText.length }]);
+}
+
+function mapChapterOffset(offset, changes, affinity = 'right') {
+  let oldPosition = 0;
+  let newPosition = 0;
+  for (const change of changes) {
+    if (change.type === 'insert') {
+      if (offset === oldPosition && affinity === 'left') return newPosition;
+      newPosition += change.length;
+    } else if (change.type === 'equal') {
+      if (offset < oldPosition + change.length || (affinity === 'left' && offset === oldPosition + change.length)) {
+        return newPosition + Math.max(0, offset - oldPosition);
+      }
+      oldPosition += change.length;
+      newPosition += change.length;
+    } else if (change.type === 'delete') {
+      if (offset < oldPosition + change.length) return newPosition;
+      oldPosition += change.length;
+    } else {
+      if (offset < oldPosition + change.oldLength) {
+        return newPosition + (offset - oldPosition > change.oldLength / 2 ? change.length : 0);
+      }
+      oldPosition += change.oldLength;
+      newPosition += change.length;
+    }
+  }
+  return newPosition;
+}
+
+function replaceChapterHtml(editor, html, preserveSelection) {
+  const selection = window.getSelection();
+  const hasEditorFocus = editor === document.activeElement || editor.contains(document.activeElement);
+  const canRestore = preserveSelection && hasEditorFocus && selection?.rangeCount &&
+    editor.contains(selection.anchorNode) && editor.contains(selection.focusNode);
+  const scrollX = window.scrollX;
+  const scrollY = window.scrollY;
+  const scrollTop = editor.scrollTop;
+  const scrollLeft = editor.scrollLeft;
+  const oldModel = canRestore ? editorTextModel(editor) : null;
+  const anchor = oldModel?.offsetAt(selection.anchorNode, selection.anchorOffset);
+  const focus = oldModel?.offsetAt(selection.focusNode, selection.focusOffset);
+  editor.innerHTML = html;
+  if (!oldModel || anchor === null || focus === null) return;
+  const newModel = editorTextModel(editor);
+  const changes = chapterTextChanges(oldModel.text, newModel.text);
+  const collapsed = anchor === focus;
+  const nextAnchor = newModel.pointAt(mapChapterOffset(anchor, changes, collapsed || anchor < focus ? 'right' : 'left'));
+  const nextFocus = newModel.pointAt(mapChapterOffset(focus, changes, collapsed || focus < anchor ? 'right' : 'left'));
+  // Preserve selection direction as well as the endpoints, without focusing an
+  // editor that the user has left or carrying a caret into another chapter.
+  selection.setBaseAndExtent(nextAnchor.node, nextAnchor.offset, nextFocus.node, nextFocus.offset);
+  editor.scrollTop = scrollTop;
+  editor.scrollLeft = scrollLeft;
+  window.scrollTo(scrollX, scrollY);
+}
 
 const createTemporaryChapter = chapterNum => ({
   id: `new-${crypto.randomUUID()}`,
@@ -126,6 +306,9 @@ function EditorSession({ initialStoryId }) {
   const [formatMenu, setFormatMenu] = useState(null);
 
   const editorRef = useRef(null);
+  const displayedEditorRef = useRef(null);
+  const displayedChapterRef = useRef(null);
+  const composingRef = useRef(false);
   const tagMenuRef = useRef(null);
   const initializedRef = useRef(false);
   const savingRef = useRef(false);
@@ -251,13 +434,20 @@ function EditorSession({ initialStoryId }) {
     return () => URL.revokeObjectURL(coverPreviewUrl);
   }, [coverPreviewUrl]);
 
-  useEffect(() => {
-    if (!showPreview && editorRef.current) {
-      const content = activeChapter?.content ?? '';
-      // Local input already changed this DOM. Reassigning equal HTML resets
-      // the browser selection; only external/chapter changes need a write.
-      if (editorRef.current.innerHTML !== content) editorRef.current.innerHTML = content;
+  useLayoutEffect(() => {
+    const editor = editorRef.current;
+    if (showPreview || !editor) {
+      displayedEditorRef.current = null;
+      return;
     }
+    if (composingRef.current) return;
+    const content = activeChapter?.content ?? '';
+    if (editor.innerHTML !== content) {
+      const sameChapter = displayedEditorRef.current === editor && displayedChapterRef.current === activeChapterId;
+      replaceChapterHtml(editor, content, sameChapter);
+    }
+    displayedEditorRef.current = editor;
+    displayedChapterRef.current = activeChapterId;
   }, [activeChapterId, activeChapter?.content, showPreview]);
 
   useEffect(() => {
@@ -290,7 +480,7 @@ function EditorSession({ initialStoryId }) {
             typeof data.chapterBody !== 'string' ||
             !(data.chapterTitle === null || typeof data.chapterTitle === 'string')) return;
         setLiveError('');
-        if (dirtyRef.current.has(activeChapterId) || inFlightIdsRef.current.has(activeChapterId)) return;
+        if (composingRef.current || dirtyRef.current.has(activeChapterId) || inFlightIdsRef.current.has(activeChapterId)) return;
         const incoming = chapterFromApi(data);
         setChapters(previous => previous.map(c => c.id === activeChapterId ? incoming : c));
       } catch { setLiveError('Unable to read a live chapter update.'); }
@@ -401,7 +591,7 @@ function EditorSession({ initialStoryId }) {
   };
 
   const persist = async ({ publishActiveChapter = false, manual = false, navigateAfterSave = true } = {}) => {
-    if (!initializedRef.current || savingRef.current || blockedRef.current ||
+    if (!initializedRef.current || savingRef.current || composingRef.current || blockedRef.current ||
         accessRevoked || loading || loadError) return false;
     if (publishActiveChapter && !isOwner) return false;
     const storyTitle = title.trim();
@@ -446,7 +636,6 @@ function EditorSession({ initialStoryId }) {
         inFlightIdsRef.current.add(chapter.id);
         let working = chapter;
         if (chapter.isTemporary) {
-          if (!isOwner) throw new Error('Only the story creator may add chapters.');
           let created = createdChaptersRef.current.get(chapter.id);
           if (!created) {
             const data = await post('backend/CreateChapter.php', {
@@ -471,9 +660,13 @@ function EditorSession({ initialStoryId }) {
       }
 
       if (isOwner) {
+        // Publishing the active chapter also makes its story visible.
+        // Update local visibility only after the server acknowledges it.
+        const nextStoryStatus = publishActiveChapter ? 'published' : storyStatus;
         await post('backend/UpdateStory.php', {
-          storyId: savedStoryId, storyTitle, genres, storyStatus,
+          storyId: savedStoryId, storyTitle, genres, storyStatus: nextStoryStatus,
         });
+        setStoryStatus(nextStoryStatus);
       }
       if (isOwner && manual && coverChange?.type === 'upload') {
         const coverUrl = await uploadStoryCover(savedStoryId, coverChange.file);
@@ -536,7 +729,7 @@ function EditorSession({ initialStoryId }) {
   };
 
   const addChapter = () => {
-    if (!isOwner || blockedRef.current || loading || loadError) return;
+    if (blockedRef.current || accessRevoked || loading || loadError) return;
     const nextNumber = Math.max(0, ...chapters.map(chapter => chapter.chapterNum)) + 1;
     const newChapter = createTemporaryChapter(nextNumber);
     setChapters(previous => [...previous, newChapter]);
@@ -612,7 +805,7 @@ function EditorSession({ initialStoryId }) {
 
   const wordCount = getPlainText(activeChapter?.content).trim().split(/\s+/).filter(Boolean).length;
   const chapterIsSetToPublish =
-    activeChapter?.status === 'published' && !dirtyChapterIds.has(activeChapter.id);
+    activeChapter?.status === 'published' && storyStatus === 'published' && !dirtyChapterIds.has(activeChapter.id);
   const displayedCoverUrl = coverChange?.type === 'remove' ? null : coverPreviewUrl || savedCoverUrl;
   const hasUnsavedCover = Boolean(coverChange);
 
@@ -631,9 +824,9 @@ function EditorSession({ initialStoryId }) {
             <button onClick={() => setShowPreview(value => !value)} className="px-3 py-2 rounded-xl text-xs font-medium" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}>
               {showPreview ? 'Edit' : 'Preview'}
             </button>
-            <button onClick={manualSave} disabled={accessRevoked || loading || saveStatus === 'saving'} className="px-3 py-2 rounded-xl text-xs font-medium disabled:opacity-50" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}>{storyStatus === 'published' && hasUnsavedCover ? 'Publish' : 'Save Draft'}</button>
-            {isOwner && <button onClick={setActiveChapterToPublish} disabled={loading || saveStatus === 'saving' || !activeChapter || chapterIsSetToPublish} className="px-4 py-2 rounded-xl text-xs font-semibold disabled:opacity-50" style={{ background: chapterIsSetToPublish ? 'var(--muted)' : 'var(--primary)', color: chapterIsSetToPublish ? 'var(--muted-foreground)' : 'var(--primary-foreground)' }}>
-              {chapterIsSetToPublish ? 'Set to publish ✓' : 'Set to publish'}
+            <button onClick={manualSave} disabled={accessRevoked || loading || saveStatus === 'saving'} className="px-3 py-2 rounded-xl text-xs font-medium disabled:opacity-50" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}>Save</button>
+            {isOwner && <button onClick={setActiveChapterToPublish} disabled={accessRevoked || loading || saveStatus === 'saving' || !activeChapter || chapterIsSetToPublish} className="px-4 py-2 rounded-xl text-xs font-semibold disabled:opacity-50" style={{ background: chapterIsSetToPublish ? 'var(--muted)' : 'var(--primary)', color: chapterIsSetToPublish ? 'var(--muted-foreground)' : 'var(--primary-foreground)' }}>
+              Publish
             </button>}
           </div>
         </header>
@@ -676,9 +869,9 @@ function EditorSession({ initialStoryId }) {
                     {storyStatus}
                   </span>
                 </div>
-                <button type="button" onClick={() => setStoryVisibility(storyStatus === 'published' ? 'draft' : 'published')} disabled={loading || saveStatus === 'saving'} className="w-full rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50" style={{ background: storyStatus === 'published' ? 'var(--muted)' : 'var(--primary)', color: storyStatus === 'published' ? 'var(--foreground)' : 'var(--primary-foreground)' }}>
-                  {storyStatus === 'published' ? 'Set story to draft' : 'Publish story'}
-                </button>
+                {storyStatus === 'published' && <button type="button" onClick={() => setStoryVisibility('draft')} disabled={accessRevoked || loading || saveStatus === 'saving'} className="w-full rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50" style={{ background: storyStatus === 'published' ? 'var(--muted)' : 'var(--primary)', color: storyStatus === 'published' ? 'var(--foreground)' : 'var(--primary-foreground)' }}>
+                  Set story to draft
+                </button>}
               </div>
               <div className="space-y-2">
                 <input ref={coverInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseCover} className="sr-only" aria-label="Upload cover image" />
@@ -699,7 +892,7 @@ function EditorSession({ initialStoryId }) {
             <section className="rounded-2xl overflow-hidden" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
               <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: '1px solid var(--border)' }}>
                 <p className="text-xs font-semibold" style={{ color: 'var(--muted-foreground)' }}>Chapters</p>
-                {isOwner && <button type="button" onClick={addChapter} disabled={loading || Boolean(loadError)} aria-label="Add chapter" className="w-6 h-6 rounded flex items-center justify-center disabled:opacity-50" style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}>+</button>}
+                <button type="button" onClick={addChapter} disabled={accessRevoked || loading || Boolean(loadError)} aria-label="Add chapter" className="w-6 h-6 rounded flex items-center justify-center disabled:opacity-50" style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}>+</button>
               </div>
               {loading && <p className="px-4 py-3 text-xs" style={{ color: 'var(--muted-foreground)' }}>Loading chapters…</p>}
               {!loading && !loadError && sortedChapters.length === 0 && <p className="px-4 py-3 text-xs" style={{ color: 'var(--muted-foreground)' }}>No chapters yet. Click + to add Chapter 1.</p>}
@@ -729,7 +922,7 @@ function EditorSession({ initialStoryId }) {
                 ))}
               </div>}
               {showPreview ? <div className="rounded-2xl p-5 min-h-96" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}><h2 className="text-lg font-semibold mb-4" style={{ fontFamily: 'Fraunces, serif' }}>{activeChapter?.title}</h2><div className="text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: activeChapter?.content ?? '' }} /></div> :
-                <div key={activeChapterId} contentEditable={!accessRevoked} suppressContentEditableWarning ref={editorRef} onInput={syncEditorContent} className="w-full rounded-2xl p-5 text-sm outline-none min-h-96 [&:empty:before]:content-['Start_writing_your_chapter…'] [&:empty:before]:text-muted-foreground [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-semibold [&_blockquote]:border-l-4 [&_blockquote]:pl-4 [&_blockquote]:italic [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6" style={{ background: 'var(--card)', border: '1.5px solid var(--border)', color: 'var(--foreground)', lineHeight: 1.8, fontFamily: 'Outfit, sans-serif' }} />}
+                <div key={activeChapterId} contentEditable={!accessRevoked} suppressContentEditableWarning ref={editorRef} onCompositionStart={() => { composingRef.current = true; }} onCompositionEnd={() => { composingRef.current = false; syncEditorContent(); }} onInput={syncEditorContent} className="w-full rounded-2xl p-5 text-sm outline-none min-h-96 [&:empty:before]:content-['Start_writing_your_chapter…'] [&:empty:before]:text-muted-foreground [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-semibold [&_blockquote]:border-l-4 [&_blockquote]:pl-4 [&_blockquote]:italic [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6" style={{ background: 'var(--card)', border: '1.5px solid var(--border)', color: 'var(--foreground)', lineHeight: 1.8, fontFamily: 'Outfit, sans-serif' }} />}
               <div className="flex justify-between text-xs" style={{ color: 'var(--muted-foreground)' }}><span>{wordCount} words</span><span>{getPlainText(activeChapter?.content).length} characters</span></div>
             </>}
           </main>
