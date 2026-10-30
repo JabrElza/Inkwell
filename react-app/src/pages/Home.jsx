@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { listFeedStories } from '../lib/storyRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
 import { storyGenres } from '../lib/tagRepository.js'
+import BookmarkButton from '../components/BookmarkButton.jsx'
 
 export default function Home() {
   const [stories, setStories] = useState([])
@@ -76,12 +77,15 @@ export default function Home() {
                   {story.chapterCount != null && <span>{story.chapterCount} {story.chapterCount === 1 ? 'chapter' : 'chapters'}</span>}
                 </div>
               )}
-              <Link
-                to={`/story/${story.storyId}`}
-                className="mt-3 inline-flex rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                Read
-              </Link>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+  <Link
+    to={`/story/${story.storyId}`}
+    className="inline-flex rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+  >
+    Read
+  </Link>
+  <BookmarkButton storyId={story.storyId} />
+</div>
             </div>
           </article>
         ))}

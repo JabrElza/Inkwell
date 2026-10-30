@@ -16,6 +16,19 @@ function coverResponse(int $status, array $body): never
     exit;
 }
 
+function phpSizeInBytes(string $value): int
+{
+    $value = trim($value);
+    $number = (int) $value;
+    $unit = strtolower(substr($value, -1));
+    return match ($unit) {
+        'g' => $number * 1024 * 1024 * 1024,
+        'm' => $number * 1024 * 1024,
+        'k' => $number * 1024,
+        default => $number,
+    };
+}
+
 function storedCoverPath(?string $url): ?string
 {
     if ($url === null) {
@@ -39,6 +52,14 @@ $method = $_SERVER['REQUEST_METHOD'] ?? '';
 if ($method !== 'POST' && $method !== 'DELETE') {
     header('Allow: POST, DELETE');
     coverResponse(405, ['success' => false, 'error' => 'Method not allowed']);
+}
+
+requireCsrfToken();
+
+// PHP empties both form fields and files when the entire request exceeds post_max_size.
+if ($method === 'POST' && empty($_POST) && empty($_FILES)
+    && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > phpSizeInBytes((string) ini_get('post_max_size'))) {
+    coverResponse(400, ['success' => false, 'error' => 'Cover must be 5 MB or smaller']);
 }
 
 $storyId = filter_var(
@@ -73,6 +94,9 @@ try {
 
     if ($method === 'POST') {
         $file = $_FILES['cover'] ?? null;
+        if (is_array($file) && in_array($file['error'] ?? null, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+            coverResponse(400, ['success' => false, 'error' => 'Cover must be 5 MB or smaller']);
+        }
         if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             coverResponse(400, ['success' => false, 'error' => 'Valid cover file is required']);
         }

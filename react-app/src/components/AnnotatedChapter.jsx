@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { getAnnotations, postAnnotation } from '../lib/annotationRepository.js'
 
+const MAX_ANNOTATION_LENGTH = 2000
+
 const ANNOTATED_STYLE = {
   backgroundColor: 'rgba(250, 204, 21, 0.35)',
   borderBottom: '2px solid rgba(202, 138, 4, 0.9)',
@@ -166,6 +168,10 @@ export default function AnnotatedChapter({ chapterId, blocks, fontSize, lineSpac
       setFormError('Annotation cannot be empty. Please write something before posting.')
       return
     }
+    if (comment.length > MAX_ANNOTATION_LENGTH) {
+      setFormError(`Annotation must be ${MAX_ANNOTATION_LENGTH} characters or fewer.`)
+      return
+    }
 
     setPostStatus('posting')
     setFormError('')
@@ -281,8 +287,8 @@ export default function AnnotatedChapter({ chapterId, blocks, fontSize, lineSpac
                   {activeAnnotations.map((item) => (
                     <div key={item.annotationId} className="space-y-1">
                       <div className="text-xs text-muted-foreground">On “{previewText(fullText.slice(item.startPosition, item.endPosition))}”</div>
-                      {item.username && <div className="text-sm font-semibold">{item.username}</div>}
-                      <div className="text-sm">{item.comment}</div>
+                      {item.username && <div className="break-words text-sm font-semibold">{item.username}</div>}
+                      <div className="break-words text-sm">{item.comment}</div>
                     </div>
                   ))}
                   <button
@@ -309,6 +315,12 @@ export default function AnnotatedChapter({ chapterId, blocks, fontSize, lineSpac
                     placeholder="Write an annotation…"
                     className="w-full rounded-xl border border-border bg-background p-3 text-sm outline-none"
                   />
+                  <div
+                    className={`text-right text-xs ${text.length > MAX_ANNOTATION_LENGTH ? 'text-red-600' : 'text-muted-foreground'}`}
+                    aria-live="polite"
+                  >
+                    {text.length} / {MAX_ANNOTATION_LENGTH}
+                  </div>
                   {formError && <div className="text-sm text-red-600" role="alert">{formError}</div>}
                   <div className="flex gap-2">
                     <button

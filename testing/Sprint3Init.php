@@ -5,6 +5,13 @@ require_once __DIR__ . '/../backend/dbCredentials.php';
 require_once __DIR__ . '/../backend/Response.php';
 
 // FUNCTIONS
+function sendJsonResponse(array $body): never {
+    sendNoCacheHeaders();
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($body);
+    exit;
+}
+
 function createTestUser(PDO $database,
     string $username,
     string $password,
@@ -87,12 +94,52 @@ function createStory(PDO $database,
     string $status = 'published'
 ): int {
 
-    // returns 0 if UUID doesn't exist, or if a story with that name already exists
-    if ($uuid == null) { return 0; }
-    $existing = $database->prepare('SELECT 1 FROM stories WHERE storyTitle = :storyTitle LIMIT 1');
+    // returns 0 if UUID is empty
+    if ($uuid === '') { return 0; }
+
+    // if a story with that title already exists, resets it (and its first chapter) to the given details
+    $existing = $database->prepare('SELECT storyId FROM stories WHERE storyTitle = :storyTitle ORDER BY storyId LIMIT 1');
     $existing->execute([':storyTitle' => $title]);
-    if ($existing->fetchColumn() !== false) { return 0; }
-    
+    $existingId = $existing->fetchColumn();
+    if ($existingId !== false) {
+        $storyId = (int)$existingId;
+        $database->prepare(
+            'UPDATE stories SET createdBy = :createdBy, genre = :genre, status = :status
+             WHERE storyId = :storyId'
+        )->execute([
+            ':createdBy' => $uuid,
+            ':genre' => $genre,
+            ':status' => $status,
+            ':storyId' => $storyId,
+        ]);
+
+        $chapter = $database->prepare('SELECT chapterId FROM chapters WHERE storyId = :storyId AND chapterNum = 1 LIMIT 1');
+        $chapter->execute([':storyId' => $storyId]);
+        $chapterId = $chapter->fetchColumn();
+        if ($chapterId !== false) {
+            $database->prepare(
+                'UPDATE chapters SET chapterTitle = :chapterTitle, chapterBody = :chapterBody, status = :status
+                 WHERE chapterId = :chapterId'
+            )->execute([
+                ':chapterTitle' => $title,
+                ':chapterBody' => $chapterBody,
+                ':status' => $status,
+                ':chapterId' => $chapterId,
+            ]);
+        } else {
+            $database->prepare(
+                'INSERT INTO chapters (storyId, chapterNum, chapterTitle, chapterBody, status)
+                 VALUES (:storyId, 1, :chapterTitle, :chapterBody, :status)'
+            )->execute([
+                ':storyId' => $storyId,
+                ':chapterTitle' => $title,
+                ':chapterBody' => $chapterBody,
+                ':status' => $status,
+            ]);
+        }
+        return $storyId;
+    }
+
     // Inserts story into DB
     $database->prepare(
         'INSERT INTO stories (createdBy, storyTitle, genre, status)
@@ -126,6 +173,16 @@ $stage = 'connecting to the database';
 try {
     $database = getDatabaseConnection();
 
+    $stage = 'creating follows table';
+    $database->exec(
+        'CREATE TABLE IF NOT EXISTS follows (
+            uuid CHAR(36) NOT NULL PRIMARY KEY,
+            followerOf JSON NOT NULL,
+            followedBy JSON NOT NULL,
+            updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB'
+    );
+
     $stage = 'starting the transaction';
     $database->beginTransaction();
 
@@ -153,13 +210,42 @@ try {
         'idk what to put here. I write, i guess. look forward to more stories soon-ish.'
     );
 
+    $stage = 'initializing follow relationships';
+    $createFollowEntry = $database->prepare(
+        "INSERT INTO follows (uuid, followerOf, followedBy)
+         VALUES (:uuid, '[]', '[]')
+         ON DUPLICATE KEY UPDATE uuid = uuid"
+    );
+    $createFollowEntry->execute([':uuid' => $kathyUuid]);
+    $createFollowEntry->execute([':uuid' => $nicholeUuid]);
+
+    $setFollowLists = $database->prepare(
+        'UPDATE follows
+         SET followerOf = :followerOf, followedBy = :followedBy,
+             updatedAt = CURRENT_TIMESTAMP
+         WHERE uuid = :uuid'
+    );
+    $setFollowLists->execute([
+        ':uuid' => $kathyUuid,
+        ':followerOf' => json_encode([$nicholeUuid], JSON_THROW_ON_ERROR),
+        ':followedBy' => '[]',
+    ]);
+    $setFollowLists->execute([
+        ':uuid' => $nicholeUuid,
+        ':followerOf' => '[]',
+        ':followedBy' => json_encode([$kathyUuid], JSON_THROW_ON_ERROR),
+    ]);
+
     $stage = 'creating stories';
     createStory($database, $nicholeUuid, 'The Tragedy of the Clinics', 'The story begins.');
 
     $stage = 'committing the transaction';
     $database->commit();
-    sendTextResponse(['success' => true]);
+    sendJsonResponse(['success' => true]);
 } catch (Throwable $exception) {
     if (isset($database) && $database->inTransaction()) { $database->rollBack(); }
-    sendTextResponse(['success' => false, 'error' => $stage]);
+    sendJsonResponse([
+        'success' => false,
+        'error' => 'Failed while ' . $stage . ': ' . $exception->getMessage(),
+    ]);
 }
