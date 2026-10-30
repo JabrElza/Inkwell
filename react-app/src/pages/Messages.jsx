@@ -251,7 +251,7 @@ export default function Messages() {
     <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
       <aside className="flex w-full flex-col border-b border-border md:w-80 md:border-b-0 md:border-r" aria-label="Conversations">
         <div className="flex items-center justify-between px-5 py-4">
-          <h1 className="text-2xl">Messages</h1>
+          <h1 className="flex-1 text-center text-2xl">Messages</h1>
           <button
             type="button"
             onClick={openModal}
