@@ -55,11 +55,17 @@ export default function Home() {
         <div className="mt-4 space-y-4">
         {visibleStories.map((story) => (
           <article key={story.storyId} className="flex gap-4 rounded-2xl border border-border bg-card p-4">
-            <img
-              src={story.coverUrl || placeholderCover}
-              alt={`Cover of ${story.storyTitle}`}
-              className="h-36 w-24 flex-none rounded-md object-cover sm:h-40 sm:w-28"
-            />
+            <Link
+              to={`/story/${story.storyId}`}
+              aria-label={`Read ${story.storyTitle}`}
+              className="flex-none rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <img
+                src={story.coverUrl || placeholderCover}
+                alt={`Cover of ${story.storyTitle}`}
+                className="h-36 w-24 rounded-md object-cover sm:h-40 sm:w-28"
+              />
+            </Link>
             <div className="flex min-w-0 flex-col items-start">
               <h2 className="text-xl leading-tight">{story.storyTitle}</h2>
               <p className="mt-1 text-sm text-muted-foreground">by {story.author
