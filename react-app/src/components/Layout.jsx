@@ -12,7 +12,7 @@ const NAV_LINKS = [
   { to: '/write', label: 'Write' },
   { to: '/profile', label: 'Profile' },
 ]
-12
+
 export default function Layout() {
   const { loading, guest, refresh } = useAuth()
   const location = useLocation()
@@ -69,7 +69,7 @@ export default function Layout() {
                 key={to}
                 to={to}
                 className={({ isActive }) =>
-                  `shrink-0 whitespace-nowrap text-sm font-medium pb-1.5 border-b-2 transition-colors ${
+                  `text-sm font-medium pb-1.5 border-b-2 transition-colors ${
                     isActive ? 'text-foreground border-primary' : 'text-muted-foreground border-transparent hover:text-foreground'
                   }`
                 }
