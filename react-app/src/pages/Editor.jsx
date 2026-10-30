@@ -176,8 +176,6 @@ function replaceChapterHtml(editor, html, preserveSelection) {
   const collapsed = anchor === focus;
   const nextAnchor = newModel.pointAt(mapChapterOffset(anchor, changes, collapsed || anchor < focus ? 'right' : 'left'));
   const nextFocus = newModel.pointAt(mapChapterOffset(focus, changes, collapsed || focus < anchor ? 'right' : 'left'));
-  // Preserve selection direction as well as the endpoints, without focusing an
-  // editor that the user has left or carrying a caret into another chapter.
   selection.setBaseAndExtent(nextAnchor.node, nextAnchor.offset, nextFocus.node, nextFocus.offset);
   editor.scrollTop = scrollTop;
   editor.scrollLeft = scrollLeft;
@@ -869,7 +867,7 @@ function EditorSession({ initialStoryId }) {
                     {storyStatus}
                   </span>
                 </div>
-                {storyStatus === 'published' && <button type="button" onClick={() => setStoryVisibility('draft')} disabled={accessRevoked || loading || saveStatus === 'saving'} className="w-full rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50" style={{ background: storyStatus === 'published' ? 'var(--muted)' : 'var(--primary)', color: storyStatus === 'published' ? 'var(--foreground)' : 'var(--primary-foreground)' }}>
+                {storyStatus === 'published' && <button type="button" onClick={() => setStoryVisibility('draft')} disabled={accessRevoked || loading || saveStatus === 'saving'} className="w-full rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>
                   Set story to draft
                 </button>}
               </div>
@@ -907,7 +905,27 @@ function EditorSession({ initialStoryId }) {
 
           <main className="lg:col-span-3 min-w-0 space-y-3">
             {!activeChapter && !loading ? <div className="rounded-2xl p-5 text-sm" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--muted-foreground)' }}>Add a chapter to begin writing.</div> : <>
-              <input type="text" value={activeChapter?.title ?? ''} disabled={accessRevoked || !activeChapter} onChange={event => updateActiveChapter({ title: event.target.value })} placeholder="Chapter title" className="w-full px-4 py-3 rounded-xl text-base font-semibold outline-none disabled:opacity-50" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)', fontFamily: 'Fraunces, serif' }} />
+              <div>
+  <input
+    type="text"
+    value={activeChapter?.title ?? ''}
+    disabled={accessRevoked || !activeChapter}
+    maxLength={150}
+    onChange={event => updateActiveChapter({ title: event.target.value })}
+    placeholder="Chapter title"
+    className="w-full px-4 py-3 rounded-xl text-base font-semibold outline-none disabled:opacity-50"
+    style={{
+      background: 'var(--card)',
+      border: '1px solid var(--border)',
+      color: 'var(--foreground)',
+      fontFamily: 'Fraunces, serif',
+    }}
+  />
+  <div className="flex justify-between mt-1 px-1 text-xs" style={{ color: 'var(--muted-foreground)' }}>
+    <span>Maximum 150 characters</span>
+    <span>{activeChapter?.title?.length ?? 0}/150</span>
+  </div>
+</div>
               {!showPreview && <div className="flex items-center gap-1 px-3 py-2 rounded-xl flex-wrap" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
                 {TOOLBAR_ACTIONS.map(([label, type, arg]) => <button key={label} onMouseDown={event => { event.preventDefault(); if (type === 'block') toggleBlockFormat(arg); else applyFormat(arg); }} className="px-2.5 py-1 rounded-lg text-xs" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{label}</button>)}
                 {[["Text Color", "color"], ["Highlight", "highlight"], ["Font", "font"]].map(([label, menu]) => (
@@ -932,4 +950,3 @@ function EditorSession({ initialStoryId }) {
     </div>
   );
 }
-
