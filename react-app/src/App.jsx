@@ -8,7 +8,6 @@ import SignUp from './pages/SignUp.jsx'
 import Home from './pages/Home.jsx'
 import Search from './pages/Search.jsx'
 import Messages from './pages/Messages.jsx'
-import GroupMessages from './pages/GroupMessages.jsx'
 import NotFound from './pages/NotFound.jsx'
 import Editor from './pages/Editor.jsx'
 import StoryView from './pages/StoryView.jsx'
@@ -92,7 +91,7 @@ export default function App() {
             path="/group-messages"
             element={(
               <AuthOnlyRoute>
-                <GroupMessages />
+                <Navigate to="/messages" replace />
               </AuthOnlyRoute>
             )}
           />

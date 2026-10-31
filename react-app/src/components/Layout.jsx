@@ -10,7 +10,6 @@ const NAV_LINKS = [
   { to: '/home', label: 'Feed' },
   { to: '/search', label: 'Search' },
   { to: '/messages', label: 'Messages' },
-  { to: '/group-messages', label: 'Group Messages' },
   { to: '/write', label: 'Write' },
   { to: '/profile', label: 'Profile' },
 ]
@@ -72,7 +71,7 @@ export default function Layout() {
                 key={to}
                 to={to}
                 className={({ isActive }) =>
-                  `text-sm font-medium pb-1.5 border-b-2 transition-colors ${
+                  `shrink-0 whitespace-nowrap text-sm font-medium pb-1.5 border-b-2 transition-colors ${
                     isActive ? 'text-foreground border-primary' : 'text-muted-foreground border-transparent hover:text-foreground'
                   }`
                 }
