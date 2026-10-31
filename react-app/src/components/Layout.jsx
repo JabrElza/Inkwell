@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
 import { logout } from '../lib/api.js'
+import useConversations from '../hooks/useConversations.js'
 import FlashMessage from './FlashMessage.jsx'
+import UnreadBadge from './UnreadBadge.jsx'
 
 const NAV_LINKS = [
   { to: '/home', label: 'Feed' },
@@ -14,6 +16,7 @@ const NAV_LINKS = [
 
 export default function Layout() {
   const { loading, guest, refresh } = useAuth()
+  const { conversations, unreadTotal, refreshConversations, conversationError } = useConversations()
   const location = useLocation()
   const navigate = useNavigate()
   const [loggingOut, setLoggingOut] = useState(false)
@@ -73,7 +76,10 @@ export default function Layout() {
                   }`
                 }
               >
-                {label}
+                <span className="inline-flex items-center gap-1.5">
+                  {label}
+                  {label === 'Messages' && <UnreadBadge count={unreadTotal} />}
+                </span>
               </NavLink>
             ))}
           </nav>
@@ -106,7 +112,7 @@ export default function Layout() {
         </header>
       )}
       <main className="flex-1 flex flex-col">
-        <Outlet />
+        <Outlet context={{ conversations, conversationError, refreshConversations }} />
       </main>
       {loggingOut && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 px-4" role="presentation">

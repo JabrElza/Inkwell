@@ -6,6 +6,7 @@ import { storyGenres } from '../lib/tagRepository.js'
 import CommentSection from '../components/CommentSection.jsx'
 import AnnotatedChapter from '../components/AnnotatedChapter.jsx'
 import { getStoryRating, submitStoryRating } from '../lib/ratingRepository.js'
+import BookmarkButton from '../components/BookmarkButton.jsx'
 
 function readableBlocks(html) {
   if (!html) return []
@@ -26,6 +27,7 @@ export default function StoryView() {
   const { storyId } = useParams()
   const [story, setStory] = useState(null)
   const [storyStatus, setStoryStatus] = useState('loading')
+  const [coverOpen, setCoverOpen] = useState(false)
   const [selectedChapterId, setSelectedChapterId] = useState(null)
   const [chapter, setChapter] = useState(null)
   const [chapterStatus, setChapterStatus] = useState('ready')
@@ -44,10 +46,20 @@ export default function StoryView() {
   const [ratingError, setRatingError] = useState('')
 
   useEffect(() => {
+    if (!coverOpen) return undefined
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') setCoverOpen(false)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [coverOpen])
+
+  useEffect(() => {
     let active = true
 
     async function loadStory() {
       setStoryStatus('loading')
+      setCoverOpen(false)
       setStory(null)
       setChapter(null)
       setSelectedChapterId(null)
@@ -217,11 +229,18 @@ export default function StoryView() {
             ← Feed
           </Link>
           <div className="mt-4 flex gap-5">
-            <img
-              src={story.coverUrl || placeholderCover}
-              alt={`Cover of ${story.storyTitle}`}
-              className="h-28 w-20 flex-none rounded-md object-cover"
-            />
+            <button
+              type="button"
+              onClick={() => setCoverOpen(true)}
+              aria-label={`View larger cover of ${story.storyTitle}`}
+              className="flex-none rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <img
+                src={story.coverUrl || placeholderCover}
+                alt={`Cover of ${story.storyTitle}`}
+                className="h-28 w-20 rounded-md object-cover"
+              />
+            </button>
             <div className="min-w-0">
               <h1 className="text-xl leading-tight">{story.storyTitle}</h1>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -254,9 +273,7 @@ export default function StoryView() {
             </div>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-            <button type="button" disabled title="Bookmarking is not available yet" className="rounded-md border border-border bg-card px-3 py-2 font-medium disabled:cursor-not-allowed disabled:opacity-60">
-              Bookmark
-            </button>
+            <BookmarkButton storyId={storyId} />
             <button
               type="button"
               onClick={() => {
@@ -330,6 +347,36 @@ export default function StoryView() {
 )}
         </div>
       </section>
+
+      {coverOpen && (
+        <div
+          role="presentation"
+          onClick={() => setCoverOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-5"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Cover of ${story.storyTitle}`}
+            onClick={(event) => event.stopPropagation()}
+            className="relative max-h-full max-w-full"
+          >
+            <button
+              type="button"
+              onClick={() => setCoverOpen(false)}
+              aria-label="Close larger cover"
+              className="absolute right-2 top-2 rounded-full bg-background px-3 py-1 text-xl text-foreground shadow-sm hover:bg-muted"
+            >
+              ×
+            </button>
+            <img
+              src={story.coverUrl || placeholderCover}
+              alt={`Cover of ${story.storyTitle}`}
+              className="max-h-[85vh] max-w-[90vw] rounded-lg object-contain"
+            />
+          </div>
+        </div>
+      )}
 
       <div className="mx-auto w-full max-w-3xl px-4 py-5">
         <section aria-label="Story chapter">

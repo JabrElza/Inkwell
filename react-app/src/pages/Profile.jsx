@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getFollowStatus, getProfile, setFollowing, updateProfile } from '../lib/profileRepository.js'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
+import AchievementBadges from '../components/AchievementBadges.jsx'
 
 export default function Profile() {
   const { username: requestedUsername } = useParams()
@@ -190,6 +191,8 @@ export default function Profile() {
           </p>
         </div>
       )}
+
+      <AchievementBadges earnedBadges={profile.earned_badges} />
 
       <div className="space-y-2">
         <h2 className="text-sm font-semibold text-muted-foreground">Stories Authored</h2>
