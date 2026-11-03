@@ -167,6 +167,18 @@ function createStory(PDO $database,
     return $storyId;
 }
 
+function clearStoryAnnotations(PDO $database, int $storyId): void {
+    $annotationsTable = $database->query("SHOW TABLES LIKE 'annotations'");
+    if ($annotationsTable->fetchColumn() === false) { return; }
+
+    $database->prepare(
+        'DELETE annotations
+         FROM annotations
+         INNER JOIN chapters ON chapters.chapterId = annotations.chapterId
+         WHERE chapters.storyId = :storyId'
+    )->execute([':storyId' => $storyId]);
+}
+
 // SCRIPT
 $stage = 'connecting to the database';
 
@@ -266,7 +278,10 @@ try {
     ]);
 
     $stage = 'creating stories';
-    createStory($database, $nicholeUuid, 'The Tragedy of the Clinics', 'The story begins.');
+    $storyId = createStory($database, $nicholeUuid, 'The Tragedy of the Clinics', 'The story begins.');
+
+    $stage = 'clearing story annotations';
+    clearStoryAnnotations($database, $storyId);
 
     $stage = 'committing the transaction';
     $database->commit();

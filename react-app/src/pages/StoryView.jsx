@@ -393,8 +393,12 @@ export default function StoryView() {
             <button
               type="button"
               onClick={handleShare}
-              className="rounded-md border border-border bg-card px-3 py-2 font-medium transition-colors hover:bg-muted active:bg-muted"
+              className="rounded-md border border-border bg-card px-3 py-2 font-medium transition-all [@media(hover:hover)]:hover:bg-muted active:bg-muted active:brightness-95"
             >
+              <svg aria-hidden="true" className="mr-1 inline-block h-4 w-4 align-[-3px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 16V4m0 0L7 9m5-5 5 5" />
+                <path d="M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6" />
+              </svg>
               Share
             </button>
             <button
@@ -403,8 +407,22 @@ export default function StoryView() {
               disabled={currentAnnotationCheck.status !== 'ready' || !currentAnnotationCheck.hasAnnotations}
               title={!currentAnnotationCheck.hasAnnotations && currentAnnotationCheck.status === 'ready' ? 'This story has no annotations' : undefined}
               aria-pressed={!annotationsHidden}
-              className="rounded-md border border-border bg-card px-3 py-2 font-medium transition-colors hover:bg-muted active:bg-muted disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-card"
+              className="rounded-md border border-border bg-card px-3 py-2 font-medium transition-all [@media(hover:hover)]:hover:bg-muted active:bg-muted active:brightness-95 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-card"
             >
+              <svg aria-hidden="true" className="mr-1 inline-block h-4 w-4 align-[-3px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                {annotationsHidden ? (
+                  <>
+                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </>
+                ) : (
+                  <>
+                    <path d="m3 3 18 18" />
+                    <path d="M10.6 5.2A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a16 16 0 0 1-3.1 3.8" />
+                    <path d="M6.2 6.2C3.5 8.1 2 12 2 12s3.5 7 10 7c1.4 0 2.7-.3 3.8-.8" />
+                  </>
+                )}
+              </svg>
               {annotationsHidden ? 'Show Annotations' : 'Hide Annotations'}
             </button>
             {currentAnnotationCheck.status === 'error' && (
