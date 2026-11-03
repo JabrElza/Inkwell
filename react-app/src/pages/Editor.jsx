@@ -158,6 +158,10 @@ function mapChapterOffset(offset, changes, affinity = 'right') {
 }
 
 function replaceChapterHtml(editor, html, preserveSelection) {
+  const incoming = document.createElement('div');
+  incoming.innerHTML = html;
+
+  if (editor.innerHTML === incoming.innerHTML) return;
   const selection = window.getSelection();
   const hasEditorFocus = editor === document.activeElement || editor.contains(document.activeElement);
   const canRestore = preserveSelection && hasEditorFocus && selection?.rangeCount &&
