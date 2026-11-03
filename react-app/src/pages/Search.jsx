@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { searchStories } from '../lib/storyRepository.js'
 import { requiredTagOptions, storyGenres } from '../lib/tagRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
+import BookmarkButton from '../components/BookmarkButton.jsx'
+
 
 export default function Search() {
   const [term, setTerm] = useState('')
@@ -114,12 +116,18 @@ export default function Search() {
           : 'Unknown author'}
       </p>
 
-      <Link
-        to={`/story/${story.storyId}`}
-        className="mt-3 inline-block rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground"
-      >
-        Read story
-      </Link>
+      
+<div className="mt-3 flex flex-wrap items-center gap-2">
+  <Link
+    to={`/story/${story.storyId}`}
+    className="inline-block rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground"
+  >
+    Read story
+  </Link>
+
+  <BookmarkButton storyId={story.storyId} />
+</div>
+
     </div>
   </article>
 ))}
