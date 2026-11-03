@@ -66,44 +66,61 @@ try {
         exit;
     }
 
-    // Find the story and its owner.
-    $statement = $database->prepare(
-        'SELECT storyId, createdBy
-         FROM stories
-         WHERE storyId = :storyId'
-    );
-
-    $statement->execute([
-        ':storyId' => $storyId,
-    ]);
-
-    $story = $statement->fetch();
-
-    if (!$story) {
-        http_response_code(404);
-        echo json_encode([
-            'success' => false,
-            'error' => 'Story not found',
-        ]);
-        exit;
-    }
-
-    // Only the story's author may add chapters.
-    if ($story['createdBy'] !== $user['uuid']) {
-        http_response_code(403);
-        echo json_encode([
-            'success' => false,
-            'error' => 'You are not authorized to add chapters to this story',
-        ]);
-        exit;
-    }
-
     // Sanitize chapter HTML before storing it.
     $chapterBody = sanitizeStoryHtml($chapterBody);
 
     $database->beginTransaction();
 
     try {
+        // Lock the parent story before checking access and assigning a number.
+        // Concurrent chapter creates for this story must wait for this save.
+        $statement = $database->prepare(
+            'SELECT storyId, createdBy
+             FROM stories
+             WHERE storyId = :storyId
+             FOR UPDATE'
+        );
+        $statement->execute([':storyId' => $storyId]);
+        $story = $statement->fetch();
+
+        if (!$story) {
+            $database->rollBack();
+            http_response_code(404);
+            echo json_encode([
+                'success' => false,
+                'error' => 'Story not found',
+            ]);
+            exit;
+        }
+
+        $isCreator = $story['createdBy'] === $user['uuid'];
+        $isCollaborator = false;
+
+        if (!$isCreator) {
+            // Check current membership while the parent story remains locked.
+            $statement = $database->prepare(
+                'SELECT userUuid
+                 FROM storyCollaborators
+                 WHERE storyId = :storyId AND userUuid = :userUuid
+                 FOR UPDATE'
+            );
+            $statement->execute([
+                ':storyId' => $storyId,
+                ':userUuid' => $user['uuid'],
+            ]);
+            $isCollaborator = $statement->fetch() !== false;
+        }
+
+        if (!$isCreator && !$isCollaborator) {
+            $database->rollBack();
+            http_response_code(403);
+            echo json_encode([
+                'success' => false,
+                'error' => 'You are not authorized to add chapters to this story',
+            ]);
+            exit;
+        }
+
         // Determine the next chapter number for this story.
         $statement = $database->prepare(
             'SELECT COALESCE(MAX(chapterNum), 0) + 1 AS nextChapterNum
