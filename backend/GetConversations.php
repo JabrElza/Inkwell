@@ -32,13 +32,14 @@ try {
             recipientUuid CHAR(36) NOT NULL,
             messageText TEXT NOT NULL,
             createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            readByRecipient BOOLEAN NOT NULL DEFAULT FALSE,
             INDEX messages_sender_idx (senderUuid),
             INDEX messages_recipient_idx (recipientUuid)
         ) ENGINE=InnoDB'
     );
 
     $statement = $database->prepare(
-        'SELECT m.messageId, m.senderUuid, m.recipientUuid, m.messageText, m.createdAt,
+        'SELECT m.messageId, m.senderUuid, m.recipientUuid, m.messageText, m.createdAt, m.readByRecipient,
                 u.username AS otherUsername
          FROM messages m
          JOIN users u ON u.uuid = IF(m.senderUuid = :me, m.recipientUuid, m.senderUuid)
@@ -61,7 +62,11 @@ try {
                 'lastMessageText' => $row['messageText'],
                 'lastMessageAt' => $row['createdAt'],
                 'lastMessageFromMe' => $row['senderUuid'] === $user['uuid'],
+                'unreadCount' => 0,
             ];
+        }
+        if ($row['recipientUuid'] === $user['uuid'] && !(bool)$row['readByRecipient']) {
+            $conversations[$name]['unreadCount']++;
         }
     }
 

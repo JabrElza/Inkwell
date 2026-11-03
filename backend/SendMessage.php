@@ -63,6 +63,7 @@ try {
             recipientUuid CHAR(36) NOT NULL,
             messageText TEXT NOT NULL,
             createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            readByRecipient BOOLEAN NOT NULL DEFAULT FALSE,
             INDEX messages_sender_idx (senderUuid),
             INDEX messages_recipient_idx (recipientUuid)
         ) ENGINE=InnoDB'
@@ -86,6 +87,7 @@ try {
             'senderUsername' => $user['username'],
             'recipientUsername' => $recipient['username'],
             'messageText' => $messageText,
+            'readByRecipient' => false,
         ],
     ]);
 } catch (Throwable $exception) {
