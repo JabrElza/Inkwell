@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getChapter, getStory, getTableOfContents } from '../lib/storyRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
 import { storyGenres } from '../lib/tagRepository.js'
@@ -7,6 +7,7 @@ import CommentSection from '../components/CommentSection.jsx'
 import AnnotatedChapter from '../components/AnnotatedChapter.jsx'
 import { getStoryRating, submitStoryRating } from '../lib/ratingRepository.js'
 import BookmarkButton from '../components/BookmarkButton.jsx'
+import { getAnnotations } from '../lib/annotationRepository.js'
 
 function readableBlocks(html) {
   if (!html) return []
@@ -23,8 +24,40 @@ function readableBlocks(html) {
   })
 }
 
+function readAnnotationsHidden(storyId) {
+  try {
+    return window.sessionStorage.getItem(`inkwell-annotations-hidden-${storyId}`) === 'true'
+  } catch {
+    return false
+  }
+}
+
+async function copyTextToClipboard(text) {
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('Clipboard API is unavailable')
+    await navigator.clipboard.writeText(text)
+  } catch (clipboardError) {
+    const textArea = document.createElement('textarea')
+    textArea.value = text
+    textArea.setAttribute('readonly', '')
+    textArea.style.position = 'fixed'
+    textArea.style.opacity = '0'
+    document.body.appendChild(textArea)
+    textArea.select()
+    let copied
+    try {
+      copied = document.execCommand('copy')
+    } finally {
+      textArea.remove()
+    }
+    if (!copied) throw clipboardError
+  }
+}
+
 export default function StoryView() {
   const { storyId } = useParams()
+  const location = useLocation()
+  const navigate = useNavigate()
   const [story, setStory] = useState(null)
   const [storyStatus, setStoryStatus] = useState('loading')
   const [coverOpen, setCoverOpen] = useState(false)
@@ -37,6 +70,15 @@ export default function StoryView() {
   const [showReadingSettings, setShowReadingSettings] = useState(false)
   const [fontSize, setFontSize] = useState(17)
   const [lineSpacing, setLineSpacing] = useState(1.9)
+  const [annotationVisibility, setAnnotationVisibility] = useState(() => ({
+    storyId,
+    hidden: readAnnotationsHidden(storyId),
+  }))
+  const [annotationCheck, setAnnotationCheck] = useState({
+    story: null,
+    status: 'loading',
+    hasAnnotations: false,
+  })
 
   const [showRatingSelector, setShowRatingSelector] = useState(false)
   const [hoveredRating, setHoveredRating] = useState(0)
@@ -87,6 +129,31 @@ export default function StoryView() {
     loadStory()
     return () => { active = false }
   }, [storyId])
+
+  useEffect(() => {
+    let active = true
+    const chapterIds = story?.chapters?.map((item) => item.chapterId) ?? []
+
+    if (!story) return () => { active = false }
+
+    Promise.all(chapterIds.map((chapterId) => getAnnotations(chapterId)))
+      .then((results) => {
+        if (!active) return
+        const hasAnnotations = results.some((annotations) => annotations.length > 0)
+        setAnnotationCheck((current) => current.story === story && current.hasAnnotations
+          ? current
+          : { story, status: 'ready', hasAnnotations })
+      })
+      .catch(() => {
+        if (active) {
+          setAnnotationCheck((current) => current.story === story && current.hasAnnotations
+            ? current
+            : { story, status: 'error', hasAnnotations: false })
+        }
+      })
+
+    return () => { active = false }
+  }, [storyId, story])
 
   useEffect(() => {
     let active = true
@@ -172,6 +239,12 @@ export default function StoryView() {
 
   const blocks = useMemo(() => readableBlocks(chapter?.chapterBody), [chapter?.chapterBody])
   const chapters = story?.chapters ?? []
+  const annotationsHidden = annotationVisibility.storyId === storyId
+    ? annotationVisibility.hidden
+    : readAnnotationsHidden(storyId)
+  const currentAnnotationCheck = annotationCheck.story === story
+    ? annotationCheck
+    : { status: 'loading', hasAnnotations: false }
   const chapterIndex = chapters.findIndex((item) => item.chapterId === selectedChapterId)
   const hasPreviousChapter = chapterIndex > 0
   const hasNextChapter = chapterIndex >= 0 && chapterIndex < chapters.length - 1
@@ -182,6 +255,35 @@ export default function StoryView() {
 
   function goToNextChapter() {
     if (hasNextChapter) setSelectedChapterId(chapters[chapterIndex + 1].chapterId)
+  }
+
+  function toggleAnnotations() {
+    const hidden = !annotationsHidden
+    try {
+      window.sessionStorage.setItem(`inkwell-annotations-hidden-${storyId}`, String(hidden))
+    } catch {
+      // The toggle still works for this page if session storage is unavailable.
+    }
+    setAnnotationVisibility({ storyId, hidden })
+  }
+
+  async function handleShare() {
+    try {
+      await copyTextToClipboard(window.location.href)
+      navigate(`${location.pathname}${location.search}${location.hash}`, {
+        replace: true,
+        state: { flash: 'Copied story link!', flashType: 'success' },
+      })
+    } catch {
+      navigate(`${location.pathname}${location.search}${location.hash}`, {
+        replace: true,
+        state: { flash: 'Could not copy story link', flashType: 'error' },
+      })
+    }
+  }
+
+  function handleAnnotationCreated() {
+    setAnnotationCheck({ story, status: 'ready', hasAnnotations: true })
   }
 
   async function handleRatingSelect(rating) {
@@ -288,9 +390,44 @@ export default function StoryView() {
             >
               ★ Rate
             </button>
-            <button type="button" disabled title="Sharing is not available yet" className="rounded-md border border-border bg-card px-3 py-2 font-medium disabled:cursor-not-allowed disabled:opacity-60">
+            <button
+              type="button"
+              onClick={handleShare}
+              className="rounded-md border border-border bg-card px-3 py-2 font-medium transition-all [@media(hover:hover)]:hover:bg-muted active:bg-muted active:brightness-95"
+            >
+              <svg aria-hidden="true" className="mr-1 inline-block h-4 w-4 align-[-3px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 16V4m0 0L7 9m5-5 5 5" />
+                <path d="M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6" />
+              </svg>
               Share
             </button>
+            <button
+              type="button"
+              onClick={toggleAnnotations}
+              disabled={currentAnnotationCheck.status !== 'ready' || !currentAnnotationCheck.hasAnnotations}
+              title={!currentAnnotationCheck.hasAnnotations && currentAnnotationCheck.status === 'ready' ? 'This story has no annotations' : undefined}
+              aria-pressed={!annotationsHidden}
+              className="rounded-md border border-border bg-card px-3 py-2 font-medium transition-all [@media(hover:hover)]:hover:bg-muted active:bg-muted active:brightness-95 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-card"
+            >
+              <svg aria-hidden="true" className="mr-1 inline-block h-4 w-4 align-[-3px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                {annotationsHidden ? (
+                  <>
+                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </>
+                ) : (
+                  <>
+                    <path d="m3 3 18 18" />
+                    <path d="M10.6 5.2A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a16 16 0 0 1-3.1 3.8" />
+                    <path d="M6.2 6.2C3.5 8.1 2 12 2 12s3.5 7 10 7c1.4 0 2.7-.3 3.8-.8" />
+                  </>
+                )}
+              </svg>
+              {annotationsHidden ? 'Show Annotations' : 'Hide Annotations'}
+            </button>
+            {currentAnnotationCheck.status === 'error' && (
+              <span role="status" className="text-xs text-muted-foreground">Could not check story annotations.</span>
+            )}
             <button type="button" disabled title="Reporting is not available yet" className="ml-auto rounded-md border border-border bg-card px-3 py-2 font-medium disabled:cursor-not-allowed disabled:opacity-60">
               Report
             </button>
@@ -476,7 +613,16 @@ export default function StoryView() {
           ) : blocks.length === 0 ? (
             <p className="mt-5 text-muted-foreground">No chapter text available yet.</p>
           ) : (
-          <AnnotatedChapter key={selectedChapterId} chapterId={selectedChapterId} blocks={blocks} fontSize={fontSize} lineSpacing={lineSpacing} label={chapter.chapterTitle || `Chapter ${chapter.chapterNum} text`} />
+          <AnnotatedChapter
+            key={selectedChapterId}
+            chapterId={selectedChapterId}
+            blocks={blocks}
+            fontSize={fontSize}
+            lineSpacing={lineSpacing}
+            label={chapter.chapterTitle || `Chapter ${chapter.chapterNum} text`}
+            showAnnotations={!annotationsHidden}
+            onAnnotationCreated={handleAnnotationCreated}
+          />
           )}
             </div>
           )}

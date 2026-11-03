@@ -60,7 +60,15 @@ function normalizeAnnotation(raw, textLength) {
   }
 }
 
-export default function AnnotatedChapter({ chapterId, blocks, fontSize, lineSpacing, label }) {
+export default function AnnotatedChapter({
+  chapterId,
+  blocks,
+  fontSize,
+  lineSpacing,
+  label,
+  showAnnotations = true,
+  onAnnotationCreated,
+}) {
   const articleRef = useRef(null)
 
   const [annotations, setAnnotations] = useState([])
@@ -184,6 +192,7 @@ export default function AnnotatedChapter({ chapterId, blocks, fontSize, lineSpac
       if (saved) {
         setAnnotations((current) => [...current, saved])
         setActive({ blockIndex: blockIndexAt(saved.endPosition - 1, blockStarts), ids: [saved.annotationId] })
+        onAnnotationCreated?.()
       }
       setComposing(null)
       setText('')
@@ -208,7 +217,9 @@ export default function AnnotatedChapter({ chapterId, blocks, fontSize, lineSpac
   function renderContent(block, index) {
     const blockStart = blockStarts[index]
     const blockEnd = blockStart + block.text.length
-    const marks = annotations.filter((item) => item.endPosition > blockStart && item.startPosition < blockEnd)
+    const marks = showAnnotations
+      ? annotations.filter((item) => item.endPosition > blockStart && item.startPosition < blockEnd)
+      : []
     const pendingRange = composing && composing.end > blockStart && composing.start < blockEnd ? composing : null
     if (marks.length === 0 && !pendingRange) return block.text
 
@@ -254,7 +265,9 @@ export default function AnnotatedChapter({ chapterId, blocks, fontSize, lineSpac
     })
   }
 
-  const activeAnnotations = active ? annotations.filter((item) => active.ids.includes(item.annotationId)) : []
+  const activeAnnotations = showAnnotations && active
+    ? annotations.filter((item) => active.ids.includes(item.annotationId))
+    : []
   const composeBlock = composing ? blockIndexAt(composing.end - 1, blockStarts) : -1
   const pendingBlock = pending && !composing ? blockIndexAt(pending.end - 1, blockStarts) : -1
 
