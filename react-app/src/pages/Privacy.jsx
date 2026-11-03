@@ -46,7 +46,7 @@ export default function Privacy() {
 
       <LegalSection title="6. Your Privacy Rights">
         <p>Depending on where you live, you may have the right to request access to, correction of, deletion of, or a copy of your personal information. You may also have the right to restrict or object to certain processing and to withdraw consent where processing is based on consent.</p>
-        <p>To make a privacy request, contact us using the address below. We may need to verify your identity before completing your request.</p>
+        <p>To make a privacy request, contact us. We may need to verify your identity before completing your request.</p>
       </LegalSection>
 
       <LegalSection title="7. Security">
@@ -59,13 +59,6 @@ export default function Privacy() {
 
       <LegalSection title="9. Changes to This Policy">
         <p>We may update this Privacy Policy from time to time. When we do, we will post the revised policy on this page and update the date above. If changes are material, we may also provide notice through the platform or by email.</p>
-      </LegalSection>
-
-      <LegalSection title="10. Contact">
-        <p>
-          If you have questions or requests regarding this Privacy Policy, contact us at{' '}
-          <span className="font-medium text-foreground">privacy@inkwell.example.com</span>.
-        </p>
       </LegalSection>
     </LegalPage>
   )

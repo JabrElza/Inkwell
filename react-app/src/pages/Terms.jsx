@@ -54,10 +54,6 @@ export default function Terms() {
       <LegalSection title="10. Changes to These Terms">
         <p>We may update these Terms from time to time. When we do, we will post the updated Terms on this page and update the “Last updated” date above. Continued use of Inkwell after changes take effect constitutes acceptance of the revised Terms.</p>
       </LegalSection>
-
-      <LegalSection title="11. Contact">
-        <p>If you have questions about these Terms, please contact us at <span className="font-medium text-foreground">legal@inkwell.example.com</span>.</p>
-      </LegalSection>
     </LegalPage>
   )
 }
