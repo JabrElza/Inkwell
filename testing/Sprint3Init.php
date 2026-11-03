@@ -173,6 +173,35 @@ $stage = 'connecting to the database';
 try {
     $database = getDatabaseConnection();
 
+    $stage = 'creating messages table';
+    $database->exec(
+        'CREATE TABLE IF NOT EXISTS messages (
+            messageId INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            senderUuid CHAR(36) NOT NULL,
+            recipientUuid CHAR(36) NOT NULL,
+            messageText TEXT NOT NULL,
+            createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            readByRecipient BOOLEAN NOT NULL DEFAULT FALSE,
+            INDEX messages_sender_idx (senderUuid),
+            INDEX messages_recipient_idx (recipientUuid)
+        ) ENGINE=InnoDB'
+    );
+
+    $column = $database->prepare(
+        'SELECT COUNT(*) FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE()
+           AND TABLE_NAME = :tableName
+           AND COLUMN_NAME = :columnName'
+    );
+    $column->execute([':tableName' => 'messages', ':columnName' => 'readByRecipient']);
+    if ((int)$column->fetchColumn() === 0) {
+        $database->exec(
+            'ALTER TABLE messages
+             ADD COLUMN readByRecipient BOOLEAN NOT NULL DEFAULT FALSE'
+        );
+        $database->exec('UPDATE messages SET readByRecipient = TRUE');
+    }
+
     $stage = 'creating follows table';
     $database->exec(
         'CREATE TABLE IF NOT EXISTS follows (

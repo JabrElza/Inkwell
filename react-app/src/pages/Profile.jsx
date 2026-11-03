@@ -2,6 +2,16 @@ import { useEffect, useState } from 'react'
 import { getFollowStatus, getProfile, setFollowing, updateProfile } from '../lib/profileRepository.js'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
+import AchievementBadges from '../components/AchievementBadges.jsx'
+import placeholderCover from '../assets/story-cover-placeholder.svg'
+import { listFeedStories } from '../lib/storyRepository.js'
+import {
+  bookmarksChangedEvent,
+  getBookmarks,
+} from '../lib/bookmarkRepository.js'
+import BookmarkButton from '../components/BookmarkButton.jsx'
+
+
 
 export default function Profile() {
   const { username: requestedUsername } = useParams()
@@ -19,6 +29,10 @@ export default function Profile() {
   const [isEditing, setIsEditing] = useState(false)
   const [saveStatus, setSaveStatus] = useState('idle')
   const [saveError, setSaveError] = useState('')
+  const [readingList, setReadingList] = useState([])
+  const [authoredStories, setAuthoredStories] = useState([])
+  const [readingError, setReadingError] = useState('')
+
 
   useEffect(() => {
     let active = true
@@ -47,6 +61,62 @@ export default function Profile() {
     loadProfile()
     return () => { active = false }
   }, [isOwnProfile, requestedUsername])
+
+  useEffect(() => {
+    let active = true
+
+    async function refreshReadingList() {
+      if (!isOwnProfile) return
+
+      try {
+        const stories = await getBookmarks()
+
+        if (active) {
+          setReadingList(stories)
+          setReadingError('')
+        }
+      } catch {
+        if (active) {
+          setReadingError('Unable to load your reading list.')
+        }
+      }
+    }
+
+    refreshReadingList()
+
+    window.addEventListener(
+      bookmarksChangedEvent,
+      refreshReadingList
+    )
+
+    return () => {
+      active = false
+      window.removeEventListener(
+        bookmarksChangedEvent,
+        refreshReadingList
+      )
+    }
+  }, [isOwnProfile])
+
+  useEffect(() => {
+    let active = true
+
+    async function refreshAuthored() {
+      try {
+        const stories = await listFeedStories()
+        if (active) setAuthoredStories(stories)
+      } catch {
+        if (active) setAuthoredStories([])
+      }
+    }
+
+    refreshAuthored()
+
+    return () => {
+      active = false
+    }
+  }, [])
+
 
   if (requestedUsername && isOwnProfile) {
     return <Navigate to="/profile" replace />
@@ -191,23 +261,118 @@ export default function Profile() {
         </div>
       )}
 
-      <div className="space-y-2">
-        <h2 className="text-sm font-semibold text-muted-foreground">Stories Authored</h2>
-        <ul className="list-disc pl-5 text-sm">
-          {profile.stories_authored.map((story) => (
-            <li key={story.storyId}>
-              <Link
-                to={isOwnProfile
-                  ? `/editor?storyId=${encodeURIComponent(story.storyId)}`
-                  : `/story/${encodeURIComponent(story.storyId)}`}
-                className="underline"
-              >
+      <AchievementBadges earnedBadges={profile.earned_badges} />
+
+      
+  <div className="space-y-2">
+    <h2 className="text-sm font-semibold text-muted-foreground">
+      Stories Authored
+    </h2>
+
+    <div className="space-y-3">
+      {profile.stories_authored.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          No published stories yet.
+        </p>
+      )}
+
+      {profile.stories_authored.map((story) => {
+        const details = authoredStories.find(
+          (item) => String(item.storyId) === String(story.storyId)
+        )
+
+        return (
+          <article
+            key={story.storyId}
+            className="flex gap-4 rounded-xl border border-border bg-card p-4"
+          >
+            <img
+              src={details?.coverUrl || placeholderCover}
+              alt={`Cover of ${story.storyTitle}`}
+              className="h-28 w-20 flex-none rounded-md object-cover"
+            />
+
+            <div className="flex min-w-0 flex-col items-start gap-2">
+              <h3 className="text-lg font-semibold">
                 {story.storyTitle}
+              </h3>
+
+              <p className="text-sm text-muted-foreground">
+                by {profile.username}
+              </p>
+
+              <Link
+                to={
+                  isOwnProfile
+                    ? `/editor?storyId=${encodeURIComponent(story.storyId)}`
+                    : `/story/${encodeURIComponent(story.storyId)}`
+                }
+                className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground"
+              >
+                {isOwnProfile ? 'Edit story' : 'Read story'}
               </Link>
-            </li>
-          ))}
-        </ul>
+            </div>
+          </article>
+        )
+      })}
+    </div>
+  </div>
+      
+  {isOwnProfile && (
+    <div className="space-y-2">
+      <h2 className="text-sm font-semibold text-muted-foreground">
+        Reading List ({readingList.length})
+      </h2>
+
+      {readingError && (
+        <p role="alert" className="text-sm text-destructive">
+          {readingError}
+        </p>
+      )}
+
+      {!readingError && readingList.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          No bookmarked stories yet.
+        </p>
+      )}
+
+      <div className="space-y-3">
+        {readingList.map((story) => (
+          <article
+            key={story.storyId}
+            className="flex gap-4 rounded-xl border border-border bg-card p-4"
+          >
+            <img
+              src={story.coverUrl || placeholderCover}
+              alt={`Cover of ${story.storyTitle}`}
+              className="h-28 w-20 flex-none rounded-md object-cover"
+            />
+
+            <div className="flex min-w-0 flex-col items-start gap-2">
+              <h3 className="text-lg font-semibold">
+                {story.storyTitle}
+              </h3>
+
+              <p className="text-sm text-muted-foreground">
+                by {story.author}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  to={`/story/${encodeURIComponent(story.storyId)}`}
+                  className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground"
+                >
+                  Read story
+                </Link>
+
+                <BookmarkButton storyId={story.storyId} />
+              </div>
+            </div>
+          </article>
+        ))}
       </div>
+    </div>
+  )}
     </div>
   )
 }
