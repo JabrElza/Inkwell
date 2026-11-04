@@ -8,12 +8,6 @@ import BookmarkButton from '../components/BookmarkButton.jsx'
 export default function Home() {
   const [stories, setStories] = useState([])
   const [status, setStatus] = useState('loading')
-  const [activeGenre, setActiveGenre] = useState('All')
-
-  const genres = ['All', ...new Set(stories.flatMap(storyGenres))]
-  const visibleStories = activeGenre === 'All'
-    ? stories
-    : stories.filter((story) => storyGenres(story).includes(activeGenre))
 
   useEffect(() => {
     let active = true
@@ -39,22 +33,8 @@ export default function Home() {
       {status === 'ready' && stories.length === 0 && <p className="mt-7 text-sm text-muted-foreground">No published stories are available yet.</p>}
 
       {status === 'ready' && stories.length > 0 && <>
-        <div className="mt-6 flex gap-2 overflow-x-auto pb-2" aria-label="Filter stories by genre">
-          {genres.map((genre) => (
-            <button
-              key={genre}
-              type="button"
-              onClick={() => setActiveGenre(genre)}
-              aria-pressed={activeGenre === genre}
-              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${activeGenre === genre ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:text-foreground'}`}
-            >
-              {genre}
-            </button>
-          ))}
-        </div>
-
         <div className="mt-4 space-y-4">
-        {visibleStories.map((story) => (
+        {stories.map((story) => (
           <article key={story.storyId} className="flex gap-4 rounded-2xl border border-border bg-card p-4">
             <Link
               to={`/story/${story.storyId}`}

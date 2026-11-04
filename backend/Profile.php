@@ -78,35 +78,63 @@ try {
     );
 
     $earnedBadges = [];
-    if ($storiesAuthored !== []) {
+    $publishedStoryCount = count($storiesAuthored);
+    if ($publishedStoryCount >= 1) {
         $earnedBadges[] = 'first_story';
+    }
+    if ($publishedStoryCount >= 3) {
+        $earnedBadges[] = 'three_stories';
     }
 
     $statement = $database->prepare(
-        "SELECT 1 FROM chapters c
+        "SELECT COUNT(*) FROM chapters c
          JOIN stories s ON s.storyId = c.storyId
-         WHERE s.createdBy = :uuid AND c.status = 'published'
-         LIMIT 1"
+         WHERE s.createdBy = :uuid AND c.status = 'published'"
     );
     $statement->execute([':uuid' => $profileUser['uuid']]);
-    if ($statement->fetchColumn() !== false) {
+    $publishedChapterCount = (int)$statement->fetchColumn();
+    if ($publishedChapterCount >= 1) {
         $earnedBadges[] = 'first_chapter';
     }
+    if ($publishedChapterCount >= 5) {
+        $earnedBadges[] = 'five_chapters';
+    }
 
-    // Comments are created by the comment feature when it is first used.
     if ($database->query("SHOW TABLES LIKE 'comments'")->fetchColumn() !== false) {
         $statement = $database->prepare(
-            'SELECT 1 FROM comments c
+            'SELECT COUNT(*) FROM comments c
              JOIN stories s ON s.storyId = c.storyId
-             WHERE c.userUuid = :reviewer AND s.createdBy <> :author
-             LIMIT 1'
+             WHERE c.userUuid = :reviewer AND s.createdBy <> :author'
         );
         $statement->execute([
             ':reviewer' => $profileUser['uuid'],
             ':author' => $profileUser['uuid'],
         ]);
-        if ($statement->fetchColumn() !== false) {
+        $reviewCount = (int)$statement->fetchColumn();
+        if ($reviewCount >= 1) {
             $earnedBadges[] = 'first_review';
+        }
+        if ($reviewCount >= 5) {
+            $earnedBadges[] = 'five_reviews';
+        }
+    }
+
+    if ($database->query("SHOW TABLES LIKE 'storyRatings'")->fetchColumn() !== false) {
+        $statement = $database->prepare(
+            'SELECT COUNT(*) FROM storyRatings r
+             JOIN stories s ON s.storyId = r.storyId
+             WHERE r.userId = :reader AND s.createdBy <> :author'
+        );
+        $statement->execute([
+            ':reader' => $profileUser['uuid'],
+            ':author' => $profileUser['uuid'],
+        ]);
+        $ratingCount = (int)$statement->fetchColumn();
+        if ($ratingCount >= 1) {
+            $earnedBadges[] = 'first_rating';
+        }
+        if ($ratingCount >= 5) {
+            $earnedBadges[] = 'five_ratings';
         }
     }
 

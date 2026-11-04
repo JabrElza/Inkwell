@@ -203,7 +203,7 @@ const chapterFromApi = chapter => ({
 const storyFromApi = story => ({
   id: story.storyId ?? story.id,
   title: story.storyTitle ?? story.title ?? '',
-  genres: Array.isArray(story.genres) ? story.genres : (story.genre ? [story.genre] : []),
+  genres: Array.isArray(story.genres) && story.genres.length > 0 ? story.genres : (story.genre ? [story.genre] : []),
   status: story.status ?? 'draft',
   coverUrl: story.coverUrl ?? null,
 });

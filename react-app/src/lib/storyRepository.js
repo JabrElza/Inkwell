@@ -9,9 +9,11 @@ export async function listFeedStories() {
   return data.stories
 }
 
-export async function searchStories(tagId = '') {
+export async function searchStories(tagIds = []) {
   const query = new URLSearchParams()
-  if (tagId) query.set('has_all_tags', tagId)
+  const selectedTags = Array.isArray(tagIds) ? tagIds : (tagIds ? [tagIds] : [])
+  if (selectedTags.length === 1) query.set('has_all_tags', selectedTags[0])
+  if (selectedTags.length > 1) query.set('has_any_tags', selectedTags.join(','))
   const response = await fetch(`backend/Search.php?${query}`, { credentials: 'include' })
   const data = await response.json()
 

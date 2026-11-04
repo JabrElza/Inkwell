@@ -2,27 +2,35 @@
 
 declare(strict_types=1);
 
-const ALLOWED_GENRES = [
-    'Action & Adventure',
-    'Comedy',
-    'Drama',
-    'Fantasy',
-    'Fiction',
-    'Historical Fiction',
-    'Horror',
-    'Literary Fiction',
-    'Mystery',
-    'Romance',
-    'Science Fiction',
-    'Thriller',
-    'Young Adult',
-    'Fanfiction',
+const GENRE_TAGS = [
+    'action_adventure' => 'Action & Adventure',
+    'biography' => 'Biography',
+    'comedy' => 'Comedy',
+    'contemporary' => 'Contemporary',
+    'drama' => 'Drama',
+    'fantasy' => 'Fantasy',
+    'fanfiction' => 'Fanfiction',
+    'fiction' => 'Fiction',
+    'graphic_novel' => 'Graphic Novel',
+    'historical_fiction' => 'Historical Fiction',
+    'horror' => 'Horror',
+    'literary_fiction' => 'Literary Fiction',
+    'memoir' => 'Memoir',
+    'mystery' => 'Mystery',
+    'nonfiction' => 'Nonfiction',
+    'other' => 'Other',
+    'poetry' => 'Poetry',
+    'romance' => 'Romance',
+    'sci_fi' => 'Science Fiction',
+    'suspense' => 'Suspense',
+    'thriller' => 'Thriller',
+    'young_adult' => 'Young Adult',
 ];
 
 function isValidGenre(mixed $genre): bool
 {
     return is_string($genre)
-        && in_array(trim($genre), ALLOWED_GENRES, true);
+        && in_array(trim($genre), GENRE_TAGS, true);
 }
 
 function parseStoryGenres(array $input): ?array
