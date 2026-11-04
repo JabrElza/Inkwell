@@ -2,15 +2,20 @@ import { useState } from 'react'
 
 const badges = [
   { id: 'first_review', name: 'First Review', detail: 'Comment on another author’s story', symbol: '✎' },
+  { id: 'five_reviews', name: 'Helpful Reader', detail: 'Comment five times on other authors’ stories', symbol: '✎' },
+  { id: 'first_rating', name: 'First Rating', detail: 'Rate another author’s story', symbol: '★' },
+  { id: 'five_ratings', name: 'Story Scout', detail: 'Rate five stories by other authors', symbol: '★' },
   { id: 'first_story', name: 'First Story', detail: 'Publish a story', symbol: '◈' },
+  { id: 'three_stories', name: 'Storyteller', detail: 'Publish three stories', symbol: '◈' },
   { id: 'first_chapter', name: 'First Chapter', detail: 'Publish a chapter', symbol: '▤' },
+  { id: 'five_chapters', name: 'Chapter Builder', detail: 'Publish five chapters', symbol: '▤' },
 ]
 
 export default function AchievementBadges({ earnedBadges = [] }) {
   const [expanded, setExpanded] = useState(false)
   const earned = new Set(earnedBadges)
   const earnedList = badges.filter((badge) => earned.has(badge.id))
-  const visibleBadges = expanded ? badges : earnedList.slice(0, 3)
+  const visibleBadges = expanded ? badges : earnedList
 
   return (
     <section aria-labelledby="achievements-heading" className="space-y-3">
@@ -29,7 +34,7 @@ export default function AchievementBadges({ earnedBadges = [] }) {
       {earnedList.length === 0 && !expanded && (
         <p className="text-sm text-muted-foreground">No badges earned yet.</p>
       )}
-      <ul id="achievement-list" className="grid grid-cols-3 gap-2">
+      <ul id="achievement-list" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {visibleBadges.map((badge) => {
           const unlocked = earned.has(badge.id)
           return (

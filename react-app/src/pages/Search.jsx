@@ -8,7 +8,7 @@ import BookmarkButton from '../components/BookmarkButton.jsx'
 
 export default function Search() {
   const [term, setTerm] = useState('')
-  const [tagId, setTagId] = useState('')
+  const [tagIds, setTagIds] = useState([])
   const [sortOrder, setSortOrder] = useState('genre-asc')
   const [stories, setStories] = useState([])
   const [status, setStatus] = useState('loading')
@@ -32,12 +32,12 @@ export default function Search() {
       })
   }, [stories, term, sortOrder])
 
-  async function submitSearch(event) {
-    event.preventDefault()
+  async function runSearch(selectedTagIds) {
+    setTagIds(selectedTagIds)
     setStatus('loading')
     setError('')
     try {
-      setStories(await searchStories(tagId))
+      setStories(await searchStories(selectedTagIds))
       setStatus('ready')
     } catch (caught) {
       setStories([])
@@ -46,23 +46,38 @@ export default function Search() {
     }
   }
 
+  function submitSearch(event) {
+    event.preventDefault()
+    runSearch(tagIds)
+  }
+
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 pb-20 md:px-6 md:pb-8">
       <h1 className="text-2xl font-semibold">Search stories</h1>
-      <form onSubmit={submitSearch} className="mt-5 grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[1fr_12rem_auto]">
+      <form onSubmit={submitSearch} className="mt-5 grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[1fr_auto]">
         <label className="flex flex-col gap-1 text-sm font-medium">
           Title or author
           <input value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Search stories" className="min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm outline-primary" />
         </label>
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          Genre tag
-          <select value={tagId} onChange={(event) => setTagId(event.target.value)} className="rounded-md border border-border bg-background px-3 py-2 text-sm outline-primary">
-            <option value="">All genres</option>
-            {requiredTagOptions.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
-          </select>
-        </label>
         <button type="submit" className="self-end rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-85">Search</button>
       </form>
+
+      <div className="mt-5" aria-label="Filter stories by genre">
+        <p className="mb-2 text-sm font-medium">Genre</p>
+        <div className="flex flex-wrap gap-2">
+          {[{ id: '', name: 'All genres' }, ...requiredTagOptions].map((tag) => (
+            <button
+              key={tag.id}
+              type="button"
+              onClick={() => runSearch(tag.id ? (tagIds.includes(tag.id) ? tagIds.filter(id => id !== tag.id) : [...tagIds, tag.id]) : [])}
+              aria-pressed={tag.id ? tagIds.includes(tag.id) : tagIds.length === 0}
+              className={`rounded-md border px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${(tag.id ? tagIds.includes(tag.id) : tagIds.length === 0) ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground'}`}
+            >
+              {tag.name}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="mt-5 flex items-center justify-between gap-3">
         <h2 className="text-lg">Results</h2>
