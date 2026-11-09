@@ -17,7 +17,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
 try {
     $database = getDatabaseConnection();
     $statement = $database->query(
-        "SELECT stories.storyId, stories.storyTitle, stories.genre, stories.coverUrl, users.username AS author,
+        "SELECT stories.storyId, stories.storyTitle, stories.description, stories.genre, stories.coverUrl, users.username AS author,
                 (SELECT AVG(storyRatings.rating)
                  FROM storyRatings
                  WHERE storyRatings.storyId = stories.storyId) AS rating,
@@ -38,7 +38,7 @@ try {
             'storyId' => (int)$story['storyId'],
             'storyTitle' => $story['storyTitle'],
             'author' => $story['author'],
-            'description' => null,
+            'description' => $story['description'],
             'genre' => $story['genre'],
             'genres' => $genres[(int)$story['storyId']] ?? [],
             'coverUrl' => $story['coverUrl'],
