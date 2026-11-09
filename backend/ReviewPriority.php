@@ -3,29 +3,63 @@
 declare(strict_types=1);
 
 /**
- * Qualifying reviews are comments on another author's published story.
- * Count distinct stories to prevent repeated comments on one story
- * from artificially increasing review priority.
+ * Count distinct published stories belonging to other authors
+ * that the user has reviewed through comments or annotations.
+ * Multiple interactions with the same story count only once.
  */
 function getQualifyingReviewCount(PDO $database, string $userUuid): int
 {
-    if ($database->query("SHOW TABLES LIKE 'comments'")->fetchColumn() === false) {
+    $hasComments = $database->query("SHOW TABLES LIKE 'comments'")->fetchColumn() !== false;
+    $hasAnnotations = $database->query("SHOW TABLES LIKE 'annotations'")->fetchColumn() !== false;
+
+    if (!$hasComments && !$hasAnnotations) {
         return 0;
     }
 
-    $statement = $database->prepare(
-        "SELECT COUNT(DISTINCT c.storyId)
-         FROM comments c
-         INNER JOIN stories s ON s.storyId = c.storyId
-         WHERE c.userUuid = :reviewer
-           AND s.createdBy <> :author
-           AND s.status = 'published'"
-    );
+    $queries = [];
 
-    $statement->execute([
-        ':reviewer' => $userUuid,
-        ':author' => $userUuid,
-    ]);
+    if ($hasComments) {
+        $queries[] = "
+            SELECT c.storyId
+            FROM comments c
+            INNER JOIN stories s ON s.storyId = c.storyId
+            WHERE c.userUuid = :commentReviewer
+              AND s.createdBy <> :commentAuthor
+              AND s.status = 'published'
+        ";
+    }
+
+    if ($hasAnnotations) {
+        $queries[] = "
+            SELECT ch.storyId
+            FROM annotations a
+            INNER JOIN chapters ch ON ch.chapterId = a.chapterId
+            INNER JOIN stories s ON s.storyId = ch.storyId
+            WHERE a.userUuid = :annotationReviewer
+              AND s.createdBy <> :annotationAuthor
+              AND s.status = 'published'
+              AND ch.status = 'published'
+        ";
+    }
+
+    $sql = "SELECT COUNT(DISTINCT reviewed.storyId)
+            FROM (" . implode(" UNION ALL ", $queries) . ") reviewed";
+
+    $statement = $database->prepare($sql);
+
+    $params = [];
+
+    if ($hasComments) {
+        $params[':commentReviewer'] = $userUuid;
+        $params[':commentAuthor'] = $userUuid;
+    }
+
+    if ($hasAnnotations) {
+        $params[':annotationReviewer'] = $userUuid;
+        $params[':annotationAuthor'] = $userUuid;
+    }
+
+    $statement->execute($params);
 
     return (int)$statement->fetchColumn();
 }
@@ -46,7 +80,7 @@ function reviewPriorityFromCount(int $count): array
             'priority' => 'standard',
             'boosted' => true,
             'boostScore' => 1,
-            'message' => 'Your stories are receiving a visibility boost because you have reviewed another author’s story.',
+            'message' => 'Your stories are receiving a visibility boost because you have reviewed another author\'s story.',
         ];
     }
 
@@ -54,6 +88,6 @@ function reviewPriorityFromCount(int $count): array
         'priority' => 'none',
         'boosted' => false,
         'boostScore' => 0,
-        'message' => 'Review another author’s story to earn increased visibility for your stories.',
+        'message' => 'Review another author\'s story to earn increased visibility for your stories.',
     ];
 }
