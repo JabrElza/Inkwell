@@ -351,7 +351,7 @@ export default function StoryView() {
                   : 'Unknown author'}
               </p>
               <div className="mt-2 flex flex-wrap gap-1">{storyGenres(story).map(genre => <span key={genre} className="rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">{genre}</span>)}</div>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">{story.description || 'No description available.'}</p>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">{story.description?.trim() || 'N/A'}</p>
               <p
   className="mt-2 text-sm"
   aria-label={
