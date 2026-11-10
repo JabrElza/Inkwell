@@ -45,7 +45,16 @@ try {
         exit;
     }
 
-    $storyTitle = trim((string)($input['storyTitle'] ?? ''));
+    if (!isset($input['storyTitle']) || !is_string($input['storyTitle'])) {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'error' => 'Story title is required',
+        ]);
+        exit;
+    }
+
+    $storyTitle = trim($input['storyTitle']);
     $description = $input['description'] ?? '';
     $genres = parseStoryGenres($input);
 
