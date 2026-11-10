@@ -45,7 +45,17 @@ try {
         exit;
     }
 
-    $storyTitle = trim((string)($input['storyTitle'] ?? ''));
+    if (!isset($input['storyTitle']) || !is_string($input['storyTitle'])) {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'error' => 'Story title is required',
+        ]);
+        exit;
+    }
+
+    $storyTitle = trim($input['storyTitle']);
+    $description = $input['description'] ?? '';
     $genres = parseStoryGenres($input);
 
     if ($storyTitle === '') {
@@ -57,6 +67,14 @@ try {
         exit;
     }
 
+    if (!is_string($description) || mb_strlen($description) > 2000) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'Description must be 2000 characters or fewer']);
+        exit;
+    }
+
+    $description = trim($description);
+
     if ($genres === null) {
         http_response_code(400);
         echo json_encode([
@@ -67,14 +85,28 @@ try {
     }
 
     $database->beginTransaction();
+    // Serialize title changes for one author, including concurrent creates and renames.
+    $authorLock = $database->prepare('SELECT uuid FROM users WHERE uuid = :uuid FOR UPDATE');
+    $authorLock->execute([':uuid' => $user['uuid']]);
+    $duplicate = $database->prepare(
+        'SELECT 1 FROM stories WHERE createdBy = :createdBy AND TRIM(storyTitle) = :storyTitle LIMIT 1'
+    );
+    $duplicate->execute([':createdBy' => $user['uuid'], ':storyTitle' => $storyTitle]);
+    if ($duplicate->fetchColumn()) {
+        $database->rollBack();
+        http_response_code(409);
+        echo json_encode(['success' => false, 'error' => 'You already have a story with this title']);
+        exit;
+    }
     $statement = $database->prepare(
-        'INSERT INTO stories (createdBy, storyTitle, genre, status)
-         VALUES (:createdBy, :storyTitle, :genre, :status)'
+        'INSERT INTO stories (createdBy, storyTitle, description, genre, status)
+         VALUES (:createdBy, :storyTitle, :description, :genre, :status)'
     );
 
     $statement->execute([
         ':createdBy' => $user['uuid'],
         ':storyTitle' => $storyTitle,
+        ':description' => $description,
         ':genre' => $genres[0] ?? null,
         ':status' => 'draft',
     ]);
@@ -87,6 +119,7 @@ try {
     echo json_encode([
         'success' => true,
         'storyId' => $storyId,
+        'description' => $description,
         'genres' => $genres,
     ]);
 } catch (Throwable $exception) {

@@ -19,8 +19,8 @@ try {
     $database = getDatabaseConnection();
 
     $statement = $database->query(
-        "SELECT stories.storyId, stories.storyTitle, stories.genre,
-                stories.coverUrl, stories.createdBy,
+        "SELECT stories.storyId, stories.storyTitle, stories.description,
+                stories.genre, stories.coverUrl, stories.createdBy,
                 users.username AS author,
                 (SELECT AVG(storyRatings.rating)
                  FROM storyRatings
@@ -72,7 +72,7 @@ try {
             'storyId' => (int)$story['storyId'],
             'storyTitle' => $story['storyTitle'],
             'author' => $story['author'],
-            'description' => null,
+            'description' => $story['description'],
             'genre' => $story['genre'],
             'genres' => $genres[(int)$story['storyId']] ?? [],
             'coverUrl' => $story['coverUrl'],
