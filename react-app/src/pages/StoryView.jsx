@@ -150,7 +150,7 @@ export default function StoryView() {
 
     async function loadProgress() {
       try {
-        const response = await fetch('backend/GetProgress.php')
+        const response = await fetch('backend/GetProgress.php', { credentials: 'include', cache: 'no-store' })
         if (!active) return
 
         const data = await response.json()
@@ -232,8 +232,14 @@ export default function StoryView() {
     return () => { active = false }
   }, [selectedChapterId, storyId])
 
+  // Reset scroll position when chapter changes
+  useEffect(() => {
+    setCurrentScrollPercentage(0)
+  }, [selectedChapterId])
+
   useEffect(() => {
     if (chapter && isFirstStoryLoad && savedProgress.chapterId === selectedChapterId && savedProgress.scrollPercentage !== undefined && savedProgress.scrollPercentage !== null) {
+      // Use a longer delay to ensure DOM is fully rendered
       setTimeout(() => {
         const scrollHeight = document.documentElement.scrollHeight - window.innerHeight
         const clampedPercentage = Math.max(0, Math.min(100, savedProgress.scrollPercentage || 0))
@@ -252,7 +258,7 @@ export default function StoryView() {
         
         setIsFirstStoryLoad(false)
         return () => clearTimeout(timer)
-      }, 100)
+      }, 300)
     } else if (chapter && isFirstStoryLoad && !savedProgress.chapterId) {
       setIsFirstStoryLoad(false)
     }
@@ -302,6 +308,7 @@ export default function StoryView() {
 
         fetch('backend/SaveProgress.php', {
           method: 'POST',
+          credentials: 'include',
           body: formData,
         }).catch((error) => {
           console.error('Failed to save progress:', error)
@@ -363,6 +370,9 @@ export default function StoryView() {
     loadContents()
     return () => { active = false }
   }, [showContents, contents, storyId])
+
+  const blocks = useMemo(() => readableBlocks(chapter?.content || ''), [chapter?.content])
+
   const chapters = story?.chapters ?? []
   const annotationsHidden = annotationVisibility.storyId === storyId
     ? annotationVisibility.hidden
