@@ -7,6 +7,7 @@ import CommentSection from '../components/CommentSection.jsx'
 import AnnotatedChapter from '../components/AnnotatedChapter.jsx'
 import { getStoryRating, submitStoryRating } from '../lib/ratingRepository.js'
 import BookmarkButton from '../components/BookmarkButton.jsx'
+import ReportButton from '../components/ReportButton.jsx'
 import { getAnnotations } from '../lib/annotationRepository.js'
 
 function readableBlocks(html) {
@@ -428,9 +429,15 @@ export default function StoryView() {
             {currentAnnotationCheck.status === 'error' && (
               <span role="status" className="text-xs text-muted-foreground">Could not check story annotations.</span>
             )}
-            <button type="button" disabled title="Reporting is not available yet" className="ml-auto rounded-md border border-border bg-card px-3 py-2 font-medium disabled:cursor-not-allowed disabled:opacity-60">
-              Report
-            </button>
+            <ReportButton
+              key={storyId}
+              storyId={storyId}
+              initiallyReported={story.reported === true}
+              onReported={() => navigate(`${location.pathname}${location.search}${location.hash}`, {
+                replace: true,
+                state: { flash: 'Thank you for your report. We will look at it as soon as we can!', flashType: 'success' },
+              })}
+            />
           </div>
           {showRatingSelector && (
   <div
