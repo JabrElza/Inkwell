@@ -371,7 +371,7 @@ export default function StoryView() {
     return () => { active = false }
   }, [showContents, contents, storyId])
 
-  const blocks = useMemo(() => readableBlocks(chapter?.content || ''), [chapter?.content])
+  const blocks = useMemo(() => readableBlocks(chapter?.chapterBody || ''), [chapter?.chapterBody])
 
   const chapters = story?.chapters ?? []
   const annotationsHidden = annotationVisibility.storyId === storyId
