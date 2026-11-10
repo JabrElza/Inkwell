@@ -36,6 +36,7 @@ try {
         "SELECT
             s.storyId,
             s.storyTitle,
+            s.description,
             s.genre,
             s.status,
             s.coverUrl,
@@ -65,6 +66,7 @@ try {
         static fn(array $story): array => [
             'storyId' => (int)$story['storyId'],
             'storyTitle' => $story['storyTitle'],
+            'description' => $story['description'],
             'genre' => $story['genre'],
             'genres' => $genres[(int)$story['storyId']] ?? [],
             'status' => $story['status'],

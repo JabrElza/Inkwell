@@ -7,6 +7,7 @@ import { removeStoryCover, uploadStoryCover } from '../lib/coverRepository.js';
 // Caret offsets use DOM UTF-16 units, with explicit separators for block/BR
 // boundaries. Never compare raw HTML offsets: formatting is not chapter text.
 const CARET_BLOCKS = new Set(['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'UL', 'OL', 'BLOCKQUOTE', 'PRE']);
+const DESCRIPTION_LIMIT = 2000;
 
 function editorTextModel(root) {
   const parts = [];
@@ -207,6 +208,7 @@ const chapterFromApi = chapter => ({
 const storyFromApi = story => ({
   id: story.storyId ?? story.id,
   title: story.storyTitle ?? story.title ?? '',
+  description: story.description ?? '',
   genres: Array.isArray(story.genres) && story.genres.length > 0 ? story.genres : (story.genre ? [story.genre] : []),
   status: story.status ?? 'draft',
   coverUrl: story.coverUrl ?? null,
@@ -288,6 +290,8 @@ function EditorSession({ initialStoryId }) {
   const [liveError, setLiveError] = useState('');
   const [storyId, setStoryId] = useState(initialStoryId);
   const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [descriptionWasTruncated, setDescriptionWasTruncated] = useState(false);
   const [genres, setGenres] = useState([]);
   const [storyStatus, setStoryStatus] = useState('draft');
   const [savedCoverUrl, setSavedCoverUrl] = useState(null);
@@ -367,6 +371,7 @@ function EditorSession({ initialStoryId }) {
           dirtyRef.current.clear();
           setStoryId(null);
           setTitle('');
+          setDescription('');
           setGenres([]);
           setStoryStatus('draft');
           setSavedCoverUrl(null);
@@ -404,6 +409,8 @@ function EditorSession({ initialStoryId }) {
         dirtyRef.current.clear();
         setStoryId(story.id);
         setTitle(story.title);
+        setDescription(story.description);
+        setDescriptionWasTruncated(false);
         setGenres(story.genres);
         setStoryStatus(story.status);
         setSavedCoverUrl(story.coverUrl);
@@ -559,7 +566,7 @@ function EditorSession({ initialStoryId }) {
     const data = await request('backend/CreateStory.php', {
       signal: sessionControllerRef.current.signal,
       method: 'POST',
-      body: JSON.stringify({ storyTitle: title.trim(), genres }),
+      body: JSON.stringify({ storyTitle: title.trim(), description: description.trim(), genres }),
     });
     ensureSession();
     const created = storyFromApi(data.story ?? data);
@@ -666,7 +673,7 @@ function EditorSession({ initialStoryId }) {
         // Update local visibility only after the server acknowledges it.
         const nextStoryStatus = publishActiveChapter ? 'published' : storyStatus;
         await post('backend/UpdateStory.php', {
-          storyId: savedStoryId, storyTitle, genres, storyStatus: nextStoryStatus,
+          storyId: savedStoryId, storyTitle, description: description.trim(), genres, storyStatus: nextStoryStatus,
         });
         setStoryStatus(nextStoryStatus);
       }
@@ -704,7 +711,7 @@ function EditorSession({ initialStoryId }) {
         setAccessRevoked(true);
         setLiveError(error.message);
       }
-      setSaveStatus('unsaved');
+      setSaveStatus(error.status === 409 ? 'conflict' : 'unsaved');
       if (error.name !== 'AbortError') setSaveError(error.message || 'Unable to save changes.');
       return false;
     } finally {
@@ -718,7 +725,7 @@ function EditorSession({ initialStoryId }) {
         loadError || saveStatus !== 'unsaved') return undefined;
     const timer = window.setTimeout(() => persist(), 2000);
     return () => window.clearTimeout(timer);
-  }, [title, genres, chapters, saveStatus, storyStatus, accessRevoked, loading, loadError]); // Every meaningful story/chapter edit resets the 2-second debounce.
+  }, [title, description, genres, chapters, saveStatus, storyStatus, accessRevoked, loading, loadError]); // Every meaningful story/chapter edit resets the 2-second debounce.
 
   const updateActiveChapter = changes => {
     if (blockedRef.current || loading || loadError) return;
@@ -790,6 +797,7 @@ function EditorSession({ initialStoryId }) {
         body: JSON.stringify({
           storyId: storyId || createdStoryRef.current,
           storyTitle: title.trim(),
+          description: description.trim(),
           genres,
           storyStatus: nextStatus,
         }),
@@ -806,6 +814,17 @@ function EditorSession({ initialStoryId }) {
   };
 
   const wordCount = getPlainText(activeChapter?.content).trim().split(/\s+/).filter(Boolean).length;
+  const descriptionLength = Array.from(description).length;
+  const descriptionAtLimit = descriptionLength >= DESCRIPTION_LIMIT;
+  const updateDescription = value => {
+    const characters = Array.from(value);
+    setDescriptionWasTruncated(characters.length > DESCRIPTION_LIMIT);
+    const nextDescription = characters.slice(0, DESCRIPTION_LIMIT).join('');
+    if (nextDescription !== description) {
+      setDescription(nextDescription);
+      markDirty();
+    }
+  };
   const chapterIsSetToPublish =
     activeChapter?.status === 'published' && storyStatus === 'published' && !dirtyChapterIds.has(activeChapter.id);
   const displayedCoverUrl = coverChange?.type === 'remove' ? null : coverPreviewUrl || savedCoverUrl;
@@ -846,6 +865,14 @@ function EditorSession({ initialStoryId }) {
             <section className="rounded-2xl p-4 space-y-3" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
               <p className="text-xs font-semibold" style={{ color: 'var(--muted-foreground)' }}>Story Details</p>
               <input readOnly={!isOwner} value={title} onChange={event => { setTitle(event.target.value); markDirty(); }} placeholder="Story title" className="w-full px-3 py-2 rounded-xl text-sm outline-none font-medium" style={{ background: 'var(--background)', border: '1px solid var(--border)', color: 'var(--foreground)' }} />
+              <label htmlFor="story-description" className="block text-xs font-semibold">Description</label>
+              <textarea id="story-description" readOnly={!isOwner} value={description} onChange={event => updateDescription(event.target.value)} aria-describedby="story-description-limit" placeholder="Story description" rows={5} className="w-full resize-y rounded-xl px-3 py-2 text-sm outline-none" style={{ background: 'var(--background)', border: `1px solid ${descriptionAtLimit ? 'var(--danger)' : 'var(--border)'}`, color: 'var(--foreground)' }} />
+              <div id="story-description-limit" className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 text-xs" style={{ color: descriptionAtLimit ? 'var(--danger)' : 'var(--muted-foreground)' }}>
+                <span role={descriptionWasTruncated ? 'alert' : 'status'}>
+                  {descriptionWasTruncated ? 'Description is limited to 2,000 characters. Extra text was not added.' : descriptionAtLimit ? 'Description limit reached.' : 'Up to 2,000 characters.'}
+                </span>
+                <span>{descriptionLength.toLocaleString()} / 2,000</span>
+              </div>
               <fieldset disabled={!isOwner} hidden={!isOwner}><div className="relative" ref={tagMenuRef}>
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="font-semibold">Tags:</span>

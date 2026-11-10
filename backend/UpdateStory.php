@@ -76,6 +76,7 @@ try {
     }
 
     $storyTitle = trim($input['storyTitle']);
+    $description = $input['description'] ?? null;
     $genres = parseStoryGenres($input);
     $storyStatus = $input['storyStatus'];
 
@@ -87,6 +88,14 @@ try {
         ]);
         exit;
     }
+
+    if ($description !== null && (!is_string($description) || mb_strlen($description) > 2000)) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'Description must be 2000 characters or fewer']);
+        exit;
+    }
+
+    $description = $description === null ? null : trim($description);
 
     if ($genres === null) {
         http_response_code(400);
@@ -107,7 +116,7 @@ try {
     }
 
     $statement = $database->prepare(
-        'SELECT storyId, createdBy
+        'SELECT storyId, createdBy, storyTitle, description
          FROM stories
          WHERE storyId = :storyId'
     );
@@ -136,6 +145,8 @@ try {
         exit;
     }
 
+    $description ??= $story['description'] ?? '';
+
     if ($storyStatus === 'published') {
         $statement = $database->prepare(
             "SELECT COUNT(*)
@@ -159,9 +170,32 @@ try {
     }
 
     $database->beginTransaction();
+    $authorLock = $database->prepare('SELECT uuid FROM users WHERE uuid = :uuid FOR UPDATE');
+    $authorLock->execute([':uuid' => $user['uuid']]);
+    // Allow other edits to existing duplicate titles; reject new title conflicts.
+    if ($storyTitle !== trim($story['storyTitle'])) {
+        $duplicate = $database->prepare(
+            'SELECT 1 FROM stories
+             WHERE createdBy = :createdBy AND TRIM(storyTitle) = :storyTitle AND storyId <> :storyId
+             LIMIT 1'
+        );
+        $duplicate->execute([
+            ':createdBy' => $user['uuid'],
+            ':storyTitle' => $storyTitle,
+            ':storyId' => $storyId,
+        ]);
+        if ($duplicate->fetchColumn()) {
+            $database->rollBack();
+            http_response_code(409);
+            echo json_encode(['success' => false, 'error' => 'You already have a story with this title']);
+            exit;
+        }
+    }
+
     $statement = $database->prepare(
         'UPDATE stories
          SET storyTitle = :storyTitle,
+             description = :description,
              genre = :genre,
              status = :status
          WHERE storyId = :storyId'
@@ -169,6 +203,7 @@ try {
 
     $statement->execute([
         ':storyTitle' => $storyTitle,
+        ':description' => $description,
         ':genre' => $genres[0] ?? null,
         ':status' => $storyStatus,
         ':storyId' => $storyId,
@@ -181,6 +216,7 @@ try {
         'story' => [
             'storyId' => (int)$story['storyId'],
             'storyTitle' => $storyTitle,
+            'description' => $description,
             'genre' => $genres[0] ?? null,
             'genres' => $genres,
             'status' => $storyStatus,
