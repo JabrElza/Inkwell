@@ -4,10 +4,12 @@ import { listFeedStories } from '../lib/storyRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
 import { storyGenres } from '../lib/tagRepository.js'
 import BookmarkButton from '../components/BookmarkButton.jsx'
+import StoryPreview from '../components/StoryPreview.jsx'
 
 export default function Home() {
   const [stories, setStories] = useState([])
   const [status, setStatus] = useState('loading')
+  const [selectedId, setSelectedId] = useState(null)
 
   useEffect(() => {
     let active = true
@@ -23,8 +25,10 @@ export default function Home() {
     return () => { active = false }
   }, [])
 
+  const selectedStory = stories.find((story) => story.storyId === selectedId) ?? stories[0] ?? null
+
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6 pb-20 md:px-6 md:pb-8">
+    <div className="mx-auto w-full max-w-3xl px-4 py-6 pb-20 md:px-6 md:pb-8 lg:max-w-6xl">
       <h1 className="text-2xl font-semibold">Recommended for You</h1>
       <p className="mt-1 text-sm text-muted-foreground">Choose a story to read.</p>
 
@@ -33,9 +37,16 @@ export default function Home() {
       {status === 'ready' && stories.length === 0 && <p className="mt-7 text-sm text-muted-foreground">No published stories are available yet.</p>}
 
       {status === 'ready' && stories.length > 0 && <>
-        <div className="mt-4 space-y-4">
+        <div className="mt-4 lg:flex lg:items-start lg:gap-8">
+        <div className="space-y-4 lg:min-w-0 lg:flex-1">
         {stories.map((story) => (
-          <article key={story.storyId} className="flex gap-4 rounded-2xl border border-border bg-card p-4">
+          <article
+            key={story.storyId}
+            onMouseEnter={() => setSelectedId(story.storyId)}
+            onFocus={() => setSelectedId(story.storyId)}
+            onClick={() => setSelectedId(story.storyId)}
+            className={`flex gap-4 rounded-2xl border border-border bg-card p-4${selectedStory?.storyId === story.storyId ? ' lg:border-primary' : ''}`}
+          >
             <Link
               to={`/story/${story.storyId}`}
               aria-label={`Read ${story.storyTitle}`}
@@ -75,6 +86,8 @@ export default function Home() {
             </div>
           </article>
         ))}
+        </div>
+        <StoryPreview story={selectedStory} />
         </div>
       </>}
     </div>
