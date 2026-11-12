@@ -9,6 +9,17 @@ export async function listFeedStories() {
   return data.stories
 }
 
+export async function listFollowingFeedStories() {
+  const response = await fetch('backend/GetFollowingFeed.php', { credentials: 'include' })
+  const data = await response.json()
+
+  if (!response.ok || data.success !== true || !Array.isArray(data.stories)) {
+    throw new Error(data.error || 'Unable to load stories')
+  }
+
+  return data.stories
+}
+
 export async function searchStories(tagIds = []) {
   const query = new URLSearchParams()
   const selectedTags = Array.isArray(tagIds) ? tagIds : (tagIds ? [tagIds] : [])
