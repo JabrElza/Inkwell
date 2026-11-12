@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getChapter, getStory, getTableOfContents } from '../lib/storyRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
@@ -88,7 +88,8 @@ export default function StoryView() {
   const [ratingSubmitting, setRatingSubmitting] = useState(false)
   const [ratingError, setRatingError] = useState('')
 
-  const [currentScrollPercentage, setCurrentScrollPercentage] = useState(0)
+  const currentScrollPercentageRef = useRef(0)
+  const chapterContentRef = useRef(null)
   const [savedProgress, setSavedProgress] = useState({
     chapterId: null,
     scrollPercentage: null,
@@ -97,7 +98,6 @@ export default function StoryView() {
   const [showBackToTop, setShowBackToTop] = useState(false)
   const [highlightScrollPosition, setHighlightScrollPosition] = useState(false)
   const [scrollAnnouncementText, setScrollAnnouncementText] = useState('')
-  const [lastRestoredChapterId, setLastRestoredChapterId] = useState(null)
 
   useEffect(() => {
     if (!coverOpen) return undefined
@@ -122,10 +122,25 @@ export default function StoryView() {
       setContentsStatus('ready')
       setIsFirstStoryLoad(true)
       setSavedProgress({ chapterId: null, scrollPercentage: null })
-      setLastRestoredChapterId(null)
 
       try {
-        const result = await getStory(storyId)
+        const progressPromise = (async () => {
+          try {
+            const query = new URLSearchParams({ storyId: String(storyId) })
+            const response = await fetch(`backend/GetProgress.php?${query}`, {
+              credentials: 'include',
+              cache: 'no-store',
+            })
+            const data = await response.json()
+            return response.ok && data.success && Number(data.storyId) === Number(storyId)
+              ? { chapterId: data.chapterId, scrollPercentage: data.scrollPercentage }
+              : null
+          } catch (error) {
+            console.error('Failed to load reading progress:', error)
+            return null
+          }
+        })()
+        const [result, progress] = await Promise.all([getStory(storyId), progressPromise])
         if (!active) return
 
         if (!result) {
@@ -133,49 +148,29 @@ export default function StoryView() {
           return
         }
 
+        const savedChapter = result.chapters?.find(
+          (item) => Number(item.chapterId) === Number(progress?.chapterId)
+        )
+        setSavedProgress(progress ?? { chapterId: null, scrollPercentage: null })
         setStory(result)
-        setSelectedChapterId(result.chapters[0]?.chapterId ?? null)
+        setSelectedChapterId(savedChapter?.chapterId ?? result.chapters[0]?.chapterId ?? null)
+        setIsFirstStoryLoad(Boolean(
+          savedChapter
+          && progress?.scrollPercentage !== null
+          && progress?.scrollPercentage !== undefined
+        ))
         setStoryStatus('ready')
       } catch {
-        if (active) setStoryStatus('error')
+        if (active) {
+          setIsFirstStoryLoad(false)
+          setStoryStatus('error')
+        }
       }
     }
 
     loadStory()
     return () => { active = false }
   }, [storyId])
-
-  useEffect(() => {
-    let active = true
-
-    async function loadProgress() {
-      try {
-        const response = await fetch('backend/GetProgress.php', { credentials: 'include', cache: 'no-store' })
-        if (!active) return
-
-        const data = await response.json()
-
-        if (data.success && data.storyId === Number(storyId)) {
-          setSavedProgress({
-            chapterId: data.chapterId,
-            scrollPercentage: data.scrollPercentage,
-          })
-        }
-      } catch (error) {
-        console.error('Failed to load reading progress:', error)
-      }
-    }
-
-    loadProgress()
-    return () => { active = false }
-  }, [storyId])
-
-  useEffect(() => {
-    if (isFirstStoryLoad && savedProgress.chapterId && savedProgress.chapterId !== selectedChapterId && story) {
-      setSelectedChapterId(savedProgress.chapterId)
-      setLastRestoredChapterId(savedProgress.chapterId)
-    }
-  }, [savedProgress.chapterId, story, isFirstStoryLoad])
 
   useEffect(() => {
     let active = true
@@ -234,20 +229,23 @@ export default function StoryView() {
 
   // Reset scroll position when chapter changes
   useEffect(() => {
-    setCurrentScrollPercentage(0)
+    currentScrollPercentageRef.current = 0
   }, [selectedChapterId])
 
   useEffect(() => {
     if (chapter && isFirstStoryLoad && savedProgress.chapterId === selectedChapterId && savedProgress.scrollPercentage !== undefined && savedProgress.scrollPercentage !== null) {
-      // Use a longer delay to ensure DOM is fully rendered
-      setTimeout(() => {
-        const scrollHeight = document.documentElement.scrollHeight - window.innerHeight
+      let highlightTimer
+      const restoreTimer = setTimeout(() => {
+        const chapterContent = chapterContentRef.current
+        if (!chapterContent) return
+        const chapterTop = chapterContent.getBoundingClientRect().top + window.scrollY
+        const scrollHeight = Math.max(0, chapterContent.offsetHeight - window.innerHeight)
         const clampedPercentage = Math.max(0, Math.min(100, savedProgress.scrollPercentage || 0))
-        const scrollTop = scrollHeight > 0 ? (clampedPercentage / 100) * scrollHeight : 0
+        const scrollTop = chapterTop + (clampedPercentage / 100) * scrollHeight
         window.scrollTo({ top: scrollTop, behavior: 'smooth' })
         
         setHighlightScrollPosition(true)
-        const timer = setTimeout(() => {
+        highlightTimer = setTimeout(() => {
           setHighlightScrollPosition(false)
         }, 2000)
         
@@ -255,22 +253,25 @@ export default function StoryView() {
           `Scrolled to ${Math.round(clampedPercentage)}% through chapter`
         )
         setTimeout(() => setScrollAnnouncementText(''), 1000)
-        
         setIsFirstStoryLoad(false)
-        return () => clearTimeout(timer)
       }, 300)
-    } else if (chapter && isFirstStoryLoad && !savedProgress.chapterId) {
-      setIsFirstStoryLoad(false)
+      return () => {
+        clearTimeout(restoreTimer)
+        clearTimeout(highlightTimer)
+      }
     }
   }, [chapter, savedProgress.scrollPercentage, isFirstStoryLoad, selectedChapterId, savedProgress.chapterId])
 
   useEffect(() => {
     function handleOrientationChange() {
-      if (chapter && savedProgress.scrollPercentage !== undefined) {
+      if (chapter && savedProgress.scrollPercentage !== undefined && chapterContentRef.current) {
         setTimeout(() => {
-          const scrollHeight = document.documentElement.scrollHeight - window.innerHeight
+          const chapterContent = chapterContentRef.current
+          if (!chapterContent) return
+          const chapterTop = chapterContent.getBoundingClientRect().top + window.scrollY
+          const scrollHeight = Math.max(0, chapterContent.offsetHeight - window.innerHeight)
           const clampedPercentage = Math.max(0, Math.min(100, savedProgress.scrollPercentage || 0))
-          const scrollTop = scrollHeight > 0 ? (clampedPercentage / 100) * scrollHeight : 0
+          const scrollTop = chapterTop + (clampedPercentage / 100) * scrollHeight
           window.scrollTo({ top: scrollTop, behavior: 'smooth' })
         }, 300)
       }
@@ -287,11 +288,17 @@ export default function StoryView() {
 
   useEffect(() => {
     function handleScroll() {
-      const scrollTop = window.scrollY
-      const scrollHeight = document.documentElement.scrollHeight - window.innerHeight
-      const scrollPercent = scrollHeight > 0 ? (scrollTop / scrollHeight) * 100 : 0
-      setCurrentScrollPercentage(scrollPercent)
-      setShowBackToTop(scrollTop > 500)
+      const chapterContent = chapterContentRef.current
+      let scrollPercent = 0
+      if (chapterContent) {
+        const chapterTop = chapterContent.getBoundingClientRect().top + window.scrollY
+        const scrollHeight = chapterContent.offsetHeight - window.innerHeight
+        if (scrollHeight > 0) {
+          scrollPercent = Math.max(0, Math.min(100, ((window.scrollY - chapterTop) / scrollHeight) * 100))
+        }
+      }
+      currentScrollPercentageRef.current = scrollPercent
+      setShowBackToTop(window.scrollY > 500)
     }
 
     window.addEventListener('scroll', handleScroll, { passive: true })
@@ -299,25 +306,35 @@ export default function StoryView() {
   }, [])
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      if (selectedChapterId !== null) {
-        const formData = new FormData()
-        formData.append('storyId', storyId)
-        formData.append('chapterId', selectedChapterId)
-        formData.append('scrollPercentage', currentScrollPercentage.toFixed(2))
+    if (
+      selectedChapterId === null
+      || isFirstStoryLoad
+      || !chapter
+      || Number(story?.storyId) !== Number(storyId)
+      || Number(chapter.chapterId) !== Number(selectedChapterId)
+    ) return undefined
 
-        fetch('backend/SaveProgress.php', {
-          method: 'POST',
-          credentials: 'include',
-          body: formData,
-        }).catch((error) => {
-          console.error('Failed to save progress:', error)
-        })
-      }
-    }, 5000)
+    const saveProgress = () => {
+      const formData = new FormData()
+      formData.append('storyId', storyId)
+      formData.append('chapterId', selectedChapterId)
+      formData.append('scrollPercentage', String(Math.round(currentScrollPercentageRef.current)))
 
-    return () => clearInterval(interval)
-  }, [storyId, selectedChapterId, currentScrollPercentage])
+      return fetch('backend/SaveProgress.php', {
+        method: 'POST',
+        credentials: 'include',
+        body: formData,
+      }).catch((error) => {
+        console.error('Failed to save progress:', error)
+      })
+    }
+    const interval = setInterval(saveProgress, 5000)
+
+    return () => {
+      clearInterval(interval)
+      saveProgress()
+    }
+  }, [storyId, selectedChapterId, isFirstStoryLoad, chapter, story])
 
   useEffect(() => {
   let active = true
@@ -731,7 +748,7 @@ export default function StoryView() {
               <p className="mt-2 text-sm text-muted-foreground">Check back when this author publishes a chapter.</p>
             </section>
           ) : (
-            <div className={`relative mt-4 rounded-xl border border-border bg-card p-5 sm:p-6 transition-all ${chapters.length > 1 ? 'px-16 sm:px-20' : ''} ${highlightScrollPosition ? 'ring-2 ring-blue-400' : ''}`}>
+            <div ref={chapterContentRef} className={`relative mt-4 rounded-xl border border-border bg-card p-5 sm:p-6 transition-all ${chapters.length > 1 ? 'px-16 sm:px-20' : ''} ${highlightScrollPosition ? 'ring-2 ring-blue-400' : ''}`}>
             {hasPreviousChapter && (
               <button
                 type="button"
