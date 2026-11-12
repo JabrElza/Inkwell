@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../backend/dbCredentials.php';
 require_once __DIR__ . '/../backend/Response.php';
-require_once __DIR__ . '/../backend/ProgressStorage.php';
 
 function sendJsonResponse(array $body): never
 {
@@ -23,7 +22,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
 try {
     $database = getDatabaseConnection();
 
-    ensureStoryProgressTable($database);
+    $database->exec(
+        'CREATE TABLE IF NOT EXISTS StoryProgress (
+            uuid CHAR(36) NOT NULL,
+            storyId INT NOT NULL,
+            chapterId INT NULL,
+            scrollPercentage TINYINT UNSIGNED NULL,
+            PRIMARY KEY (uuid, storyId),
+            INDEX story_progress_story_idx (storyId)
+        ) ENGINE=InnoDB'
+    );
 
     $test = $_GET['test'] ?? '';
 

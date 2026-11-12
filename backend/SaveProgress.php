@@ -5,7 +5,6 @@ declare(strict_types=1);
 require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Auth.php';
 require_once __DIR__ . '/Response.php';
-require_once __DIR__ . '/../testing/Sprint4Init.php';
 
 header('Content-Type: application/json; charset=utf-8');
 sendNoCacheHeaders();
@@ -29,7 +28,16 @@ try {
         exit;
     }
 
-    ensureStoryProgressTable($database);
+    $database->exec(
+        'CREATE TABLE IF NOT EXISTS StoryProgress (
+            uuid CHAR(36) NOT NULL,
+            storyId INT NOT NULL,
+            chapterId INT NULL,
+            scrollPercentage TINYINT UNSIGNED NULL,
+            PRIMARY KEY (uuid, storyId),
+            INDEX story_progress_story_idx (storyId)
+        ) ENGINE=InnoDB'
+    );
     $userUuid = $user['uuid'];
 
     $allowedFields = ['storyId', 'chapterId', 'scrollPercentage'];
