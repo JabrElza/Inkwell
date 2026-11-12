@@ -2,6 +2,33 @@
 
 declare(strict_types=1);
 
+/**
+ * Shared utilities for standalone integration tests in this directory.
+ *
+ * To create a test file:
+ * 1. Require this file, then call testRequireGetMethod(),
+ *    testRequireDeveloperHost(), and testSetJsonHeaders(). These require the
+ *    test file to be invoked with GET, restrict it to developer hosts, and
+ *    return JSON.
+ * 2. Get the endpoint URLs from testUrls(), create one TestClient, and collect
+ *    scenarios in a $results array.
+ * 3. Add each scenario with runTest(). In its callback, use the supplied
+ *    TestRunner to log in, make requests, and check expected responses. Pass
+ *    the same TestClient to each runner and to runTest().
+ * 4. Finish with testSendResults($results) to return the standard JSON report.
+ *
+ * TestRunner::expect() compares the complete decoded JSON response with strict
+ * equality. Use TestRunner::check() or a small TestRunner subclass when a test
+ * needs custom or partial assertions, as in 55.php. TestClient retains session
+ * cookies between requests and adds CSRF tokens to authenticated state-changing
+ * backend requests.
+ *
+ * Keep scenarios independent: reset mutable data with an existing testing
+ * fixture/setup endpoint when needed, and do not rely on another test having
+ * run first. See 82.php for straightforward request/response scenarios and
+ * 55.php for setup and specialized assertions.
+ */
+
 function testUrls(): array
 {
     $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
@@ -70,7 +97,9 @@ function testSendResults(array $results): never
     exit;
 }
 
-/** Holds session cookies between requests, as a browser would. */
+/**
+ * Sends HTTP requests while retaining session cookies, as a browser would.
+ */
 class TestClient
 {
     private array $cookies = [];
@@ -176,6 +205,7 @@ class TestRunner
     ) {
     }
 
+    /** Record a strict expected-versus-actual assertion in this scenario. */
     public function check(string $request, mixed $expected, mixed $actual): void
     {
         $this->steps[] = [
@@ -186,6 +216,7 @@ class TestRunner
         ];
     }
 
+    /** Log in through the backend and start with a clean client session. */
     public function login(string $email, string $password): string
     {
         $this->client->clearCookies();
@@ -196,12 +227,14 @@ class TestRunner
         );
     }
 
+    /** Log out and discard any remaining session cookies. */
     public function logout(): void
     {
         $this->client->request('POST', $this->backend . 'Logout.php');
         $this->client->clearCookies();
     }
 
+    /** Request a backend endpoint and compare its full JSON response. */
     public function expect(string $method, string $endpoint, array $expected): void
     {
         $raw = $this->client->request($method, $this->backend . $endpoint);
@@ -214,6 +247,10 @@ class TestRunner
     }
 }
 
+/**
+ * Run one named scenario, record thrown exceptions as failed steps, and clear
+ * client cookies before returning the scenario result.
+ */
 function runTest(string $name, callable $body, TestRunner $runner, TestClient $client): array
 {
     try {
