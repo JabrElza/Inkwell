@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Genre.php';
+require_once __DIR__ . '/Auth.php';
+require_once __DIR__ . '/ReportStorage.php';
 
 header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
     header('Allow: GET');
@@ -67,6 +70,9 @@ try {
         $statement->fetchAll()
     );
 
+    $user = findSessionUser($database, getSessionToken());
+    $reported = $user !== null && userHasReportedStory($database, $user['uuid'], (int)$story['storyId']);
+
     echo json_encode([
         'success' => true,
         'story' => [
@@ -79,6 +85,7 @@ try {
             'coverUrl' => $story['coverUrl'],
             'rating' => $story['rating'] === null ? null : round((float)$story['rating'], 1),
             'chapters' => $chapters,
+            'reported' => $reported,
         ],
     ]);
 } catch (Throwable $exception) {
