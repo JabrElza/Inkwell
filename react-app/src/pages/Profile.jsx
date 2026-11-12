@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { getFollowStatus, getProfile, setFollowing, updateProfile } from '../lib/profileRepository.js'
+import { useEffect, useRef, useState } from 'react'
+import { getFollowStatus, getProfile, setFollowing, setProfileHidden, updateProfile } from '../lib/profileRepository.js'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
 import AchievementBadges from '../components/AchievementBadges.jsx'
@@ -32,10 +32,19 @@ export default function Profile() {
   const [readingList, setReadingList] = useState([])
   const [authoredStories, setAuthoredStories] = useState([])
   const [readingError, setReadingError] = useState('')
+  const [privacyBusy, setPrivacyBusy] = useState(false)
+  const [privacyMessage, setPrivacyMessage] = useState('')
+  const [privacyError, setPrivacyError] = useState('')
+  const privacyRequest = useRef(null)
 
 
   useEffect(() => {
     let active = true
+    privacyRequest.current?.abort()
+    privacyRequest.current = null
+    setPrivacyBusy(false)
+    setPrivacyMessage('')
+    setPrivacyError('')
 
     async function loadProfile() {
       setStatus('loading')
@@ -59,7 +68,11 @@ export default function Profile() {
     }
 
     loadProfile()
-    return () => { active = false }
+    return () => {
+      active = false
+      privacyRequest.current?.abort()
+      privacyRequest.current = null
+    }
   }, [isOwnProfile, requestedUsername])
 
   useEffect(() => {
@@ -154,6 +167,31 @@ export default function Profile() {
       })
     } finally {
       setFollowBusy(false)
+    }
+  }
+
+  async function handleTogglePrivacy() {
+    if (!isOwnProfile || privacyRequest.current || typeof profile?.hidden !== 'boolean') return
+
+    const controller = new AbortController()
+    privacyRequest.current = controller
+    setPrivacyBusy(true)
+    setPrivacyMessage('')
+    setPrivacyError('')
+    try {
+      const hidden = await setProfileHidden(!profile.hidden, { signal: controller.signal })
+      if (controller.signal.aborted) return
+      setProfile((previous) => ({ ...previous, hidden }))
+      setPrivacyMessage(hidden ? 'Your profile has been hidden.' : 'Your profile is now visible.')
+    } catch {
+      if (!controller.signal.aborted) {
+        setPrivacyError('Unable to update profile privacy. Please try again.')
+      }
+    } finally {
+      if (privacyRequest.current === controller) {
+        privacyRequest.current = null
+        setPrivacyBusy(false)
+      }
     }
   }
 
@@ -259,6 +297,37 @@ export default function Profile() {
             {profile.description || (isOwnProfile ? 'No description yet. Click Edit Profile to add one.' : 'No description provided.')}
           </p>
         </div>
+      )}
+
+      {isOwnProfile && (
+        <section aria-labelledby="profile-privacy-heading" className="space-y-3 rounded-xl border border-border p-4">
+          <h2 id="profile-privacy-heading" className="text-sm font-semibold">Profile Privacy</h2>
+          {typeof profile.hidden === 'boolean' ? (
+            <>
+              <p id="profile-privacy-description" className="text-sm text-muted-foreground">
+                {profile.hidden
+                  ? 'Your profile is hidden from other users.'
+                  : 'Your profile is visible to other users.'}
+              </p>
+              <button
+                type="button"
+                onClick={handleTogglePrivacy}
+                disabled={privacyBusy}
+                aria-describedby="profile-privacy-description"
+                aria-busy={privacyBusy}
+                className="rounded-xl border border-border px-4 py-2 text-sm font-semibold disabled:cursor-wait disabled:opacity-60"
+              >
+                {privacyBusy ? 'Saving…' : profile.hidden ? 'Make Profile Visible' : 'Hide Profile'}
+              </button>
+            </>
+          ) : (
+            <p role="alert" className="text-sm text-destructive">
+              Profile privacy setting is unavailable. Please try again later.
+            </p>
+          )}
+          <p role="status" aria-live="polite" className="text-sm">{privacyMessage}</p>
+          {privacyError && <p role="alert" className="text-sm text-destructive">{privacyError}</p>}
+        </section>
       )}
 
       <AchievementBadges earnedBadges={profile.earned_badges} />

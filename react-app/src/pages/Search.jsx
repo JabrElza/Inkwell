@@ -5,7 +5,8 @@ import { requiredTagOptions, storyGenres } from '../lib/tagRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
 import BookmarkButton from '../components/BookmarkButton.jsx'
 
-// Change this URL if SearchUsers.php is deployed outside the backend directory.
+
+// Uses the same full-width results layout as story search.
 const USER_SEARCH_ENDPOINT = './backend/SearchUsers.php'
 
 function UserSearch() {
@@ -15,21 +16,38 @@ function UserSearch() {
   const [error, setError] = useState('')
   const requestId = useRef(0)
   const controller = useRef(null)
+  const debounceTimer = useRef(null)
 
-  useEffect(() => () => {
+  useEffect(() => {
+    const query = username.trim()
+    if (query) {
+      debounceTimer.current = setTimeout(() => runUserSearch(query), 250)
+    }
+    return () => {
+      clearTimeout(debounceTimer.current)
+      requestId.current += 1
+      controller.current?.abort()
+    }
+  }, [username])
+
+  function changeUsername(event) {
+    const value = event.target.value
     requestId.current += 1
     controller.current?.abort()
-  }, [])
+    clearTimeout(debounceTimer.current)
+    setUsername(value)
+    setUsers([])
+    setError('')
+    setStatus(value.trim() ? 'loading' : 'idle')
+  }
 
-  async function submitUserSearch(event) {
-    event.preventDefault()
+  async function runUserSearch(query) {
     const currentRequest = ++requestId.current
     controller.current?.abort()
     controller.current = null
     setUsers([])
     setError('')
 
-    const query = username.trim()
     if (!query || [...query].length > 100) {
       setError(!query ? 'Enter a username.' : 'Search text must be 100 characters or fewer')
       setStatus('error')
@@ -46,6 +64,7 @@ function UserSearch() {
       const response = await fetch(url.href, {
         method: 'GET',
         credentials: 'include',
+        cache: 'no-store',
         headers: { Accept: 'application/json' },
         signal: activeController.signal,
       })
@@ -77,6 +96,12 @@ function UserSearch() {
     }
   }
 
+  function submitUserSearch(event) {
+    event.preventDefault()
+    clearTimeout(debounceTimer.current)
+    runUserSearch(username.trim())
+  }
+
   return (
     <section aria-label="Search users">
       <form onSubmit={submitUserSearch} className="mt-5 grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[1fr_auto]">
@@ -84,8 +109,9 @@ function UserSearch() {
           Username
           <input
             value={username}
-            onChange={event => setUsername(event.target.value)}
+            onChange={changeUsername}
             placeholder="Search users"
+            maxLength={100}
             aria-invalid={status === 'error' ? true : undefined}
             aria-describedby={status === 'error' ? 'user-search-error' : undefined}
             className="min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm outline-primary"
@@ -102,7 +128,7 @@ function UserSearch() {
       {status === 'error' && <p id="user-search-error" className="mt-5 text-sm text-danger" role="alert">{error}</p>}
       {status === 'ready' && users.length === 0 && <p className="mt-5 text-sm text-muted-foreground" role="status">No users found.</p>}
       {status === 'ready' && users.length > 0 && (
-        <ul className="mt-4 space-y-3" aria-label="User search results">
+        <ul className="mt-4 space-y-3" aria-label="User search results" aria-live="polite">
           {users.map(user => (
             <li key={user.username}>
               <Link
