@@ -1,5 +1,5 @@
 export async function listFeedStories() {
-  const response = await fetch('backend/GetStories.php', { credentials: 'include' })
+  const response = await fetch('backend/GetStories.php', { credentials: 'include', cache: 'no-store' })
   const data = await response.json()
 
   if (!response.ok || data.success !== true || !Array.isArray(data.stories)) {

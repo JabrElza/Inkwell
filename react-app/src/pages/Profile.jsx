@@ -10,6 +10,7 @@ import {
   getBookmarks,
 } from '../lib/bookmarkRepository.js'
 import BookmarkButton from '../components/BookmarkButton.jsx'
+import { getReviewPriority } from '../lib/reviewPriorityRepository.js'
 
 
 
@@ -37,6 +38,9 @@ export default function Profile() {
   const [privacyMessage, setPrivacyMessage] = useState('')
   const [privacyError, setPrivacyError] = useState('')
   const privacyRequest = useRef(null)
+  const [reviewPriority, setReviewPriority] = useState(null)
+  const [reviewPriorityStatus, setReviewPriorityStatus] = useState('loading')
+  const [reviewPriorityOpen, setReviewPriorityOpen] = useState(false)
 
 
   useEffect(() => {
@@ -131,6 +135,28 @@ export default function Profile() {
     }
   }, [])
 
+
+  useEffect(() => {
+    if (!isOwnProfile) return undefined
+    let active = true
+    async function refreshPriority() {
+      try {
+        const data = await getReviewPriority()
+        if (active) {
+          setReviewPriority(data)
+          setReviewPriorityStatus('ready')
+        }
+      } catch {
+        if (active) setReviewPriorityStatus('error')
+      }
+    }
+    refreshPriority()
+    window.addEventListener('focus', refreshPriority)
+    return () => {
+      active = false
+      window.removeEventListener('focus', refreshPriority)
+    }
+  }, [isOwnProfile, location.key])
 
   if (requestedUsername && isOwnProfile) {
     return <Navigate to="/profile" replace />
@@ -371,6 +397,43 @@ export default function Profile() {
           )}
           <p role="status" aria-live="polite" className="text-sm">{privacyMessage}</p>
           {privacyError && <p role="alert" className="text-sm text-destructive">{privacyError}</p>}
+        </section>
+      )}
+
+      {isOwnProfile && (
+        <section aria-labelledby="review-priority-heading" className="rounded-xl border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="review-priority-heading" className="text-sm font-semibold">★ Review Priority</h2>
+              {reviewPriorityStatus === 'ready' && reviewPriority ? (
+                <>
+                  <p className="mt-1 text-sm font-semibold">{reviewPriority.priority === 'high' ? 'High priority' : reviewPriority.priority === 'standard' ? 'Standard priority' : 'No boost yet'}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{reviewPriority.message}</p>
+                </>
+              ) : (
+                <p className="mt-1 text-sm text-muted-foreground" role="status">
+                  {reviewPriorityStatus === 'error' ? 'Review priority is unavailable. Please try again later.' : 'Loading review priority…'}
+                </p>
+              )}
+            </div>
+            {reviewPriorityStatus === 'ready' && reviewPriority && (
+              <button type="button" onClick={() => setReviewPriorityOpen(true)} className="rounded-xl border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary">View details</button>
+            )}
+          </div>
+          {reviewPriorityOpen && reviewPriority && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setReviewPriorityOpen(false)}>
+              <div role="dialog" aria-modal="true" aria-labelledby="review-priority-dialog-title" className="w-full max-w-md rounded-2xl border border-border bg-background p-6 shadow-xl" onClick={(event) => event.stopPropagation()}>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 id="review-priority-dialog-title" className="text-xl font-semibold">Review Priority</h2>
+                  <button type="button" aria-label="Close Review Priority" onClick={() => setReviewPriorityOpen(false)} className="rounded-md border border-border px-3 py-1">X</button>
+                </div>
+                <p className="mt-4 font-semibold">{reviewPriority.priority === 'high' ? 'High priority' : reviewPriority.priority === 'standard' ? 'Standard priority' : 'No boost yet'}</p>
+                <p className="mt-2 text-sm">{reviewPriority.message}</p>
+                <p className="mt-3 text-sm text-muted-foreground">Distinct stories reviewed: {reviewPriority.reviewCount}</p>
+                <p className="mt-1 text-sm text-muted-foreground">Comments and annotations on another author's published story count once per story.</p>
+              </div>
+            </div>
+          )}
         </section>
       )}
 
