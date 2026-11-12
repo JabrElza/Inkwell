@@ -1,126 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { searchStories } from '../lib/storyRepository.js'
 import { requiredTagOptions, storyGenres } from '../lib/tagRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
 import BookmarkButton from '../components/BookmarkButton.jsx'
 
-// Change this URL if SearchUsers.php is deployed outside the backend directory.
-const USER_SEARCH_ENDPOINT = './backend/SearchUsers.php'
-
-function UserSearch() {
-  const [username, setUsername] = useState('')
-  const [users, setUsers] = useState([])
-  const [status, setStatus] = useState('idle')
-  const [error, setError] = useState('')
-  const requestId = useRef(0)
-  const controller = useRef(null)
-
-  useEffect(() => () => {
-    requestId.current += 1
-    controller.current?.abort()
-  }, [])
-
-  async function submitUserSearch(event) {
-    event.preventDefault()
-    const currentRequest = ++requestId.current
-    controller.current?.abort()
-    controller.current = null
-    setUsers([])
-    setError('')
-
-    const query = username.trim()
-    if (!query || [...query].length > 100) {
-      setError(!query ? 'Enter a username.' : 'Search text must be 100 characters or fewer')
-      setStatus('error')
-      return
-    }
-
-    const activeController = new AbortController()
-    controller.current = activeController
-    setStatus('loading')
-
-    try {
-      const url = new URL(USER_SEARCH_ENDPOINT, document.baseURI)
-      url.searchParams.set('query', query)
-      const response = await fetch(url.href, {
-        method: 'GET',
-        credentials: 'include',
-        headers: { Accept: 'application/json' },
-        signal: activeController.signal,
-      })
-      const data = await response.json()
-      if (currentRequest !== requestId.current) return
-
-      if (!response.ok || data?.success === false) {
-        setError(typeof data?.error === 'string' && data.error.trim()
-          ? data.error
-          : 'Could not search users.')
-        setStatus('error')
-        return
-      }
-
-      if (data?.success !== true || !Array.isArray(data.users) || data.users.some(user =>
-        typeof user?.username !== 'string' || !user.username.trim()
-      )) {
-        throw new Error('Could not search users.')
-      }
-
-      setUsers(data.users)
-      setStatus('ready')
-    } catch {
-      if (currentRequest !== requestId.current || activeController.signal.aborted) return
-      setError('Could not search users.')
-      setStatus('error')
-    } finally {
-      if (currentRequest === requestId.current) controller.current = null
-    }
-  }
-
-  return (
-    <section aria-label="Search users">
-      <form onSubmit={submitUserSearch} className="mt-5 grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[1fr_auto]">
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          Username
-          <input
-            value={username}
-            onChange={event => setUsername(event.target.value)}
-            placeholder="Search users"
-            aria-invalid={status === 'error' ? true : undefined}
-            aria-describedby={status === 'error' ? 'user-search-error' : undefined}
-            className="min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm outline-primary"
-          />
-        </label>
-        <button type="submit" className="self-end rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-85">
-          Search users
-        </button>
-      </form>
-
-      <h2 className="mt-5 text-lg">Results</h2>
-      {status === 'idle' && <p className="mt-5 text-sm text-muted-foreground">Enter a username to search for users.</p>}
-      {status === 'loading' && <p className="mt-5 text-sm text-muted-foreground" role="status">Searching…</p>}
-      {status === 'error' && <p id="user-search-error" className="mt-5 text-sm text-danger" role="alert">{error}</p>}
-      {status === 'ready' && users.length === 0 && <p className="mt-5 text-sm text-muted-foreground" role="status">No users found.</p>}
-      {status === 'ready' && users.length > 0 && (
-        <ul className="mt-4 space-y-3" aria-label="User search results">
-          {users.map(user => (
-            <li key={user.username}>
-              <Link
-                to={`/profile/${encodeURIComponent(user.username)}`}
-                className="block break-words rounded-xl border border-border bg-card p-4 font-medium hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                {user.username}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  )
-}
 
 export default function Search() {
-  const [searchMode, setSearchMode] = useState('stories')
+  const navigate = useNavigate()
+  const userSearchId = useId()
+  const userSearchContainer = useRef(null)
+  const userSearchVersion = useRef(0)
+  const [userTerm, setUserTerm] = useState('')
+  const [users, setUsers] = useState([])
+  const [userStatus, setUserStatus] = useState('idle')
+  const [userPopupOpen, setUserPopupOpen] = useState(false)
+  const [activeUser, setActiveUser] = useState(-1)
+  const [userRetry, setUserRetry] = useState(0)
   const [term, setTerm] = useState('')
   const [tagIds, setTagIds] = useState([])
   const [sortOrder, setSortOrder] = useState('genre-asc')
@@ -135,6 +31,89 @@ export default function Search() {
       .catch(() => { if (active) { setError('Could not load stories.'); setStatus('error') } })
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    const query = userTerm.trim()
+    const version = userSearchVersion.current
+    const controller = new AbortController()
+    let active = true
+
+    if (!query) {
+      setUsers([])
+      setUserStatus('idle')
+      return () => controller.abort()
+    }
+
+    setUserStatus('loading')
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(`backend/SearchUsers.php?${new URLSearchParams({ query })}`, {
+          credentials: 'include',
+          cache: 'no-store',
+          signal: controller.signal,
+        })
+        const data = await response.json()
+        if (!response.ok || data?.success !== true || !Array.isArray(data.users)
+          || data.users.some(user => typeof user?.username !== 'string' || !user.username.trim())) {
+          throw new Error('Invalid user search response')
+        }
+        if (!active || version !== userSearchVersion.current) return
+        const uniqueUsers = [...new Map(data.users.map(user => [user.username, user])).values()]
+        setUsers(uniqueUsers.slice(0, 8))
+        setUserStatus('ready')
+      } catch {
+        if (!active || controller.signal.aborted || version !== userSearchVersion.current) return
+        setUsers([])
+        setUserStatus('error')
+      }
+    }, 250)
+
+    return () => {
+      active = false
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [userTerm, userRetry])
+
+  useEffect(() => {
+    function dismissUserPopup(event) {
+      if (!userSearchContainer.current?.contains(event.target)) {
+        setUserPopupOpen(false)
+        setActiveUser(-1)
+      }
+    }
+    document.addEventListener('pointerdown', dismissUserPopup)
+    return () => document.removeEventListener('pointerdown', dismissUserPopup)
+  }, [])
+
+  function changeUserSearch(event) {
+    userSearchVersion.current += 1
+    setUserTerm(event.target.value)
+    setUsers([])
+    setActiveUser(-1)
+    setUserStatus(event.target.value.trim() ? 'loading' : 'idle')
+    setUserPopupOpen(Boolean(event.target.value.trim()))
+  }
+
+  function handleUserSearchKeyDown(event) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      setUserPopupOpen(false)
+      setActiveUser(-1)
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      setUserPopupOpen(Boolean(userTerm.trim()))
+      if (users.length) {
+        setActiveUser(index => event.key === 'ArrowDown'
+          ? (index + 1) % users.length
+          : index <= 0 ? users.length - 1 : index - 1)
+      }
+    } else if (event.key === 'Enter' && userPopupOpen && activeUser >= 0 && users[activeUser]) {
+      event.preventDefault()
+      setUserPopupOpen(false)
+      navigate(`/profile/${encodeURIComponent(users[activeUser].username)}`)
+    }
+  }
 
   const visibleStories = useMemo(() => {
     const needle = term.trim().toLocaleLowerCase()
@@ -167,23 +146,71 @@ export default function Search() {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 pb-20 md:px-6 md:pb-8">
-      <h1 className="text-2xl font-semibold">{searchMode === 'stories' ? 'Search stories' : 'Search users'}</h1>
-      <div className="mt-4 flex gap-2" role="group" aria-label="Search type">
-        {['stories', 'users'].map(mode => (
-          <button
-            key={mode}
-            type="button"
-            aria-pressed={searchMode === mode}
-            onClick={() => setSearchMode(mode)}
-            className={`rounded-md border px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${searchMode === mode ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground'}`}
-          >
-            {mode === 'stories' ? 'Stories' : 'Users'}
-          </button>
-        ))}
-      </div>
-
-      {searchMode === 'users' ? <UserSearch /> : (
-      <>
+      <section aria-labelledby={`${userSearchId}-heading`} className="mb-8">
+        <h2 id={`${userSearchId}-heading`} className="text-xl font-semibold">Search users</h2>
+        <div
+          ref={userSearchContainer}
+          className="relative mt-3"
+          onBlur={event => {
+            if (!event.currentTarget.contains(event.relatedTarget)) {
+              setUserPopupOpen(false)
+              setActiveUser(-1)
+            }
+          }}
+        >
+          <label htmlFor={`${userSearchId}-input`} className="mb-1 block text-sm font-medium">Username</label>
+          <input
+            id={`${userSearchId}-input`}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={userPopupOpen && Boolean(userTerm.trim())}
+            aria-controls={`${userSearchId}-results`}
+            aria-activedescendant={userPopupOpen && activeUser >= 0 && users[activeUser] ? `${userSearchId}-option-${activeUser}` : undefined}
+            aria-describedby={`${userSearchId}-feedback`}
+            autoComplete="off"
+            maxLength={100}
+            value={userTerm}
+            onChange={changeUserSearch}
+            onFocus={() => setUserPopupOpen(Boolean(userTerm.trim()))}
+            onKeyDown={handleUserSearchKeyDown}
+            placeholder="Search by username"
+            className="w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm outline-primary"
+          />
+          {userPopupOpen && userTerm.trim() && (
+            <div className="absolute inset-x-0 top-full z-30 mt-1 rounded-xl border border-border bg-card p-2 shadow-lg">
+              <p id={`${userSearchId}-feedback`} role="status" aria-live="polite" className="px-2 text-sm text-muted-foreground">
+                {userStatus === 'loading' ? 'Searching users…'
+                  : userStatus === 'error' ? 'Could not search users. Please try again.'
+                  : userStatus === 'ready' && users.length === 0 ? 'No users found.'
+                  : userStatus === 'ready' ? `${users.length} user${users.length === 1 ? '' : 's'} found.` : ''}
+              </p>
+              <ul id={`${userSearchId}-results`} role="listbox" aria-label="Matching users" aria-busy={userStatus === 'loading'} className="max-h-64 overflow-y-auto">
+                {users.map((user, index) => (
+                  <li key={user.username} role="none">
+                    <Link
+                      id={`${userSearchId}-option-${index}`}
+                      role="option"
+                      aria-selected={activeUser === index}
+                      tabIndex={-1}
+                      to={`/profile/${encodeURIComponent(user.username)}`}
+                      onMouseDown={event => event.preventDefault()}
+                      onMouseEnter={() => setActiveUser(index)}
+                      onClick={() => setUserPopupOpen(false)}
+                      className={`block break-words rounded-md px-3 py-2 text-sm ${activeUser === index ? 'bg-muted text-foreground' : 'hover:bg-muted'}`}
+                    >
+                      {user.username}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {userStatus === 'error' && (
+                <button type="button" onClick={() => { setUserStatus('loading'); setUserRetry(value => value + 1) }} className="mt-2 rounded-md border border-border px-3 py-1.5 text-sm">Try again</button>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+      <h1 className="text-2xl font-semibold">Search stories</h1>
       <form onSubmit={submitSearch} className="mt-5 grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[1fr_auto]">
         <label className="flex flex-col gap-1 text-sm font-medium">
           Title or author
@@ -278,8 +305,6 @@ export default function Search() {
   </article>
 ))}
         </div>
-      )}
-      </>
       )}
     </div>
   )

@@ -2,7 +2,7 @@ export async function getProfile(username) {
   const query = username ? `?${new URLSearchParams({ username })}` : ''
 
   try {
-    const response = await fetch(`backend/Profile.php${query}`, { credentials: 'include' })
+    const response = await fetch(`backend/Profile.php${query}`, { credentials: 'include', cache: 'no-store' })
     const data = await response.json()
 
     if (response.status === 404) {
@@ -66,4 +66,25 @@ export async function updateProfile({ description, email }) {
   }
 
   return true
+}
+// Returns the server-confirmed privacy state for the authenticated owner.
+export async function setProfileHidden(hidden, { signal } = {}) {
+  if (typeof hidden !== 'boolean') {
+    throw new TypeError('Profile privacy must be a boolean')
+  }
+
+  const response = await fetch('backend/HideProfile.php', {
+    method: 'POST',
+    credentials: 'include',
+    cache: 'no-store',
+    body: new URLSearchParams({ hidden: String(hidden) }),
+    signal,
+  })
+  const data = await response.json()
+
+  if (!response.ok || data?.success !== true || typeof data.hidden !== 'boolean') {
+    throw new Error('Unable to update profile privacy. Please try again.')
+  }
+
+  return data.hidden
 }
