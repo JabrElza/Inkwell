@@ -88,3 +88,24 @@ export async function setProfileHidden(hidden, { signal } = {}) {
 
   return data.hidden
 }
+
+export const profilePictureTypes = ['image/png', 'image/jpeg']
+
+// Sends the chosen image to the server; the server decides where it is stored.
+export async function uploadProfilePicture(file) {
+  const body = new FormData()
+  body.append('picture', file)
+
+  const response = await fetch('backend/UploadProfilePicture.php', {
+    method: 'POST',
+    credentials: 'include',
+    body,
+  })
+  const data = await response.json().catch(() => ({}))
+
+  if (!response.ok || data.success !== true) {
+    throw new Error(data.error || 'Unable to upload profile picture')
+  }
+
+  return true
+}

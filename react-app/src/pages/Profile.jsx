@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { getFollowStatus, getProfile, setFollowing, setProfileHidden, updateProfile } from '../lib/profileRepository.js'
+import { getFollowStatus, getProfile, setFollowing, setProfileHidden, updateProfile, uploadProfilePicture, profilePictureTypes } from '../lib/profileRepository.js'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
 import AchievementBadges from '../components/AchievementBadges.jsx'
@@ -29,6 +29,7 @@ export default function Profile() {
   const [isEditing, setIsEditing] = useState(false)
   const [saveStatus, setSaveStatus] = useState('idle')
   const [saveError, setSaveError] = useState('')
+  const [pictureFile, setPictureFile] = useState(null)
   const [readingList, setReadingList] = useState([])
   const [authoredStories, setAuthoredStories] = useState([])
   const [readingError, setReadingError] = useState('')
@@ -142,6 +143,7 @@ export default function Profile() {
   function startEditing() {
     setDescription(profile.description ?? '')
     setEmail(profile.email)
+    setPictureFile(null)
     setSaveError('')
     setIsEditing(true)
   }
@@ -199,8 +201,16 @@ export default function Profile() {
     setSaveStatus('saving')
     setSaveError('')
     try {
+      if (pictureFile && !profilePictureTypes.includes(pictureFile.type)) {
+        throw new Error('The profile picture must be an image file (.png or .jpg).')
+      }
       await updateProfile({ description, email })
       setProfile((prev) => ({ ...prev, description, email: email.trim() }))
+      if (pictureFile) {
+        await uploadProfilePicture(pictureFile)
+        const refreshed = await getProfile()
+        if (refreshed) setProfile(refreshed)
+      }
       setIsEditing(false)
     } catch (error) {
       setSaveError(error.message || 'Unable to update profile')
@@ -220,9 +230,25 @@ export default function Profile() {
   return (
     <div className="mx-auto w-full max-w-3xl px-5 py-10 space-y-6">
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">{profile.username}</h1>
-          {!isEditing && <p className="text-sm text-muted-foreground">{profile.email}</p>}
+        <div className="flex min-w-0 items-center gap-4">
+          {profile.profilePictureUrl ? (
+            <img
+              src={profile.profilePictureUrl}
+              alt={`Profile picture of ${profile.username}`}
+              className="h-16 w-16 flex-none rounded-full object-cover"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="flex h-16 w-16 flex-none items-center justify-center rounded-full bg-secondary text-2xl font-semibold text-secondary-foreground"
+            >
+              {profile.username.charAt(0).toUpperCase()}
+            </div>
+          )}
+          <div>
+            <h1 className="text-2xl font-semibold">{profile.username}</h1>
+            {!isEditing && <p className="text-sm text-muted-foreground">{profile.email}</p>}
+          </div>
         </div>
         {isOwnProfile && !isEditing && (
           <button
@@ -270,6 +296,24 @@ export default function Profile() {
               rows={4}
               className="w-full rounded-xl border border-border p-3 text-sm outline-none"
             />
+          </div>
+          <div className="space-y-1">
+            <span className="text-sm font-semibold text-muted-foreground">Profile picture</span>
+            <div className="flex flex-wrap items-center gap-3">
+              <input
+                id="profile-picture"
+                type="file"
+                className="peer sr-only"
+                onChange={(e) => setPictureFile(e.target.files?.[0] ?? null)}
+              />
+              <label
+                htmlFor="profile-picture"
+                className="cursor-pointer rounded-xl border border-border px-4 py-2 text-sm font-semibold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary"
+              >
+                Upload profile picture
+              </label>
+              <span className="text-sm text-muted-foreground">{pictureFile ? pictureFile.name : 'No file chosen'}</span>
+            </div>
           </div>
           {saveError && <p className="text-sm text-red-600" role="alert">{saveError}</p>}
           <div className="flex gap-2">
