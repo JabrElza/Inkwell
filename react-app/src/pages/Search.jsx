@@ -8,6 +8,7 @@ import BookmarkButton from '../components/BookmarkButton.jsx'
 
 export default function Search() {
   const navigate = useNavigate()
+  const [searchMode, setSearchMode] = useState('stories')
   const userSearchId = useId()
   const userSearchContainer = useRef(null)
   const userSearchVersion = useRef(0)
@@ -38,7 +39,7 @@ export default function Search() {
     const controller = new AbortController()
     let active = true
 
-    if (!query) {
+    if (searchMode !== 'users' || !query) {
       setUsers([])
       setUserStatus('idle')
       return () => controller.abort()
@@ -73,7 +74,7 @@ export default function Search() {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [userTerm, userRetry])
+  }, [userTerm, userRetry, searchMode])
 
   useEffect(() => {
     function dismissUserPopup(event) {
@@ -85,6 +86,30 @@ export default function Search() {
     document.addEventListener('pointerdown', dismissUserPopup)
     return () => document.removeEventListener('pointerdown', dismissUserPopup)
   }, [])
+
+  function switchSearchMode(mode) {
+    if (mode === searchMode) return
+    userSearchVersion.current += 1
+    setSearchMode(mode)
+    setUserPopupOpen(false)
+    setActiveUser(-1)
+  }
+
+  function handleSearchTabKeyDown(event) {
+    let mode
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      mode = searchMode === 'stories' ? 'users' : 'stories'
+    } else if (event.key === 'Home') {
+      mode = 'stories'
+    } else if (event.key === 'End') {
+      mode = 'users'
+    } else {
+      return
+    }
+    event.preventDefault()
+    switchSearchMode(mode)
+    event.currentTarget.parentElement.querySelector(`[data-search-mode="${mode}"]`)?.focus()
+  }
 
   function changeUserSearch(event) {
     userSearchVersion.current += 1
@@ -146,7 +171,27 @@ export default function Search() {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 pb-20 md:px-6 md:pb-8">
-      <section aria-labelledby={`${userSearchId}-heading`} className="mb-8">
+      <h1 className="text-2xl font-semibold">Search</h1>
+      <div role="tablist" aria-label="Search type" className="mt-4 mb-5 flex gap-2 border-b border-border">
+        {[{ mode: 'stories', label: 'Stories' }, { mode: 'users', label: 'Users' }].map(({ mode, label }) => (
+          <button
+            key={mode}
+            id={`${userSearchId}-${mode}-tab`}
+            type="button"
+            role="tab"
+            data-search-mode={mode}
+            aria-selected={searchMode === mode}
+            aria-controls={`${userSearchId}-${mode}-panel`}
+            tabIndex={searchMode === mode ? 0 : -1}
+            onClick={() => switchSearchMode(mode)}
+            onKeyDown={handleSearchTabKeyDown}
+            className={`border-b-2 px-4 py-2 text-sm font-semibold ${searchMode === mode ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <section id={`${userSearchId}-users-panel`} role="tabpanel" aria-labelledby={`${userSearchId}-users-tab`} hidden={searchMode !== 'users'}>
         <h2 id={`${userSearchId}-heading`} className="text-xl font-semibold">Search users</h2>
         <div
           ref={userSearchContainer}
@@ -210,7 +255,8 @@ export default function Search() {
           )}
         </div>
       </section>
-      <h1 className="text-2xl font-semibold">Search stories</h1>
+      <section id={`${userSearchId}-stories-panel`} role="tabpanel" aria-labelledby={`${userSearchId}-stories-tab`} hidden={searchMode !== 'stories'}>
+      <h2 className="text-xl font-semibold">Search stories</h2>
       <form onSubmit={submitSearch} className="mt-5 grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-[1fr_auto]">
         <label className="flex flex-col gap-1 text-sm font-medium">
           Title or author
@@ -306,6 +352,7 @@ export default function Search() {
 ))}
         </div>
       )}
+      </section>
     </div>
   )
 }
