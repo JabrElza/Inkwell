@@ -38,8 +38,7 @@ export default function Following() {
       <p className="mt-1 text-sm text-muted-foreground">Stories from authors you follow.</p>
 
       {status === 'loading' && <p className="mt-7 text-sm text-muted-foreground" role="status">Loading stories…</p>}
-      {status === 'error' && <p className="mt-7 text-sm text-destructive" role="alert">Stories could not be loaded. Please try again later.</p>}
-      {status === 'ready' && stories.length === 0 && (
+      {(status === 'error' || (status === 'ready' && stories.length === 0)) && (
         <div className="mt-8 sm:mt-12 flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/50 px-4 py-8 sm:px-6 sm:py-12 text-center">
           <span className="text-5xl sm:text-6xl mb-4">💙</span>
           <p className="text-base font-medium text-foreground mb-2">You're not following any authors yet.</p>
