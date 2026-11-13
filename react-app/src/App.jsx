@@ -6,6 +6,7 @@ import Landing from './pages/Landing.jsx'
 import SignIn from './pages/SignIn.jsx'
 import SignUp from './pages/SignUp.jsx'
 import Home from './pages/Home.jsx'
+import Following from './pages/Following.jsx'
 import Search from './pages/Search.jsx'
 import Messages from './pages/Messages.jsx'
 import NotFound from './pages/NotFound.jsx'
@@ -56,6 +57,14 @@ export default function App() {
             element={(
               <AuthOnlyRoute>
                 <Home />
+              </AuthOnlyRoute>
+            )}
+          />
+          <Route
+            path="/following"
+            element={(
+              <AuthOnlyRoute>
+                <Following />
               </AuthOnlyRoute>
             )}
           />

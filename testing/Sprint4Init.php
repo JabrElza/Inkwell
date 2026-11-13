@@ -1,30 +1,4 @@
 <?php
-
-declare(strict_types=1);
-
-require_once __DIR__ . '/../backend/dbCredentials.php';
-require_once __DIR__ . '/../backend/Response.php';
-
-#???
-
-try {
-    $database = getDatabaseConnection();
-    $database->exec(
-        'CREATE TABLE IF NOT EXISTS StoryProgress (
-            uuid CHAR(36) NOT NULL,
-            storyId INT NOT NULL,
-            chapterId INT NULL,
-            scrollPercentage TINYINT UNSIGNED NULL,
-            PRIMARY KEY (uuid, storyId),
-            INDEX story_progress_story_idx (storyId)
-        ) ENGINE=InnoDB'
-    );
-    sendTextResponse(['success : true']);
-} catch (Throwable $exception) {
-    error_log('Sprint 4 initialization error: ' . $exception->getMessage());
-    sendTextResponse(['success : false']);
-}
-<?php
 // INIT
 declare(strict_types=1);
 require_once __DIR__ . '/../backend/dbCredentials.php';
@@ -54,6 +28,7 @@ function createTestUser(PDO $database,
     $existing->execute([':email' => $email, ':username' => $username]);
     $existingUuid = $existing->fetchColumn();
     if ($existingUuid !== false) {
+        $existingUuid = (string)$existingUuid;
         $database->prepare(
             'UPDATE users
              SET email = :email, username = :username, password = :password,
@@ -123,9 +98,9 @@ function createStory(PDO $database,
     // returns 0 if UUID is empty
     if ($uuid === '') { return 0; }
 
-    // if a story with that title already exists, resets it (and its first chapter) to the given details
-    $existing = $database->prepare('SELECT storyId FROM stories WHERE storyTitle = :storyTitle ORDER BY storyId LIMIT 1');
-    $existing->execute([':storyTitle' => $title]);
+    // if a story with that title and author already exists, resets it (and its first chapter) to the given details
+    $existing = $database->prepare('SELECT storyId FROM stories WHERE storyTitle = :storyTitle AND createdBy = :createdBy ORDER BY storyId LIMIT 1');
+    $existing->execute([':storyTitle' => $title, ':createdBy' => $uuid]);
     $existingId = $existing->fetchColumn();
     if ($existingId !== false) {
         $storyId = (int)$existingId;
@@ -238,6 +213,8 @@ function createChapter(PDO $database,
 // SCRIPT
 $stage = 'connecting to the database';
 
+$database = null;
+
 try {
     $database = getDatabaseConnection();
 
@@ -248,6 +225,18 @@ try {
             followerOf JSON NOT NULL,
             followedBy JSON NOT NULL,
             updatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB'
+    );
+
+    $stage = 'creating StoryProgress table if it does not exist';
+    $database->exec(
+        'CREATE TABLE IF NOT EXISTS StoryProgress (
+            uuid CHAR(36) NOT NULL,
+            storyId INT NOT NULL,
+            chapterId INT NULL,
+            scrollPercentage TINYINT UNSIGNED NULL,
+            PRIMARY KEY (uuid, storyId),
+            INDEX story_progress_story_idx (storyId)
         ) ENGINE=InnoDB'
     );
 
@@ -388,7 +377,7 @@ try {
         ],
     ]);
 } catch (Throwable $exception) {
-    if ($database->inTransaction()) {
+    if (isset($database) && $database->inTransaction()) {
         $database->rollBack();
     }
     error_log("Sprint 4 initialization failed at stage \"$stage\": " . $exception->getMessage());
