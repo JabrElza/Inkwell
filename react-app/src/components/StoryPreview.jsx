@@ -65,7 +65,7 @@ export default function StoryPreview({ story }) {
           ))}</div>
         </div>
       </div>
-      <p className="mt-4 text-sm text-muted-foreground">{story.description?.trim() || 'N/A'}</p>
+      {story.description?.trim() && <p className="mt-4 text-sm text-muted-foreground">{story.description.trim()}</p>}
       <h3 className="mt-5 text-sm font-semibold">First lines of chapter 1</h3>
       {current.status === 'loading' && <p className="mt-2 text-sm text-muted-foreground" role="status">Loading preview...</p>}
       {current.status === 'error' && <p className="mt-2 text-sm text-destructive" role="alert">The preview could not be loaded.</p>}
