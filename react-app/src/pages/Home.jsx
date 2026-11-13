@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { listFeedStories } from '../lib/storyRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
 import { storyGenres } from '../lib/tagRepository.js'
@@ -7,12 +7,14 @@ import BookmarkButton from '../components/BookmarkButton.jsx'
 import StoryPreview from '../components/StoryPreview.jsx'
 
 export default function Home() {
+  const location = useLocation()
   const [stories, setStories] = useState([])
   const [status, setStatus] = useState('loading')
   const [selectedId, setSelectedId] = useState(null)
 
   useEffect(() => {
     let active = true
+    setStatus('loading')
     listFeedStories()
       .then((result) => {
         if (!active) return
@@ -23,7 +25,7 @@ export default function Home() {
         if (active) setStatus('error')
       })
     return () => { active = false }
-  }, [])
+  }, [location.key])
 
   const selectedStory = stories.find((story) => story.storyId === selectedId) ?? stories[0] ?? null
 
