@@ -286,7 +286,7 @@ export default function Search() {
             </Link>
           : 'Unknown author'}
       </p>
-      <p className="mt-2 text-sm text-muted-foreground">{story.description?.trim() || 'N/A'}</p>
+      {story.description?.trim() && <p className="mt-2 text-sm text-muted-foreground">{story.description.trim()}</p>}
 
       
 <div className="mt-3 flex flex-wrap items-center gap-2">

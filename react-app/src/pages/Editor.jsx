@@ -310,6 +310,10 @@ function EditorSession({ initialStoryId }) {
   const [tagError, setTagError] = useState('');
   const [tagMenuOpen, setTagMenuOpen] = useState(false);
   const [formatMenu, setFormatMenu] = useState(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deletingStory, setDeletingStory] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const deleteCancelRef = useRef(null);
 
   const editorRef = useRef(null);
   const displayedEditorRef = useRef(null);
@@ -321,6 +325,30 @@ function EditorSession({ initialStoryId }) {
   const revisionRef = useRef(0);
   const savedRevisionRef = useRef(0);
   const coverInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!deleteDialogOpen) return undefined;
+    deleteCancelRef.current?.focus();
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape' && !deletingStory) setDeleteDialogOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [deleteDialogOpen, deletingStory]);
+
+  const deleteStory = async () => {
+    if (!storyId || !isOwner || deletingStory) return;
+    setDeletingStory(true);
+    setDeleteError('');
+    try {
+      await request(`backend/DeleteStory.php?storyId=${encodeURIComponent(storyId)}`, { method: 'DELETE' });
+      blockedRef.current = true;
+      navigate('/write', { replace: true, state: { flash: `“${title}” was deleted.`, flashType: 'success' } });
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : 'Unable to delete this story. Please try again.');
+      setDeletingStory(false);
+    }
+  };
 
   const activeChapter = useMemo(
     () => chapters.find(chapter => chapter.id === activeChapterId) ?? null,
@@ -915,6 +943,13 @@ function EditorSession({ initialStoryId }) {
                 {hasUnsavedCover && <p className="text-xs" style={{ color: 'var(--muted-foreground)' }}>Save the story to keep this cover.</p>}
               </div>
               </fieldset>
+              {isOwner && storyId && !accessRevoked && (
+                <div className="border-t border-border pt-3">
+                  <button type="button" onClick={() => { setDeleteError(''); setDeleteDialogOpen(true); }} className="min-h-11 w-full rounded-lg px-3 text-left text-sm font-medium text-danger hover:bg-danger-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger">
+                    Delete story
+                  </button>
+                </div>
+              )}
             </section>
             {isOwner && storyId && <CollaborationPanel key={storyId} storyId={storyId} />}
 
@@ -978,6 +1013,19 @@ function EditorSession({ initialStoryId }) {
 
         </div>
       </div>
+      {deleteDialogOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="delete-story-title" aria-describedby="delete-story-description" className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-lg">
+            <h2 id="delete-story-title" className="text-xl font-semibold" style={{ fontFamily: 'Fraunces, serif' }}>Delete story?</h2>
+            <p id="delete-story-description" className="mt-2 text-sm text-muted-foreground">Delete “{title}” and its chapters? This cannot be undone.</p>
+            {deleteError && <p role="alert" className="mt-3 text-sm text-danger">{deleteError}</p>}
+            <div className="mt-6 flex flex-wrap justify-end gap-2">
+              <button ref={deleteCancelRef} type="button" disabled={deletingStory} onClick={() => setDeleteDialogOpen(false)} className="min-h-11 rounded-lg border border-border px-4 text-sm font-semibold hover:bg-muted disabled:opacity-60">Cancel</button>
+              <button type="button" disabled={deletingStory} onClick={deleteStory} className="min-h-11 rounded-lg bg-danger px-4 text-sm font-semibold text-background hover:opacity-90 disabled:opacity-60">{deletingStory ? 'Deleting…' : 'Delete story'}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

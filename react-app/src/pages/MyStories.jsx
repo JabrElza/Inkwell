@@ -165,11 +165,11 @@ export default function MyStories() {
                   )}
                 </p>
 
-                <div className="flex gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row">
                   <button
                     type="button"
                     onClick={() => openStory(story.storyId)}
-                    className="flex-1 rounded-xl px-3 py-2 text-sm font-semibold transition-opacity hover:opacity-90"
+                    className="min-h-11 flex-1 rounded-xl px-3 py-2 text-sm font-semibold transition-opacity hover:opacity-90"
                     style={{ background: 'var(--muted)', color: 'var(--foreground)' }}
                   >
                     {story.status === 'draft' ? 'Continue writing' : 'Open story'}
@@ -178,7 +178,7 @@ export default function MyStories() {
                     <button
                       type="button"
                       onClick={() => navigate(`/story/${encodeURIComponent(story.storyId)}`)}
-                      className="flex-1 rounded-xl px-3 py-2 text-sm font-semibold transition-opacity hover:opacity-90"
+                      className="min-h-11 flex-1 rounded-xl px-3 py-2 text-sm font-semibold transition-opacity hover:opacity-90"
                       style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}
                     >
                       View public story
