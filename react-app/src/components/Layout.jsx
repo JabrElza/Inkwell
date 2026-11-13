@@ -8,6 +8,7 @@ import UnreadBadge from './UnreadBadge.jsx'
 
 const NAV_LINKS = [
   { to: '/home', label: 'Feed' },
+  { to: '/following', label: 'Following' },
   { to: '/search', label: 'Search' },
   { to: '/messages', label: 'Messages' },
   { to: '/write', label: 'Write' },
