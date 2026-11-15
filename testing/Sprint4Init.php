@@ -243,108 +243,70 @@ try {
     $stage = 'starting the transaction';
     $database->beginTransaction();
 
-    $stage = 'creating test users for Following Feed tests';
-    // User who follows another author
-    $followingTestUuid = createTestUser($database,
-        "followingtest",
-        'followingpass',
-        'followingtest@gmail.com',
-        'Following',
-        'Tester'
-    );
-    
-    // User who has no followers
-    $noFollowersTestUuid = createTestUser($database,
-        "nofollowerstest",
-        'followingpass',
-        'nofollowerstest@gmail.com',
-        'NoFollowers',
-        'Tester'
-    );
-    
-    // Author who is followed
-    $followedAuthorUuid = createTestUser($database,
-        "FollowedAuthor",
-        'authorpass',
-        'followedauthor@gmail.com',
-        'Followed',
-        'Author'
-    );
-    
-    // Author who is not followed
-    $unfollowedAuthorUuid = createTestUser($database,
-        "UnfollowedAuthor",
-        'authorpass',
-        'unfollowedauthor@gmail.com',
-        'Unfollowed',
-        'Author'
-    );
+    $stage = 'creating test users';
+    $users = [
+        'followingtest' => ['followingpass', 'followingtest@gmail.com', 'Following', 'Tester'],
+        'nofollowerstest' => ['followingpass', 'nofollowerstest@gmail.com', 'NoFollowers', 'Tester'],
+        'FollowedAuthor' => ['authorpass', 'followedauthor@gmail.com', 'Followed', 'Author'],
+        'UnfollowedAuthor' => ['authorpass', 'unfollowedauthor@gmail.com', 'Unfollowed', 'Author'],
+        'A' => ['papasoso', 'a@a.a', 'Aisha', 'Ahmed Abdali'],
+        'B' => ['papasoso', 'b@b.b', 'Bahar', 'Bayram Bahmanov'],
+        'C' => ['papasoso', 'c@c.c', 'Chandra', 'Chitra Chakraborty'],
+        'D' => ['papasoso', 'd@d.d', 'Dara', 'Durga Devi'],
+    ];
+    $uuids = [];
+    foreach ($users as $username => $data) {
+        $uuids[$username] = createTestUser($database, $username, $data[0], $data[1], $data[2], $data[3]);
+    }
+    [$followingTestUuid, $noFollowersTestUuid, $followedAuthorUuid, $unfollowedAuthorUuid, $userAUuid, $userBUuid, $userCUuid, $userDUuid] 
+        = array_values($uuids);
 
     $stage = 'creating profiles';
-    createProfile($database, $followingTestUuid,
-        'I love following authors and reading their stories.'
-    );
-    createProfile($database, $noFollowersTestUuid,
-        'I have not followed anyone yet.'
-    );
-    createProfile($database, $followedAuthorUuid,
-        'I am an author that people follow.'
-    );
-    createProfile($database, $unfollowedAuthorUuid,
-        'I am an author that nobody follows.'
-    );
+    $profiles = [
+        'followingtest' => 'I love following authors and reading their stories.',
+        'nofollowerstest' => 'I have not followed anyone yet.',
+        'FollowedAuthor' => 'I am an author that people follow.',
+        'UnfollowedAuthor' => 'I am an author that nobody follows.',
+        'A' => 'User A - follows B, C, D.',
+        'B' => 'User B - published stories B1 and B2.',
+        'C' => 'User C - has no published stories.',
+        'D' => 'User D - published story D1.',
+    ];
+    foreach ($users as $username => $_) {
+        createProfile($database, $uuids[$username], $profiles[$username]);
+    }
 
-    $stage = 'initializing follow relationships';
-    $createFollowEntry = $database->prepare(
-        "INSERT INTO follows (uuid, followerOf, followedBy)
-         VALUES (:uuid, '[]', '[]')
-         ON DUPLICATE KEY UPDATE uuid = uuid"
-    );
-    $createFollowEntry->execute([':uuid' => $followingTestUuid]);
-    $createFollowEntry->execute([':uuid' => $noFollowersTestUuid]);
-    $createFollowEntry->execute([':uuid' => $followedAuthorUuid]);
-    $createFollowEntry->execute([':uuid' => $unfollowedAuthorUuid]);
+    $stage = 'setting up follow relationships';
+    $initFollows = $database->prepare("INSERT INTO follows (uuid, followerOf, followedBy) VALUES (:uuid, '[]', '[]') ON DUPLICATE KEY UPDATE uuid = uuid");
+    foreach ($uuids as $uuid) { $initFollows->execute([':uuid' => $uuid]); }
 
-    $setFollowLists = $database->prepare(
-        'UPDATE follows
-         SET followerOf = :followerOf, followedBy = :followedBy,
-             updatedAt = CURRENT_TIMESTAMP
-         WHERE uuid = :uuid'
-    );
-    
-    // followingtest follows FollowedAuthor
-    $setFollowLists->execute([
-        ':uuid' => $followingTestUuid,
-        ':followerOf' => json_encode([$followedAuthorUuid], JSON_THROW_ON_ERROR),
-        ':followedBy' => '[]',
-    ]);
-    
-    // FollowedAuthor is followed by followingtest
-    $setFollowLists->execute([
-        ':uuid' => $followedAuthorUuid,
-        ':followerOf' => '[]',
-        ':followedBy' => json_encode([$followingTestUuid], JSON_THROW_ON_ERROR),
-    ]);
-    
-    // nofollowerstest follows nobody
-    $setFollowLists->execute([
-        ':uuid' => $noFollowersTestUuid,
-        ':followerOf' => '[]',
-        ':followedBy' => '[]',
-    ]);
-    
-    // UnfollowedAuthor has nobody following them
-    $setFollowLists->execute([
-        ':uuid' => $unfollowedAuthorUuid,
-        ':followerOf' => '[]',
-        ':followedBy' => '[]',
-    ]);
+    $setFollows = $database->prepare('UPDATE follows SET followerOf = :f, followedBy = :b, updatedAt = CURRENT_TIMESTAMP WHERE uuid = :uuid');
+    $follows = [
+        $followingTestUuid => [[$followedAuthorUuid], []],
+        $followedAuthorUuid => [[], [$followingTestUuid]],
+        $noFollowersTestUuid => [[], []],
+        $unfollowedAuthorUuid => [[], []],
+        $userAUuid => [[$userBUuid, $userCUuid, $userDUuid], []],
+        $userBUuid => [[], [$userAUuid]],
+        $userCUuid => [[], [$userAUuid]],
+        $userDUuid => [[], [$userAUuid]],
+    ];
+    foreach ($follows as $uuid => [$following, $followers]) {
+        $setFollows->execute([':uuid' => $uuid, ':f' => json_encode($following, JSON_THROW_ON_ERROR), ':b' => json_encode($followers, JSON_THROW_ON_ERROR)]);
+    }
 
-    $stage = 'creating stories from followed author';
-    $storyId = createStory($database, $followedAuthorUuid, 'Following Test Story', 'This is a test story from an author that is being followed. It should appear in the Following tab for followingtest@gmail.com');
-
-    $stage = 'creating stories from unfollowed author';
+    $stage = 'creating stories';
+    createStory($database, $followedAuthorUuid, 'Following Test Story', 'This is a test story from an author that is being followed. It should appear in the Following tab for followingtest@gmail.com');
     createStory($database, $unfollowedAuthorUuid, 'Unfollowed Story', 'This is a test story from an author that is NOT being followed. It should NOT appear in the Following tab.');
+    $b1Id = createStory($database, $userBUuid, 'B1', 'This is story B1 published by User B. It is the first of two stories.');
+    $b2Id = createStory($database, $userBUuid, 'B2', 'This is story B2 published by User B. It is the second story.');
+    $d1Id = createStory($database, $userDUuid, 'D1', 'This is story D1 published by User D. User D has only this published story.');
+
+    $stage = 'adding chapters to stories';
+    createChapter($database, $b1Id, 2, 'Chapter 2: The Beginning', 'User B continues the narrative in chapter two of story B1.');
+    createChapter($database, $b1Id, 3, 'Chapter 3: Rising Action', 'The plot thickens as tensions rise in this third chapter.');
+    createChapter($database, $b2Id, 2, 'Chapter 2: Developments', 'Story B2 develops with new twists in this chapter.');
+    createChapter($database, $d1Id, 2, 'Chapter 2: Climax', 'The story reaches its climax in this second chapter.');
 
     $stage = 'committing the transaction';
     $database->commit();
@@ -352,28 +314,16 @@ try {
     $stage = 'returning response';
     sendJsonResponse([
         'success' => true,
-        'message' => 'Sprint 4 initialization complete',
+        'message' => 'Sprint 4 initialization complete. Check Sprint4Init.php internals for login details.',
         'testAccounts' => [
-            'followingTest' => [
-                'email' => 'followingtest@gmail.com',
-                'password' => 'followingpass',
-                'follows' => 'FollowedAuthor',
-            ],
-            'noFollowersTest' => [
-                'email' => 'nofollowerstest@gmail.com',
-                'password' => 'followingpass',
-                'follows' => 'nobody',
-            ],
-            'followedAuthor' => [
-                'email' => 'followedauthor@gmail.com',
-                'password' => 'authorpass',
-                'username' => 'FollowedAuthor',
-            ],
-            'unfollowedAuthor' => [
-                'email' => 'unfollowedauthor@gmail.com',
-                'password' => 'authorpass',
-                'username' => 'UnfollowedAuthor',
-            ],
+            'followingtest' => ['email' => 'followingtest@gmail.com', 'password' => 'followingpass', 'follows' => 'FollowedAuthor'],
+            'nofollowerstest' => ['email' => 'nofollowerstest@gmail.com', 'password' => 'followingpass', 'follows' => 'nobody'],
+            'FollowedAuthor' => ['email' => 'followedauthor@gmail.com', 'password' => 'authorpass', 'username' => 'FollowedAuthor'],
+            'UnfollowedAuthor' => ['email' => 'unfollowedauthor@gmail.com', 'password' => 'authorpass', 'username' => 'UnfollowedAuthor'],
+            'A' => ['email' => 'a@a.a', 'password' => 'papasoso', 'username' => 'A', 'follows' => 'B, C, D'],
+            'B' => ['email' => 'b@b.b', 'password' => 'papasoso', 'username' => 'B', 'stories' => 'B1, B2'],
+            'C' => ['email' => 'c@c.c', 'password' => 'papasoso', 'username' => 'C', 'stories' => 'none'],
+            'D' => ['email' => 'd@d.d', 'password' => 'papasoso', 'username' => 'D', 'stories' => 'D1'],
         ],
     ]);
 } catch (Throwable $exception) {
