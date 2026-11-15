@@ -39,11 +39,13 @@ try {
     $escaped = addcslashes($query, '%_\\');
 
     $statement = $database->prepare(
-        'SELECT username
+        'SELECT users.username
          FROM users
-         WHERE username LIKE :contains ESCAPE \'\\\\\'
-           AND uuid <> :me
-         ORDER BY (username LIKE :prefix ESCAPE \'\\\\\') DESC, username ASC
+         LEFT JOIN profiles ON profiles.uuid = users.uuid
+         WHERE users.username LIKE :contains ESCAPE \'\\\\\'
+           AND users.uuid <> :me
+           AND COALESCE(profiles.isHidden, 0) = 0
+         ORDER BY (users.username LIKE :prefix ESCAPE \'\\\\\') DESC, users.username ASC
          LIMIT 8'
     );
     $statement->execute([
