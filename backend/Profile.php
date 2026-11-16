@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Auth.php';
+require_once __DIR__ . '/ProfilePictureStorage.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -145,6 +146,7 @@ try {
         'description' => $profileDetails['description'] ?? '',
         'stories_authored' => $storiesAuthored,
         'earned_badges' => $earnedBadges,
+        'profilePictureUrl' => profilePictureUrl($database, $profileUser['uuid']),
     ]);
 } catch (Throwable $exception) {
     error_log('Profile error: ' . $exception->getMessage());
