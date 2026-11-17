@@ -22,6 +22,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     ]);
 }
 
+// Reject forged cross-site requests before doing any work.
+requireCsrfToken();
+
 try {
     $database = getDatabaseConnection();
     $user = findSessionUser($database, getSessionToken());
@@ -91,7 +94,7 @@ try {
 
         $statement = $database->prepare(
             'SELECT uuid
-             FROM SignUp
+             FROM users
              WHERE uuid = :userUuid
              LIMIT 1'
         );
@@ -166,3 +169,4 @@ try {
         'error' => 'Unable to add collaboration access',
     ]);
 }
+

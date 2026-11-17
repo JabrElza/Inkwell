@@ -1,11 +1,26 @@
-import { useEffect, useState } from 'react'
-import { getProfile, updateProfile } from '../lib/profileRepository.js'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { getFollowStatus, getProfile, setFollowing, setProfileHidden, updateProfile, uploadProfilePicture, profilePictureTypes } from '../lib/profileRepository.js'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
+import AchievementBadges from '../components/AchievementBadges.jsx'
+import placeholderCover from '../assets/story-cover-placeholder.svg'
+import { listFeedStories } from '../lib/storyRepository.js'
+import {
+  bookmarksChangedEvent,
+  getBookmarks,
+} from '../lib/bookmarkRepository.js'
+import BookmarkButton from '../components/BookmarkButton.jsx'
+import { getReviewPriority } from '../lib/reviewPriorityRepository.js'
+
+
 
 export default function Profile() {
   const { username: requestedUsername } = useParams()
-  const { username: signedInUsername } = useAuth()
+  const { username: signedInUsername, refresh } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [isFollowing, setIsFollowing] = useState(false)
+  const [followBusy, setFollowBusy] = useState(false)
   const isOwnProfile = !requestedUsername
     || requestedUsername.toLocaleLowerCase() === signedInUsername?.toLocaleLowerCase()
   const [status, setStatus] = useState('loading')
@@ -15,9 +30,26 @@ export default function Profile() {
   const [isEditing, setIsEditing] = useState(false)
   const [saveStatus, setSaveStatus] = useState('idle')
   const [saveError, setSaveError] = useState('')
+  const [pictureFile, setPictureFile] = useState(null)
+  const [readingList, setReadingList] = useState([])
+  const [authoredStories, setAuthoredStories] = useState([])
+  const [readingError, setReadingError] = useState('')
+  const [privacyBusy, setPrivacyBusy] = useState(false)
+  const [privacyMessage, setPrivacyMessage] = useState('')
+  const [privacyError, setPrivacyError] = useState('')
+  const privacyRequest = useRef(null)
+  const [reviewPriority, setReviewPriority] = useState(null)
+  const [reviewPriorityStatus, setReviewPriorityStatus] = useState('loading')
+  const [reviewPriorityOpen, setReviewPriorityOpen] = useState(false)
+
 
   useEffect(() => {
     let active = true
+    privacyRequest.current?.abort()
+    privacyRequest.current = null
+    setPrivacyBusy(false)
+    setPrivacyMessage('')
+    setPrivacyError('')
 
     async function loadProfile() {
       setStatus('loading')
@@ -31,6 +63,9 @@ export default function Profile() {
         setProfile(result)
         setDescription(result.description ?? '')
         setEmail(result.email ?? '')
+        const following = isOwnProfile ? false : await getFollowStatus(result.username)
+        if (!active) return
+        setIsFollowing(following)
         setStatus('ready')
       } catch {
         if (active) setStatus('error')
@@ -38,8 +73,90 @@ export default function Profile() {
     }
 
     loadProfile()
-    return () => { active = false }
+    return () => {
+      active = false
+      privacyRequest.current?.abort()
+      privacyRequest.current = null
+    }
   }, [isOwnProfile, requestedUsername])
+
+  useEffect(() => {
+    let active = true
+
+    async function refreshReadingList() {
+      if (!isOwnProfile) return
+
+      try {
+        const stories = await getBookmarks()
+
+        if (active) {
+          setReadingList(stories)
+          setReadingError('')
+        }
+      } catch {
+        if (active) {
+          setReadingError('Unable to load your reading list.')
+        }
+      }
+    }
+
+    refreshReadingList()
+
+    window.addEventListener(
+      bookmarksChangedEvent,
+      refreshReadingList
+    )
+
+    return () => {
+      active = false
+      window.removeEventListener(
+        bookmarksChangedEvent,
+        refreshReadingList
+      )
+    }
+  }, [isOwnProfile])
+
+  useEffect(() => {
+    let active = true
+
+    async function refreshAuthored() {
+      try {
+        const stories = await listFeedStories()
+        if (active) setAuthoredStories(stories)
+      } catch {
+        if (active) setAuthoredStories([])
+      }
+    }
+
+    refreshAuthored()
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+
+  useEffect(() => {
+    if (!isOwnProfile) return undefined
+    let active = true
+    async function refreshPriority() {
+      try {
+        const data = await getReviewPriority()
+        if (active) {
+          setReviewPriority(data)
+          setReviewPriorityStatus('ready')
+        }
+      } catch {
+        if (active) setReviewPriorityStatus('error')
+      }
+    }
+    refreshPriority()
+    window.addEventListener('focus', refreshPriority)
+    return () => {
+      active = false
+      window.removeEventListener('focus', refreshPriority)
+    }
+  }, [isOwnProfile, location.key])
 
   if (requestedUsername && isOwnProfile) {
     return <Navigate to="/profile" replace />
@@ -52,16 +169,74 @@ export default function Profile() {
   function startEditing() {
     setDescription(profile.description ?? '')
     setEmail(profile.email)
+    setPictureFile(null)
     setSaveError('')
     setIsEditing(true)
+  }
+
+  async function handleToggleFollow() {
+    if (followBusy) return
+    const wasFollowing = isFollowing
+    setFollowBusy(true)
+    try {
+      const result = await setFollowing(profile.username, !wasFollowing)
+      if (result.loggedOut) {
+        await refresh()
+        navigate('/', { replace: true })
+        return
+      }
+      setIsFollowing(result.following)
+    } catch {
+      navigate(location.pathname, {
+        state: {
+          flash: `Could not ${wasFollowing ? 'unfollow' : 'follow'} this user, try again later`,
+          flashType: 'error',
+        },
+      })
+    } finally {
+      setFollowBusy(false)
+    }
+  }
+
+  async function handleTogglePrivacy() {
+    if (!isOwnProfile || privacyRequest.current || typeof profile?.hidden !== 'boolean') return
+
+    const controller = new AbortController()
+    privacyRequest.current = controller
+    setPrivacyBusy(true)
+    setPrivacyMessage('')
+    setPrivacyError('')
+    try {
+      const hidden = await setProfileHidden(!profile.hidden, { signal: controller.signal })
+      if (controller.signal.aborted) return
+      setProfile((previous) => ({ ...previous, hidden }))
+      setPrivacyMessage(hidden ? 'Your profile has been hidden.' : 'Your profile is now visible.')
+    } catch {
+      if (!controller.signal.aborted) {
+        setPrivacyError('Unable to update profile privacy. Please try again.')
+      }
+    } finally {
+      if (privacyRequest.current === controller) {
+        privacyRequest.current = null
+        setPrivacyBusy(false)
+      }
+    }
   }
 
   async function handleSave() {
     setSaveStatus('saving')
     setSaveError('')
     try {
+      if (pictureFile && !profilePictureTypes.includes(pictureFile.type)) {
+        throw new Error('The profile picture must be an image file (.png or .jpg).')
+      }
       await updateProfile({ description, email })
       setProfile((prev) => ({ ...prev, description, email: email.trim() }))
+      if (pictureFile) {
+        await uploadProfilePicture(pictureFile)
+        const refreshed = await getProfile()
+        if (refreshed) setProfile(refreshed)
+      }
       setIsEditing(false)
     } catch (error) {
       setSaveError(error.message || 'Unable to update profile')
@@ -81,9 +256,25 @@ export default function Profile() {
   return (
     <div className="mx-auto w-full max-w-3xl px-5 py-10 space-y-6">
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">{profile.username}</h1>
-          {!isEditing && <p className="text-sm text-muted-foreground">{profile.email}</p>}
+        <div className="flex min-w-0 items-center gap-4">
+          {profile.profilePictureUrl ? (
+            <img
+              src={profile.profilePictureUrl}
+              alt={`Profile picture of ${profile.username}`}
+              className="h-16 w-16 flex-none rounded-full object-cover"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="flex h-16 w-16 flex-none items-center justify-center rounded-full bg-secondary text-2xl font-semibold text-secondary-foreground"
+            >
+              {profile.username.charAt(0).toUpperCase()}
+            </div>
+          )}
+          <div>
+            <h1 className="text-2xl font-semibold">{profile.username}</h1>
+            {!isEditing && <p className="text-sm text-muted-foreground">{profile.email}</p>}
+          </div>
         </div>
         {isOwnProfile && !isEditing && (
           <button
@@ -94,10 +285,42 @@ export default function Profile() {
             Edit Profile
           </button>
         )}
+        {!isOwnProfile && (
+          <button
+            type="button"
+            onClick={handleToggleFollow}
+            disabled={followBusy}
+            className={`shrink-0 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition disabled:cursor-wait ${
+              isFollowing
+                ? 'brightness-90 hover:brightness-75 active:brightness-60'
+                : 'hover:brightness-90 active:brightness-75'
+            }`}
+          >
+            {isFollowing ? 'Following' : 'Follow'}
+          </button>
+        )}
       </div>
 
       {isEditing ? (
         <div className="space-y-4">
+          <div className="space-y-1">
+            <span className="text-sm font-semibold text-muted-foreground">Profile picture</span>
+            <div className="flex flex-wrap items-center gap-3">
+              <input
+                id="profile-picture"
+                type="file"
+                className="peer sr-only"
+                onChange={(e) => setPictureFile(e.target.files?.[0] ?? null)}
+              />
+              <label
+                htmlFor="profile-picture"
+                className="cursor-pointer rounded-xl border border-border px-4 py-2 text-sm font-semibold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary"
+              >
+                Upload profile picture
+              </label>
+              <span className="text-sm text-muted-foreground">{pictureFile ? pictureFile.name : 'No file chosen'}</span>
+            </div>
+          </div>
           <div className="space-y-1">
             <label htmlFor="profile-email" className="text-sm font-semibold text-muted-foreground">Email</label>
             <input
@@ -146,23 +369,186 @@ export default function Profile() {
         </div>
       )}
 
-      <div className="space-y-2">
-        <h2 className="text-sm font-semibold text-muted-foreground">Stories Authored</h2>
-        <ul className="list-disc pl-5 text-sm">
-          {profile.stories_authored.map((story) => (
-            <li key={story.storyId}>
-              <Link
-                to={isOwnProfile
-                  ? `/editor?storyId=${encodeURIComponent(story.storyId)}`
-                  : `/story/${encodeURIComponent(story.storyId)}`}
-                className="underline"
+      {isOwnProfile && (
+        <section aria-labelledby="profile-privacy-heading" className="space-y-3 rounded-xl border border-border p-4">
+          <h2 id="profile-privacy-heading" className="text-sm font-semibold">Profile Privacy</h2>
+          {typeof profile.hidden === 'boolean' ? (
+            <>
+              <p id="profile-privacy-description" className="text-sm text-muted-foreground">
+                {profile.hidden
+                  ? 'Your profile is hidden from other users.'
+                  : 'Your profile is visible to other users.'}
+              </p>
+              <button
+                type="button"
+                onClick={handleTogglePrivacy}
+                disabled={privacyBusy}
+                aria-describedby="profile-privacy-description"
+                aria-busy={privacyBusy}
+                className="rounded-xl border border-border px-4 py-2 text-sm font-semibold disabled:cursor-wait disabled:opacity-60"
               >
+                {privacyBusy ? 'Saving…' : profile.hidden ? 'Make Profile Visible' : 'Hide Profile'}
+              </button>
+            </>
+          ) : (
+            <p role="alert" className="text-sm text-destructive">
+              Profile privacy setting is unavailable. Please try again later.
+            </p>
+          )}
+          <p role="status" aria-live="polite" className="text-sm">{privacyMessage}</p>
+          {privacyError && <p role="alert" className="text-sm text-destructive">{privacyError}</p>}
+        </section>
+      )}
+
+      {isOwnProfile && (
+        <section aria-labelledby="review-priority-heading" className="rounded-xl border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="review-priority-heading" className="text-sm font-semibold">★ Review Priority</h2>
+              {reviewPriorityStatus === 'ready' && reviewPriority ? (
+                <>
+                  <p className="mt-1 text-sm font-semibold">{reviewPriority.priority === 'high' ? 'High priority' : reviewPriority.priority === 'standard' ? 'Standard priority' : 'No boost yet'}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{reviewPriority.message}</p>
+                </>
+              ) : (
+                <p className="mt-1 text-sm text-muted-foreground" role="status">
+                  {reviewPriorityStatus === 'error' ? 'Review priority is unavailable. Please try again later.' : 'Loading review priority…'}
+                </p>
+              )}
+            </div>
+            {reviewPriorityStatus === 'ready' && reviewPriority && (
+              <button type="button" onClick={() => setReviewPriorityOpen(true)} className="rounded-xl border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary">View details</button>
+            )}
+          </div>
+          {reviewPriorityOpen && reviewPriority && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setReviewPriorityOpen(false)}>
+              <div role="dialog" aria-modal="true" aria-labelledby="review-priority-dialog-title" className="w-full max-w-md rounded-2xl border border-border bg-background p-6 shadow-xl" onClick={(event) => event.stopPropagation()}>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 id="review-priority-dialog-title" className="text-xl font-semibold">Review Priority</h2>
+                  <button type="button" aria-label="Close Review Priority" onClick={() => setReviewPriorityOpen(false)} className="rounded-md border border-border px-3 py-1">X</button>
+                </div>
+                <p className="mt-4 font-semibold">{reviewPriority.priority === 'high' ? 'High priority' : reviewPriority.priority === 'standard' ? 'Standard priority' : 'No boost yet'}</p>
+                <p className="mt-2 text-sm">{reviewPriority.message}</p>
+                <p className="mt-3 text-sm text-muted-foreground">Distinct stories reviewed: {reviewPriority.reviewCount}</p>
+                <p className="mt-1 text-sm text-muted-foreground">Comments and annotations on another author's published story count once per story.</p>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      <AchievementBadges earnedBadges={profile.earned_badges} />
+
+      
+  <div className="space-y-2">
+    <h2 className="text-sm font-semibold text-muted-foreground">
+      Stories Authored
+    </h2>
+
+    <div className="space-y-3">
+      {profile.stories_authored.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          No published stories yet.
+        </p>
+      )}
+
+      {profile.stories_authored.map((story) => {
+        const details = authoredStories.find(
+          (item) => String(item.storyId) === String(story.storyId)
+        )
+
+        return (
+          <article
+            key={story.storyId}
+            className="flex gap-4 rounded-xl border border-border bg-card p-4"
+          >
+            <img
+              src={details?.coverUrl || placeholderCover}
+              alt={`Cover of ${story.storyTitle}`}
+              className="h-28 w-20 flex-none rounded-md object-cover"
+            />
+
+            <div className="flex min-w-0 flex-col items-start gap-2">
+              <h3 className="text-lg font-semibold">
                 {story.storyTitle}
+              </h3>
+
+              <p className="text-sm text-muted-foreground">
+                by {profile.username}
+              </p>
+
+              <Link
+                to={
+                  isOwnProfile
+                    ? `/editor?storyId=${encodeURIComponent(story.storyId)}`
+                    : `/story/${encodeURIComponent(story.storyId)}`
+                }
+                className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground"
+              >
+                {isOwnProfile ? 'Edit story' : 'Read story'}
               </Link>
-            </li>
-          ))}
-        </ul>
+            </div>
+          </article>
+        )
+      })}
+    </div>
+  </div>
+      
+  {isOwnProfile && (
+    <div className="space-y-2">
+      <h2 className="text-sm font-semibold text-muted-foreground">
+        Reading List ({readingList.length})
+      </h2>
+
+      {readingError && (
+        <p role="alert" className="text-sm text-destructive">
+          {readingError}
+        </p>
+      )}
+
+      {!readingError && readingList.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          No bookmarked stories yet.
+        </p>
+      )}
+
+      <div className="space-y-3">
+        {readingList.map((story) => (
+          <article
+            key={story.storyId}
+            className="flex gap-4 rounded-xl border border-border bg-card p-4"
+          >
+            <img
+              src={story.coverUrl || placeholderCover}
+              alt={`Cover of ${story.storyTitle}`}
+              className="h-28 w-20 flex-none rounded-md object-cover"
+            />
+
+            <div className="flex min-w-0 flex-col items-start gap-2">
+              <h3 className="text-lg font-semibold">
+                {story.storyTitle}
+              </h3>
+
+              <p className="text-sm text-muted-foreground">
+                by {story.author}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  to={`/story/${encodeURIComponent(story.storyId)}`}
+                  className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground"
+                >
+                  Read story
+                </Link>
+
+                <BookmarkButton storyId={story.storyId} />
+              </div>
+            </div>
+          </article>
+        ))}
       </div>
+    </div>
+  )}
     </div>
   )
 }

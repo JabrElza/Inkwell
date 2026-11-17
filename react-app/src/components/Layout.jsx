@@ -2,10 +2,13 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
 import { logout } from '../lib/api.js'
+import useConversations from '../hooks/useConversations.js'
 import FlashMessage from './FlashMessage.jsx'
+import UnreadBadge from './UnreadBadge.jsx'
 
 const NAV_LINKS = [
   { to: '/home', label: 'Feed' },
+  { to: '/following', label: 'Following' },
   { to: '/search', label: 'Search' },
   { to: '/messages', label: 'Messages' },
   { to: '/write', label: 'Write' },
@@ -14,6 +17,7 @@ const NAV_LINKS = [
 
 export default function Layout() {
   const { loading, guest, refresh } = useAuth()
+  const { conversations, unreadTotal, refreshConversations, conversationError } = useConversations()
   const location = useLocation()
   const navigate = useNavigate()
   const [loggingOut, setLoggingOut] = useState(false)
@@ -68,12 +72,15 @@ export default function Layout() {
                 key={to}
                 to={to}
                 className={({ isActive }) =>
-                  `text-sm font-medium pb-1.5 border-b-2 transition-colors ${
+                  `shrink-0 whitespace-nowrap text-sm font-medium pb-1.5 border-b-2 transition-colors ${
                     isActive ? 'text-foreground border-primary' : 'text-muted-foreground border-transparent hover:text-foreground'
                   }`
                 }
               >
-                {label}
+                <span className="inline-flex items-center gap-1.5">
+                  {label}
+                  {label === 'Messages' && <UnreadBadge count={unreadTotal} />}
+                </span>
               </NavLink>
             ))}
           </nav>
@@ -106,7 +113,7 @@ export default function Layout() {
         </header>
       )}
       <main className="flex-1 flex flex-col">
-        <Outlet />
+        <Outlet context={{ conversations, conversationError, refreshConversations }} />
       </main>
       {loggingOut && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 px-4" role="presentation">

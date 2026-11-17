@@ -39,13 +39,12 @@ try {
                 s.genre,
                 s.status,
                 s.createdBy,
-                creator.username AS creatorUsername,
-                sc.addedAt
+                creator.username AS creatorUsername
          FROM storyCollaborators sc
          INNER JOIN stories s ON s.storyId = sc.storyId
-         INNER JOIN SignUp creator ON creator.uuid = s.createdBy
+         INNER JOIN users creator ON creator.uuid = s.createdBy
          WHERE sc.userUuid = :userUuid
-         ORDER BY sc.addedAt DESC, s.storyId DESC'
+         ORDER BY s.storyId DESC'
     );
     $statement->execute([':userUuid' => $user['uuid']]);
 
@@ -59,7 +58,6 @@ try {
             'status' => $story['status'],
             'createdBy' => $story['createdBy'],
             'creatorUsername' => $story['creatorUsername'],
-            'addedAt' => $story['addedAt'],
         ];
     }
 
@@ -75,3 +73,4 @@ try {
         'error' => 'Unable to retrieve collaborating stories',
     ]);
 }
+

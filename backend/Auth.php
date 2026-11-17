@@ -149,3 +149,38 @@ function getResetTokenState(PDO $database, ?string $token): string
 
     return $statement->fetch() === false ? 'invalid' : 'valid';
 }
+
+/**
+ * CSRF protection. The token is derived from the session cookie with a keyed hash,
+ * so it needs no database column. Only the owner of the cookie can compute it.
+ */
+function getCsrfToken(?string $sessionToken): ?string
+{
+    if ($sessionToken === null || !preg_match('/^[a-f0-9]{64}$/', $sessionToken)) {
+        return null;
+    }
+
+    return hash_hmac('sha256', 'csrf-token-v1', $sessionToken);
+}
+
+/**
+ * Call this at the top of every endpoint that changes data.
+ * A request that carries a login cookie must also carry the matching X-CSRF-Token header.
+ * Without a login cookie there is nothing to forge, and the endpoint's own sign-in check answers 401.
+ */
+function requireCsrfToken(): void
+{
+    $expected = getCsrfToken(getSessionToken());
+    if ($expected === null) {
+        return;
+    }
+
+    $sent = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
+    if (!is_string($sent) || !hash_equals($expected, $sent)) {
+        http_response_code(403);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        echo json_encode(['success' => false, 'error' => 'Invalid CSRF token']);
+        exit;
+    }
+}

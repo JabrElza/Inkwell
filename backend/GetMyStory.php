@@ -49,26 +49,31 @@ try {
         exit;
     }
 
-    // Retrieve the story only if it belongs to this user.
+    // Creators and registered collaborators may load the private editor story.
     $statement = $database->prepare(
-        'SELECT storyId, storyTitle, genre, status
+        'SELECT storyId, storyTitle, description, genre, status, coverUrl, createdBy,
+                (SELECT username FROM users WHERE uuid = stories.createdBy) AS creatorUsername
          FROM stories
          WHERE storyId = :storyId
-           AND createdBy = :createdBy
+           AND (createdBy = :createdBy OR EXISTS (
+               SELECT 1 FROM storyCollaborators sc
+               WHERE sc.storyId = stories.storyId AND sc.userUuid = :collaboratorUuid
+           ))
          LIMIT 1'
     );
 
     $statement->bindValue(':storyId', $storyId, PDO::PARAM_INT);
     $statement->bindValue(':createdBy', $user['uuid']);
+    $statement->bindValue(':collaboratorUuid', $user['uuid']);
     $statement->execute();
 
     $story = $statement->fetch();
 
     if ($story === false) {
-        http_response_code(404);
+        http_response_code(403);
         echo json_encode([
             'success' => false,
-            'error' => 'Story not found',
+            'error' => 'You are not authorized to view this story',
         ]);
         exit;
     }
@@ -80,9 +85,15 @@ try {
         'story' => [
             'storyId' => (int)$story['storyId'],
             'storyTitle' => $story['storyTitle'],
+            'description' => $story['description'],
             'genre' => $story['genre'],
             'genres' => $genres[(int)$story['storyId']] ?? [],
             'status' => $story['status'],
+            'coverUrl' => $story['coverUrl'],
+            'createdBy' => $story['createdBy'],
+            'creatorUsername' => $story['creatorUsername'],
+            'isOwner' => $story['createdBy'] === $user['uuid'],
+            'isCollaborator' => $story['createdBy'] !== $user['uuid'],
         ],
     ]);
 
@@ -93,5 +104,6 @@ try {
     echo json_encode([
         'success' => false,
         'error' => 'Unable to load your story',
+        'debug' => $exception->getMessage(),
     ]);
 }

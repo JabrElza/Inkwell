@@ -14,25 +14,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
     exit;
 }
 
-$tag = $_GET['has_all_tags'] ?? '';
-$tagToGenre = [
-    'action_adventure' => 'Action & Adventure',
-    'comedy' => 'Comedy',
-    'drama' => 'Drama',
-    'fantasy' => 'Fantasy',
-    'fiction' => 'Fiction',
-    'fanfiction' => 'Fanfiction',
-    'historical_fiction' => 'Historical Fiction',
-    'horror' => 'Horror',
-    'literary_fiction' => 'Literary Fiction',
-    'mystery' => 'Mystery',
-    'romance' => 'Romance',
-    'sci_fi' => 'Science Fiction',
-    'thriller' => 'Thriller',
-    'young_adult' => 'Young Adult',
-];
-
-if (!is_string($tag) || ($tag !== '' && !isset($tagToGenre[$tag]))) {
+$useAny = array_key_exists('has_any_tags', $_GET);
+$tagParam = $useAny ? $_GET['has_any_tags'] : ($_GET['has_all_tags'] ?? '');
+$tagIds = is_string($tagParam) && $tagParam !== '' ? explode(',', $tagParam) : [];
+if (!is_string($tagParam) || count(array_filter($tagIds, static fn(string $tag): bool => !isset(GENRE_TAGS[$tag]))) > 0) {
     http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'Invalid genre tag']);
     exit;
@@ -40,8 +25,21 @@ if (!is_string($tag) || ($tag !== '' && !isset($tagToGenre[$tag]))) {
 
 try {
     $database = getDatabaseConnection();
+    $tagIds = array_values(array_unique($tagIds));
+    $genreFilters = [];
+    $parameters = [];
+    foreach ($tagIds as $index => $tagId) {
+        $genreFilters[] = "(stories.genre = :legacyGenre{$index} OR EXISTS (
+            SELECT 1 FROM storyGenres
+            WHERE storyGenres.storyId = stories.storyId
+              AND storyGenres.genre = :genreMatch{$index}
+        ))";
+        $parameters[":legacyGenre{$index}"] = GENRE_TAGS[$tagId];
+        $parameters[":genreMatch{$index}"] = GENRE_TAGS[$tagId];
+    }
+    $genreWhere = $genreFilters === [] ? '' : 'AND (' . implode($useAny ? ' OR ' : ' AND ', $genreFilters) . ')';
     $statement = $database->prepare(
-        "SELECT stories.storyId, stories.storyTitle, stories.genre, users.username AS author,
+        "SELECT stories.storyId, stories.storyTitle, stories.description, stories.genre, stories.coverUrl, users.username AS author,
                 (SELECT AVG(storyRatings.rating) FROM storyRatings
                  WHERE storyRatings.storyId = stories.storyId) AS rating,
                 (SELECT COUNT(*) FROM chapters
@@ -50,15 +48,10 @@ try {
          FROM stories
          INNER JOIN users ON users.uuid = stories.createdBy
          WHERE stories.status = 'published'
-           AND (:genre = '' OR EXISTS (
-               SELECT 1 FROM storyGenres
-               WHERE storyGenres.storyId = stories.storyId
-                 AND storyGenres.genre = :genreMatch
-           ))
+           $genreWhere
          ORDER BY stories.storyId DESC"
     );
-    $genre = $tag === '' ? '' : $tagToGenre[$tag];
-    $statement->execute([':genre' => $genre, ':genreMatch' => $genre]);
+    $statement->execute($parameters);
     $rows = $statement->fetchAll();
     $genres = genresForStories($database, array_map(static fn(array $row): int => (int)$row['storyId'], $rows));
     $stories = array_map(
@@ -66,10 +59,10 @@ try {
             'storyId' => (int)$story['storyId'],
             'storyTitle' => $story['storyTitle'],
             'author' => $story['author'],
-            'description' => null,
+            'description' => $story['description'],
             'genre' => $story['genre'],
             'genres' => $genres[(int)$story['storyId']] ?? [],
-            'coverUrl' => null,
+            'coverUrl' => $story['coverUrl'],
             'rating' => $story['rating'] === null ? null : round((float)$story['rating'], 1),
             'chapterCount' => (int)$story['chapterCount'],
         ],

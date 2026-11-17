@@ -1,5 +1,5 @@
 export async function listFeedStories() {
-  const response = await fetch('backend/GetStories.php', { credentials: 'include' })
+  const response = await fetch('backend/GetStories.php', { credentials: 'include', cache: 'no-store' })
   const data = await response.json()
 
   if (!response.ok || data.success !== true || !Array.isArray(data.stories)) {
@@ -9,9 +9,22 @@ export async function listFeedStories() {
   return data.stories
 }
 
-export async function searchStories(tagId = '') {
+export async function listFollowingFeedStories() {
+  const response = await fetch('backend/GetFollowingFeed.php', { credentials: 'include' })
+  const data = await response.json()
+
+  if (!response.ok || data.success !== true || !Array.isArray(data.stories)) {
+    throw new Error(data.error || 'Unable to load stories')
+  }
+
+  return data.stories
+}
+
+export async function searchStories(tagIds = []) {
   const query = new URLSearchParams()
-  if (tagId) query.set('has_all_tags', tagId)
+  const selectedTags = Array.isArray(tagIds) ? tagIds : (tagIds ? [tagIds] : [])
+  if (selectedTags.length === 1) query.set('has_all_tags', selectedTags[0])
+  if (selectedTags.length > 1) query.set('has_any_tags', selectedTags.join(','))
   const response = await fetch(`backend/Search.php?${query}`, { credentials: 'include' })
   const data = await response.json()
 

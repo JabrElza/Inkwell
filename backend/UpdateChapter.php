@@ -18,6 +18,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     exit;
 }
 
+// Reject forged cross-site requests before doing any work.
+requireCsrfToken();
+
 try {
     $database = getDatabaseConnection();
 
@@ -179,6 +182,20 @@ try {
         $statement->execute([
             ':storyId' => $chapterOwner['storyId'],
         ]);
+
+        $accessStatement = $database->prepare(
+            'SELECT createdBy, EXISTS(SELECT 1 FROM storyCollaborators sc
+             WHERE sc.storyId = stories.storyId AND sc.userUuid = :userUuid) AS isCollaborator
+             FROM stories WHERE storyId = :storyId'
+        );
+        $accessStatement->execute([':storyId'=>$chapterOwner['storyId'], ':userUuid'=>$user['uuid']]);
+        $currentAccess = $accessStatement->fetch();
+        if (!$currentAccess || ($currentAccess['createdBy'] !== $user['uuid'] && !(int)$currentAccess['isCollaborator'])) {
+            $database->rollBack();
+            http_response_code(403);
+            echo json_encode(['success'=>false, 'error'=>'You are not authorized to update this chapter']);
+            exit;
+        }
 
         $statement = $database->prepare(
             "SELECT chapterId, storyId, chapterNum, chapterTitle, chapterBody
@@ -383,3 +400,4 @@ try {
         'error' => 'Unable to update chapter',
     ]);
 }
+

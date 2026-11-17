@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getChapter, getStory, getTableOfContents } from '../lib/storyRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
 import { storyGenres } from '../lib/tagRepository.js'
 import CommentSection from '../components/CommentSection.jsx'
+import AnnotatedChapter from '../components/AnnotatedChapter.jsx'
 import { getStoryRating, submitStoryRating } from '../lib/ratingRepository.js'
+import BookmarkButton from '../components/BookmarkButton.jsx'
+import ReportButton from '../components/ReportButton.jsx'
+import { getAnnotations } from '../lib/annotationRepository.js'
 
 function readableBlocks(html) {
   if (!html) return []
@@ -21,10 +25,43 @@ function readableBlocks(html) {
   })
 }
 
+function readAnnotationsHidden(storyId) {
+  try {
+    return window.sessionStorage.getItem(`inkwell-annotations-hidden-${storyId}`) === 'true'
+  } catch {
+    return false
+  }
+}
+
+async function copyTextToClipboard(text) {
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('Clipboard API is unavailable')
+    await navigator.clipboard.writeText(text)
+  } catch (clipboardError) {
+    const textArea = document.createElement('textarea')
+    textArea.value = text
+    textArea.setAttribute('readonly', '')
+    textArea.style.position = 'fixed'
+    textArea.style.opacity = '0'
+    document.body.appendChild(textArea)
+    textArea.select()
+    let copied
+    try {
+      copied = document.execCommand('copy')
+    } finally {
+      textArea.remove()
+    }
+    if (!copied) throw clipboardError
+  }
+}
+
 export default function StoryView() {
   const { storyId } = useParams()
+  const location = useLocation()
+  const navigate = useNavigate()
   const [story, setStory] = useState(null)
   const [storyStatus, setStoryStatus] = useState('loading')
+  const [coverOpen, setCoverOpen] = useState(false)
   const [selectedChapterId, setSelectedChapterId] = useState(null)
   const [chapter, setChapter] = useState(null)
   const [chapterStatus, setChapterStatus] = useState('ready')
@@ -34,6 +71,15 @@ export default function StoryView() {
   const [showReadingSettings, setShowReadingSettings] = useState(false)
   const [fontSize, setFontSize] = useState(17)
   const [lineSpacing, setLineSpacing] = useState(1.9)
+  const [annotationVisibility, setAnnotationVisibility] = useState(() => ({
+    storyId,
+    hidden: readAnnotationsHidden(storyId),
+  }))
+  const [annotationCheck, setAnnotationCheck] = useState({
+    story: null,
+    status: 'loading',
+    hasAnnotations: false,
+  })
 
   const [showRatingSelector, setShowRatingSelector] = useState(false)
   const [hoveredRating, setHoveredRating] = useState(0)
@@ -42,20 +88,59 @@ export default function StoryView() {
   const [ratingSubmitting, setRatingSubmitting] = useState(false)
   const [ratingError, setRatingError] = useState('')
 
+  const currentScrollPercentageRef = useRef(0)
+  const chapterContentRef = useRef(null)
+  const [savedProgress, setSavedProgress] = useState({
+    chapterId: null,
+    scrollPercentage: null,
+  })
+  const [isFirstStoryLoad, setIsFirstStoryLoad] = useState(true)
+  const [showBackToTop, setShowBackToTop] = useState(false)
+  const [highlightScrollPosition, setHighlightScrollPosition] = useState(false)
+  const [scrollAnnouncementText, setScrollAnnouncementText] = useState('')
+
+  useEffect(() => {
+    if (!coverOpen) return undefined
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') setCoverOpen(false)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [coverOpen])
+
   useEffect(() => {
     let active = true
 
     async function loadStory() {
       setStoryStatus('loading')
+      setCoverOpen(false)
       setStory(null)
       setChapter(null)
       setSelectedChapterId(null)
       setShowContents(false)
       setContents(null)
       setContentsStatus('ready')
+      setIsFirstStoryLoad(true)
+      setSavedProgress({ chapterId: null, scrollPercentage: null })
 
       try {
-        const result = await getStory(storyId)
+        const progressPromise = (async () => {
+          try {
+            const query = new URLSearchParams({ storyId: String(storyId) })
+            const response = await fetch(`backend/GetProgress.php?${query}`, {
+              credentials: 'include',
+              cache: 'no-store',
+            })
+            const data = await response.json()
+            return response.ok && data.success && Number(data.storyId) === Number(storyId)
+              ? { chapterId: data.chapterId, scrollPercentage: data.scrollPercentage }
+              : null
+          } catch (error) {
+            console.error('Failed to load reading progress:', error)
+            return null
+          }
+        })()
+        const [result, progress] = await Promise.all([getStory(storyId), progressPromise])
         if (!active) return
 
         if (!result) {
@@ -63,17 +148,54 @@ export default function StoryView() {
           return
         }
 
+        const savedChapter = result.chapters?.find(
+          (item) => Number(item.chapterId) === Number(progress?.chapterId)
+        )
+        setSavedProgress(progress ?? { chapterId: null, scrollPercentage: null })
         setStory(result)
-        setSelectedChapterId(result.chapters[0]?.chapterId ?? null)
+        setSelectedChapterId(savedChapter?.chapterId ?? result.chapters[0]?.chapterId ?? null)
+        setIsFirstStoryLoad(Boolean(
+          savedChapter
+          && progress?.scrollPercentage !== null
+          && progress?.scrollPercentage !== undefined
+        ))
         setStoryStatus('ready')
       } catch {
-        if (active) setStoryStatus('error')
+        if (active) {
+          setIsFirstStoryLoad(false)
+          setStoryStatus('error')
+        }
       }
     }
 
     loadStory()
     return () => { active = false }
   }, [storyId])
+
+  useEffect(() => {
+    let active = true
+    const chapterIds = story?.chapters?.map((item) => item.chapterId) ?? []
+
+    if (!story) return () => { active = false }
+
+    Promise.all(chapterIds.map((chapterId) => getAnnotations(chapterId)))
+      .then((results) => {
+        if (!active) return
+        const hasAnnotations = results.some((annotations) => annotations.length > 0)
+        setAnnotationCheck((current) => current.story === story && current.hasAnnotations
+          ? current
+          : { story, status: 'ready', hasAnnotations })
+      })
+      .catch(() => {
+        if (active) {
+          setAnnotationCheck((current) => current.story === story && current.hasAnnotations
+            ? current
+            : { story, status: 'error', hasAnnotations: false })
+        }
+      })
+
+    return () => { active = false }
+  }, [storyId, story])
 
   useEffect(() => {
     let active = true
@@ -105,26 +227,114 @@ export default function StoryView() {
     return () => { active = false }
   }, [selectedChapterId, storyId])
 
+  // Reset scroll position when chapter changes
   useEffect(() => {
-    if (!showContents || contents !== null) return
+    currentScrollPercentageRef.current = 0
+  }, [selectedChapterId])
 
-    let active = true
+  useEffect(() => {
+    if (chapter && isFirstStoryLoad && savedProgress.chapterId === selectedChapterId && savedProgress.scrollPercentage !== undefined && savedProgress.scrollPercentage !== null) {
+      let highlightTimer
+      const restoreTimer = setTimeout(() => {
+        const chapterContent = chapterContentRef.current
+        if (!chapterContent) return
+        const chapterTop = chapterContent.getBoundingClientRect().top + window.scrollY
+        const scrollHeight = Math.max(0, chapterContent.offsetHeight - window.innerHeight)
+        const clampedPercentage = Math.max(0, Math.min(100, savedProgress.scrollPercentage || 0))
+        const scrollTop = chapterTop + (clampedPercentage / 100) * scrollHeight
+        window.scrollTo({ top: scrollTop, behavior: 'smooth' })
+        
+        setHighlightScrollPosition(true)
+        highlightTimer = setTimeout(() => {
+          setHighlightScrollPosition(false)
+        }, 2000)
+        
+        setScrollAnnouncementText(
+          `Scrolled to ${Math.round(clampedPercentage)}% through chapter`
+        )
+        setTimeout(() => setScrollAnnouncementText(''), 1000)
+        setIsFirstStoryLoad(false)
+      }, 300)
+      return () => {
+        clearTimeout(restoreTimer)
+        clearTimeout(highlightTimer)
+      }
+    }
+  }, [chapter, savedProgress.scrollPercentage, isFirstStoryLoad, selectedChapterId, savedProgress.chapterId])
 
-    async function loadContents() {
-      setContentsStatus('loading')
-      try {
-        const result = await getTableOfContents(storyId)
-        if (!active) return
-        setContents(result ?? [])
-        setContentsStatus('ready')
-      } catch {
-        if (active) setContentsStatus('error')
+  useEffect(() => {
+    function handleOrientationChange() {
+      if (chapter && savedProgress.scrollPercentage !== undefined && chapterContentRef.current) {
+        setTimeout(() => {
+          const chapterContent = chapterContentRef.current
+          if (!chapterContent) return
+          const chapterTop = chapterContent.getBoundingClientRect().top + window.scrollY
+          const scrollHeight = Math.max(0, chapterContent.offsetHeight - window.innerHeight)
+          const clampedPercentage = Math.max(0, Math.min(100, savedProgress.scrollPercentage || 0))
+          const scrollTop = chapterTop + (clampedPercentage / 100) * scrollHeight
+          window.scrollTo({ top: scrollTop, behavior: 'smooth' })
+        }, 300)
       }
     }
 
-    loadContents()
-    return () => { active = false }
-  }, [showContents, contents, storyId])
+    window.addEventListener('orientationchange', handleOrientationChange)
+    window.addEventListener('resize', handleOrientationChange)
+    
+    return () => {
+      window.removeEventListener('orientationchange', handleOrientationChange)
+      window.removeEventListener('resize', handleOrientationChange)
+    }
+  }, [chapter, savedProgress.scrollPercentage])
+
+  useEffect(() => {
+    function handleScroll() {
+      const chapterContent = chapterContentRef.current
+      let scrollPercent = 0
+      if (chapterContent) {
+        const chapterTop = chapterContent.getBoundingClientRect().top + window.scrollY
+        const scrollHeight = chapterContent.offsetHeight - window.innerHeight
+        if (scrollHeight > 0) {
+          scrollPercent = Math.max(0, Math.min(100, ((window.scrollY - chapterTop) / scrollHeight) * 100))
+        }
+      }
+      currentScrollPercentageRef.current = scrollPercent
+      setShowBackToTop(window.scrollY > 500)
+    }
+
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
+
+  useEffect(() => {
+    if (
+      selectedChapterId === null
+      || isFirstStoryLoad
+      || !chapter
+      || Number(story?.storyId) !== Number(storyId)
+      || Number(chapter.chapterId) !== Number(selectedChapterId)
+    ) return undefined
+
+    const saveProgress = () => {
+      const formData = new FormData()
+      formData.append('storyId', storyId)
+      formData.append('chapterId', selectedChapterId)
+      formData.append('scrollPercentage', String(Math.round(currentScrollPercentageRef.current)))
+
+      return fetch('backend/SaveProgress.php', {
+        method: 'POST',
+        credentials: 'include',
+        body: formData,
+      }).catch((error) => {
+        console.error('Failed to save progress:', error)
+      })
+    }
+    const interval = setInterval(saveProgress, 5000)
+
+    return () => {
+      clearInterval(interval)
+      saveProgress()
+    }
+  }, [storyId, selectedChapterId, isFirstStoryLoad, chapter, story])
 
   useEffect(() => {
   let active = true
@@ -157,8 +367,36 @@ export default function StoryView() {
   }
   }, [storyId])
 
-  const blocks = useMemo(() => readableBlocks(chapter?.chapterBody), [chapter?.chapterBody])
+  useEffect(() => {
+    if (!showContents || contents !== null) return
+
+    let active = true
+
+    async function loadContents() {
+      setContentsStatus('loading')
+      try {
+        const result = await getTableOfContents(storyId)
+        if (!active) return
+        setContents(result ?? [])
+        setContentsStatus('ready')
+      } catch {
+        if (active) setContentsStatus('error')
+      }
+    }
+
+    loadContents()
+    return () => { active = false }
+  }, [showContents, contents, storyId])
+
+  const blocks = useMemo(() => readableBlocks(chapter?.chapterBody || ''), [chapter?.chapterBody])
+
   const chapters = story?.chapters ?? []
+  const annotationsHidden = annotationVisibility.storyId === storyId
+    ? annotationVisibility.hidden
+    : readAnnotationsHidden(storyId)
+  const currentAnnotationCheck = annotationCheck.story === story
+    ? annotationCheck
+    : { status: 'loading', hasAnnotations: false }
   const chapterIndex = chapters.findIndex((item) => item.chapterId === selectedChapterId)
   const hasPreviousChapter = chapterIndex > 0
   const hasNextChapter = chapterIndex >= 0 && chapterIndex < chapters.length - 1
@@ -169,6 +407,35 @@ export default function StoryView() {
 
   function goToNextChapter() {
     if (hasNextChapter) setSelectedChapterId(chapters[chapterIndex + 1].chapterId)
+  }
+
+  function toggleAnnotations() {
+    const hidden = !annotationsHidden
+    try {
+      window.sessionStorage.setItem(`inkwell-annotations-hidden-${storyId}`, String(hidden))
+    } catch {
+      // The toggle still works for this page if session storage is unavailable.
+    }
+    setAnnotationVisibility({ storyId, hidden })
+  }
+
+  async function handleShare() {
+    try {
+      await copyTextToClipboard(window.location.href)
+      navigate(`${location.pathname}${location.search}${location.hash}`, {
+        replace: true,
+        state: { flash: 'Copied story link!', flashType: 'success' },
+      })
+    } catch {
+      navigate(`${location.pathname}${location.search}${location.hash}`, {
+        replace: true,
+        state: { flash: 'Could not copy story link', flashType: 'error' },
+      })
+    }
+  }
+
+  function handleAnnotationCreated() {
+    setAnnotationCheck({ story, status: 'ready', hasAnnotations: true })
   }
 
   async function handleRatingSelect(rating) {
@@ -210,17 +477,32 @@ export default function StoryView() {
 
   return (
     <div className="w-full pb-16">
+      <div 
+        aria-live="polite" 
+        aria-atomic="true" 
+        className="sr-only"
+      >
+        {scrollAnnouncementText}
+      </div>
+      
       <section className="border-b border-border bg-surface-purple">
         <div className="mx-auto max-w-3xl px-4 py-5">
           <Link to="/home" className="text-sm font-medium text-muted-foreground hover:text-foreground">
             ← Feed
           </Link>
           <div className="mt-4 flex gap-5">
-            <img
-              src={story.coverUrl || placeholderCover}
-              alt={`Cover of ${story.storyTitle}`}
-              className="h-28 w-20 flex-none rounded-md object-cover"
-            />
+            <button
+              type="button"
+              onClick={() => setCoverOpen(true)}
+              aria-label={`View larger cover of ${story.storyTitle}`}
+              className="flex-none rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <img
+                src={story.coverUrl || placeholderCover}
+                alt={`Cover of ${story.storyTitle}`}
+                className="h-28 w-20 rounded-md object-cover"
+              />
+            </button>
             <div className="min-w-0">
               <h1 className="text-xl leading-tight">{story.storyTitle}</h1>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -229,7 +511,7 @@ export default function StoryView() {
                   : 'Unknown author'}
               </p>
               <div className="mt-2 flex flex-wrap gap-1">{storyGenres(story).map(genre => <span key={genre} className="rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">{genre}</span>)}</div>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">{story.description || 'No description available.'}</p>
+              {story.description?.trim() && <p className="mt-2 text-sm leading-6 text-muted-foreground">{story.description.trim()}</p>}
               <p
   className="mt-2 text-sm"
   aria-label={
@@ -253,9 +535,7 @@ export default function StoryView() {
             </div>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-            <button type="button" disabled title="Bookmarking is not available yet" className="rounded-md border border-border bg-card px-3 py-2 font-medium disabled:cursor-not-allowed disabled:opacity-60">
-              Bookmark
-            </button>
+            <BookmarkButton storyId={storyId} />
             <button
               type="button"
               onClick={() => {
@@ -270,12 +550,53 @@ export default function StoryView() {
             >
               ★ Rate
             </button>
-            <button type="button" disabled title="Sharing is not available yet" className="rounded-md border border-border bg-card px-3 py-2 font-medium disabled:cursor-not-allowed disabled:opacity-60">
+            <button
+              type="button"
+              onClick={handleShare}
+              className="rounded-md border border-border bg-card px-3 py-2 font-medium transition-all [@media(hover:hover)]:hover:bg-muted active:bg-muted active:brightness-95"
+            >
+              <svg aria-hidden="true" className="mr-1 inline-block h-4 w-4 align-[-3px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 16V4m0 0L7 9m5-5 5 5" />
+                <path d="M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6" />
+              </svg>
               Share
             </button>
-            <button type="button" disabled title="Reporting is not available yet" className="ml-auto rounded-md border border-border bg-card px-3 py-2 font-medium disabled:cursor-not-allowed disabled:opacity-60">
-              Report
+            <button
+              type="button"
+              onClick={toggleAnnotations}
+              disabled={currentAnnotationCheck.status !== 'ready' || !currentAnnotationCheck.hasAnnotations}
+              title={!currentAnnotationCheck.hasAnnotations && currentAnnotationCheck.status === 'ready' ? 'This story has no annotations' : undefined}
+              aria-pressed={!annotationsHidden}
+              className="rounded-md border border-border bg-card px-3 py-2 font-medium transition-all [@media(hover:hover)]:hover:bg-muted active:bg-muted active:brightness-95 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-card"
+            >
+              <svg aria-hidden="true" className="mr-1 inline-block h-4 w-4 align-[-3px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                {annotationsHidden ? (
+                  <>
+                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </>
+                ) : (
+                  <>
+                    <path d="m3 3 18 18" />
+                    <path d="M10.6 5.2A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a16 16 0 0 1-3.1 3.8" />
+                    <path d="M6.2 6.2C3.5 8.1 2 12 2 12s3.5 7 10 7c1.4 0 2.7-.3 3.8-.8" />
+                  </>
+                )}
+              </svg>
+              {annotationsHidden ? 'Show Annotations' : 'Hide Annotations'}
             </button>
+            {currentAnnotationCheck.status === 'error' && (
+              <span role="status" className="text-xs text-muted-foreground">Could not check story annotations.</span>
+            )}
+            <ReportButton
+              key={storyId}
+              storyId={storyId}
+              initiallyReported={story.reported === true}
+              onReported={() => navigate(`${location.pathname}${location.search}${location.hash}`, {
+                replace: true,
+                state: { flash: 'Thank you for your report. We will look at it as soon as we can!', flashType: 'success' },
+              })}
+            />
           </div>
           {showRatingSelector && (
   <div
@@ -329,6 +650,36 @@ export default function StoryView() {
 )}
         </div>
       </section>
+
+      {coverOpen && (
+        <div
+          role="presentation"
+          onClick={() => setCoverOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-5"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Cover of ${story.storyTitle}`}
+            onClick={(event) => event.stopPropagation()}
+            className="relative max-h-full max-w-full"
+          >
+            <button
+              type="button"
+              onClick={() => setCoverOpen(false)}
+              aria-label="Close larger cover"
+              className="absolute right-2 top-2 rounded-full bg-background px-3 py-1 text-xl text-foreground shadow-sm hover:bg-muted"
+            >
+              ×
+            </button>
+            <img
+              src={story.coverUrl || placeholderCover}
+              alt={`Cover of ${story.storyTitle}`}
+              className="max-h-[85vh] max-w-[90vw] rounded-lg object-contain"
+            />
+          </div>
+        </div>
+      )}
 
       <div className="mx-auto w-full max-w-3xl px-4 py-5">
         <section aria-label="Story chapter">
@@ -397,7 +748,7 @@ export default function StoryView() {
               <p className="mt-2 text-sm text-muted-foreground">Check back when this author publishes a chapter.</p>
             </section>
           ) : (
-            <div className={`relative mt-4 rounded-xl border border-border bg-card p-5 sm:p-6 ${chapters.length > 1 ? 'px-16 sm:px-20' : ''}`}>
+            <div ref={chapterContentRef} className={`relative mt-4 rounded-xl border border-border bg-card p-5 sm:p-6 transition-all ${chapters.length > 1 ? 'px-16 sm:px-20' : ''} ${highlightScrollPosition ? 'ring-2 ring-blue-400' : ''}`}>
             {hasPreviousChapter && (
               <button
                 type="button"
@@ -428,17 +779,16 @@ export default function StoryView() {
           ) : blocks.length === 0 ? (
             <p className="mt-5 text-muted-foreground">No chapter text available yet.</p>
           ) : (
-            <article className="reader-prose mt-5" style={{ fontSize, lineHeight: lineSpacing }} aria-label={chapter.chapterTitle || `Chapter ${chapter.chapterNum} text`}>
-              {blocks.map((block, index) => {
-                if (block.tag === 'h1' || block.tag === 'h2') {
-                  return <h3 key={index}>{block.text}</h3>
-                }
-                if (block.tag === 'blockquote') {
-                  return <blockquote key={index}>{block.text}</blockquote>
-                }
-                return <p key={index}>{block.text}</p>
-              })}
-            </article>
+          <AnnotatedChapter
+            key={selectedChapterId}
+            chapterId={selectedChapterId}
+            blocks={blocks}
+            fontSize={fontSize}
+            lineSpacing={lineSpacing}
+            label={chapter.chapterTitle || `Chapter ${chapter.chapterNum} text`}
+            showAnnotations={!annotationsHidden}
+            onAnnotationCreated={handleAnnotationCreated}
+          />
           )}
             </div>
           )}
@@ -467,6 +817,20 @@ export default function StoryView() {
         </section>
         <CommentSection storyId={storyId} />
       </div>
+
+      {showBackToTop && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          title="Back to top"
+          aria-label="Scroll back to top of page"
+          className="fixed bottom-5 right-5 z-40 rounded-full bg-primary p-3 text-primary-foreground shadow-lg hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-opacity"
+        >
+          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M12 19V5m-7 7 7-7 7 7" />
+          </svg>
+        </button>
+      )}
     </div>
   )
 }

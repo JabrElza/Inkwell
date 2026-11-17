@@ -22,6 +22,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     ]);
 }
 
+// Reject forged cross-site requests before doing any work.
+requireCsrfToken();
+
 try {
     $database = getDatabaseConnection();
     $user = findSessionUser($database, getSessionToken());
@@ -130,3 +133,4 @@ try {
         'error' => 'Unable to remove collaboration access',
     ]);
 }
+

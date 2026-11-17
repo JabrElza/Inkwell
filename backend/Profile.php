@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Auth.php';
+require_once __DIR__ . '/ProfilePictureStorage.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -47,7 +48,7 @@ try {
     }
 
     $statement = $database->prepare(
-        'SELECT users.email, profiles.description
+        'SELECT users.email, profiles.description, COALESCE(profiles.isHidden, 0) AS isHidden
          FROM users
          LEFT JOIN profiles ON profiles.uuid = users.uuid
          WHERE users.uuid = :uuid
@@ -58,6 +59,12 @@ try {
 
     if ($profileDetails === false) {
         sendProfileResponse(['success' => false, 'error' => 'Profile not found'], 404);
+    }
+
+    $isOwner = $profileUser['uuid'] === $user['uuid'];
+    $isHidden = (bool)$profileDetails['isHidden'];
+    if ($isHidden && !$isOwner) {
+        sendProfileResponse(['success' => false, 'error' => 'Profile is private'], 404);
     }
 
     $statement = $database->prepare(
@@ -77,12 +84,77 @@ try {
         $stories
     );
 
+    $earnedBadges = [];
+    $publishedStoryCount = count($storiesAuthored);
+    if ($publishedStoryCount >= 1) {
+        $earnedBadges[] = 'first_story';
+    }
+    if ($publishedStoryCount >= 3) {
+        $earnedBadges[] = 'three_stories';
+    }
+
+    $statement = $database->prepare(
+        "SELECT COUNT(*) FROM chapters c
+         JOIN stories s ON s.storyId = c.storyId
+         WHERE s.createdBy = :uuid AND c.status = 'published'"
+    );
+    $statement->execute([':uuid' => $profileUser['uuid']]);
+    $publishedChapterCount = (int)$statement->fetchColumn();
+    if ($publishedChapterCount >= 1) {
+        $earnedBadges[] = 'first_chapter';
+    }
+    if ($publishedChapterCount >= 5) {
+        $earnedBadges[] = 'five_chapters';
+    }
+
+    if ($database->query("SHOW TABLES LIKE 'comments'")->fetchColumn() !== false) {
+        $statement = $database->prepare(
+            'SELECT COUNT(*) FROM comments c
+             JOIN stories s ON s.storyId = c.storyId
+             WHERE c.userUuid = :reviewer AND s.createdBy <> :author'
+        );
+        $statement->execute([
+            ':reviewer' => $profileUser['uuid'],
+            ':author' => $profileUser['uuid'],
+        ]);
+        $reviewCount = (int)$statement->fetchColumn();
+        if ($reviewCount >= 1) {
+            $earnedBadges[] = 'first_review';
+        }
+        if ($reviewCount >= 5) {
+            $earnedBadges[] = 'five_reviews';
+        }
+    }
+
+    if ($database->query("SHOW TABLES LIKE 'storyRatings'")->fetchColumn() !== false) {
+        $statement = $database->prepare(
+            'SELECT COUNT(*) FROM storyRatings r
+             JOIN stories s ON s.storyId = r.storyId
+             WHERE r.userId = :reader AND s.createdBy <> :author'
+        );
+        $statement->execute([
+            ':reader' => $profileUser['uuid'],
+            ':author' => $profileUser['uuid'],
+        ]);
+        $ratingCount = (int)$statement->fetchColumn();
+        if ($ratingCount >= 1) {
+            $earnedBadges[] = 'first_rating';
+        }
+        if ($ratingCount >= 5) {
+            $earnedBadges[] = 'five_ratings';
+        }
+    }
+
     sendProfileResponse([
         'success' => true,
         'username' => $profileUser['username'],
         'email' => $profileDetails['email'],
         'description' => $profileDetails['description'] ?? '',
+        'hidden' => $isHidden,
+        'isHidden' => $isHidden,
         'stories_authored' => $storiesAuthored,
+        'earned_badges' => $earnedBadges,
+        'profilePictureUrl' => profilePictureUrl($database, $profileUser['uuid']),
     ]);
 } catch (Throwable $exception) {
     error_log('Profile error: ' . $exception->getMessage());

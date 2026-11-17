@@ -6,6 +6,7 @@ import Landing from './pages/Landing.jsx'
 import SignIn from './pages/SignIn.jsx'
 import SignUp from './pages/SignUp.jsx'
 import Home from './pages/Home.jsx'
+import Following from './pages/Following.jsx'
 import Search from './pages/Search.jsx'
 import Messages from './pages/Messages.jsx'
 import NotFound from './pages/NotFound.jsx'
@@ -16,6 +17,8 @@ import ForgotPassword from './pages/ForgotPassword.jsx'
 import ResetPassword from './pages/ResetPassword.jsx'
 import MyStories from './pages/MyStories.jsx'
 import About from './pages/About.jsx'
+import Terms from './pages/Terms.jsx'
+import Privacy from './pages/Privacy.jsx'
 
 export default function App() {
   return (
@@ -23,6 +26,8 @@ export default function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route path="/about" element={<About />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/privacy" element={<Privacy />} />
           <Route
             path="/"
             element={(
@@ -56,6 +61,14 @@ export default function App() {
             )}
           />
           <Route
+            path="/following"
+            element={(
+              <AuthOnlyRoute>
+                <Following />
+              </AuthOnlyRoute>
+            )}
+          />
+          <Route
             path="/story/:storyId"
             element={(
               <AuthOnlyRoute>
@@ -84,6 +97,14 @@ export default function App() {
             element={(
               <AuthOnlyRoute>
                 <Search />
+              </AuthOnlyRoute>
+            )}
+          />
+          <Route
+            path="/group-messages"
+            element={(
+              <AuthOnlyRoute>
+                <Navigate to="/messages" replace />
               </AuthOnlyRoute>
             )}
           />
