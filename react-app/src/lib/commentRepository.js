@@ -27,3 +27,17 @@ export async function postComment(storyId, commentText) {
 
   return data.comment
 }
+
+export async function deleteComment(commentId) {
+  const response = await fetch('backend/DeleteComment.php', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ commentId: Number(commentId) }),
+  })
+  const data = await response.json()
+
+  if (!response.ok || data.success !== true) {
+    throw new Error(data.error || 'Unable to delete comment')
+  }
+}
