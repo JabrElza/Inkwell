@@ -6,7 +6,9 @@ require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Auth.php';
 require_once __DIR__ . '/Genre.php';
 require_once __DIR__ . '/ReviewPriority.php';
+require_once __DIR__ . '/Response.php';
 
+sendNoCacheHeaders();
 header('Content-Type: application/json; charset=utf-8');
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
@@ -17,14 +19,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
 }
 
 try {
-    $database = getDatabaseConnection();
-    $userUuid = getUserUuid();
-
-    if ($userUuid === null) {
+    $sessionToken = getSessionToken();
+    if ($sessionToken === null || !preg_match('/^[a-f0-9]{64}$/', $sessionToken)) {
         http_response_code(401);
         echo json_encode(['success' => false, 'error' => 'Not authenticated']);
         exit;
     }
+
+    $database = getDatabaseConnection();
+    $user = findSessionUser($database, $sessionToken);
+
+    if ($user === null) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'error' => 'Not authenticated']);
+        exit;
+    }
+    $userUuid = (string)$user['uuid'];
 
     // Get the list of authors this user follows
     $followStatement = $database->prepare(
@@ -42,19 +52,18 @@ try {
         exit;
     }
 
-    $followedAuthors = [];
-    try {
-        $followedAuthors = json_decode($followResult['followerOf'], true, 512, JSON_THROW_ON_ERROR);
-    } catch (JsonException $e) {
-        error_log('Invalid follow list for user ' . $userUuid);
-        echo json_encode([
-            'success' => true,
-            'stories' => [],
-        ]);
-        exit;
+    $followedAuthors = json_decode($followResult['followerOf'], true, 512, JSON_THROW_ON_ERROR);
+    if (!is_array($followedAuthors) || !array_is_list($followedAuthors)) {
+        throw new RuntimeException('Invalid follow list');
+    }
+    foreach ($followedAuthors as $followedUuid) {
+        if (!is_string($followedUuid)) {
+            throw new RuntimeException('Invalid follow list');
+        }
     }
 
-    if (empty($followedAuthors)) {
+    $followedAuthors = array_values(array_unique($followedAuthors));
+    if ($followedAuthors === []) {
         echo json_encode([
             'success' => true,
             'stories' => [],

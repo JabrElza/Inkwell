@@ -270,7 +270,7 @@ try {
         'A' => 'User A - follows B, C, D.',
         'B' => 'User B - published stories B1 and B2.',
         'C' => 'User C - has no published stories.',
-        'D' => 'User D - published story D1.',
+        'D' => 'User D - published story D1 and unpublished story D2.',
     ];
     foreach ($users as $username => $_) {
         createProfile($database, $uuids[$username], $profiles[$username]);
@@ -301,6 +301,14 @@ try {
     $b1Id = createStory($database, $userBUuid, 'B1', 'This is story B1 published by User B. It is the first of two stories.');
     $b2Id = createStory($database, $userBUuid, 'B2', 'This is story B2 published by User B. It is the second story.');
     $d1Id = createStory($database, $userDUuid, 'D1', 'This is story D1 published by User D. User D has only this published story.');
+    createStory(
+        $database,
+        $userDUuid,
+        'D2',
+        'This is unpublished story D2 by User D.',
+        null,
+        'draft'
+    );
 
     $stage = 'adding chapters to stories';
     createChapter($database, $b1Id, 2, 'Chapter 2: The Beginning', 'User B continues the narrative in chapter two of story B1.');
@@ -323,7 +331,7 @@ try {
             'A' => ['email' => 'a@a.a', 'password' => 'papasoso', 'username' => 'A', 'follows' => 'B, C, D'],
             'B' => ['email' => 'b@b.b', 'password' => 'papasoso', 'username' => 'B', 'stories' => 'B1, B2'],
             'C' => ['email' => 'c@c.c', 'password' => 'papasoso', 'username' => 'C', 'stories' => 'none'],
-            'D' => ['email' => 'd@d.d', 'password' => 'papasoso', 'username' => 'D', 'stories' => 'D1'],
+            'D' => ['email' => 'd@d.d', 'password' => 'papasoso', 'username' => 'D', 'stories' => 'D1 published, D2 unpublished'],
         ],
     ]);
 } catch (Throwable $exception) {
