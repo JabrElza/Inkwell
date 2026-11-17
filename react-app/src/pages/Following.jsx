@@ -113,12 +113,21 @@ export default function Following() {
                   {story.chapterCount != null && <span>{story.chapterCount} {story.chapterCount === 1 ? 'chapter' : 'chapters'}</span>}
                 </div>
               )}
+                <span className={`mt-1 rounded-full px-2 py-0.5 text-xs font-medium ${
+                  story.readState === 'started'
+                    ? 'bg-primary/10 text-primary'
+                    : 'bg-secondary text-secondary-foreground'
+                }`}>
+                  {story.readState === 'started'
+                    ? `Continue reading${Number.isFinite(story.readingProgress) ? ` · ${story.readingProgress}%` : ''}`
+                    : 'Unread'}
+                </span>
               <div className="mt-2 sm:mt-3 flex flex-wrap items-center gap-2">
   <Link
     to={`/story/${story.storyId}`}
     className="inline-flex rounded-md bg-primary px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-primary-foreground transition-all duration-200 hover:opacity-90 hover:shadow-md active:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
   >
-    Read
+    {story.readState === 'started' ? 'Continue' : 'Read'}
   </Link>
   <BookmarkButton storyId={story.storyId} />
 </div>
