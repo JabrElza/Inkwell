@@ -61,7 +61,7 @@ export default function Home() {
               />
             </Link>
             <div className="flex min-w-0 flex-col items-start">
-              <h2 className="text-xl leading-tight">{story.storyTitle}</h2>
+              <h2 className="w-full min-w-0 break-words [overflow-wrap:anywhere] text-xl leading-tight">{story.storyTitle}</h2>
               <p className="mt-1 text-sm text-muted-foreground">by {story.author
                 ? <Link to={`/profile/${encodeURIComponent(story.author)}`} className="hover:text-foreground">{story.author}</Link>
                 : 'Unknown author'}

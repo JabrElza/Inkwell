@@ -97,7 +97,7 @@ export default function Following() {
               />
             </Link>
             <div className="flex min-w-0 flex-col items-start gap-1 sm:gap-1.5">
-              <h2 className="text-base sm:text-lg md:text-xl leading-tight font-semibold">{story.storyTitle}</h2>
+              <h2 className="w-full min-w-0 break-words [overflow-wrap:anywhere] text-base sm:text-lg md:text-xl leading-tight font-semibold">{story.storyTitle}</h2>
               <p className="text-xs sm:text-sm text-muted-foreground">by {story.author
                 ? <Link to={`/profile/${encodeURIComponent(story.author)}`} className="hover:text-foreground transition-colors">{story.author}</Link>
                 : 'Unknown author'}
