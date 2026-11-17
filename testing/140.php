@@ -100,6 +100,15 @@ final class FollowingStoriesTestRunner extends TestRunner
         ]);
     }
 
+    public function seedEmptyProgress(string $username, int $storyId): void
+    {
+        getDatabaseConnection()->prepare(
+            'INSERT INTO StoryProgress (uuid, storyId, chapterId, scrollPercentage)
+             SELECT uuid, :storyId, NULL, NULL FROM users WHERE username = :username
+             ON DUPLICATE KEY UPDATE chapterId = NULL, scrollPercentage = NULL'
+        )->execute([':storyId' => $storyId, ':username' => $username]);
+    }
+
     public function expectFollowingOrder(array $expectedIds, array $expectedStates): void
     {
         $response = json_decode(
@@ -308,8 +317,14 @@ $results[] = runTest(
         $chapterId = $test->firstChapterId($b1);
 
         $test->login('a@a.a', 'papasoso');
-        $test->saveProgress($b1, $chapterId, 0);
-        $test->expectRichStory($b1, 'B1', 'B', 'unread', 0);
+        $test->seedEmptyProgress('A', $b1);
+        $test->expect('GET', 'GetProgress.php?storyId=' . $b1, [
+            'success' => true,
+            'storyId' => $b1,
+            'chapterId' => $chapterId,
+            'scrollPercentage' => 0,
+        ]);
+        $test->expectRichStory($b1, 'B1', 'B', 'started', 0);
 
         $test->saveProgress($b1, $chapterId, 1);
         $test->expectRichStory($b1, 'B1', 'B', 'started', 1);

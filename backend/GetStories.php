@@ -5,7 +5,10 @@ declare(strict_types=1);
 require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Genre.php';
 require_once __DIR__ . '/ReviewPriority.php';
+require_once __DIR__ . '/Auth.php';
+require_once __DIR__ . '/Response.php';
 
+sendNoCacheHeaders();
 header('Content-Type: application/json; charset=utf-8');
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
@@ -17,11 +20,26 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
 
 try {
     $database = getDatabaseConnection();
+    $user = findSessionUser($database, getSessionToken());
+    $userUuid = $user === null ? '' : (string)$user['uuid'];
 
-    $statement = $database->query(
+    $database->exec(
+        'CREATE TABLE IF NOT EXISTS StoryProgress (
+            uuid CHAR(36) NOT NULL,
+            storyId INT NOT NULL,
+            chapterId INT NULL,
+            scrollPercentage TINYINT UNSIGNED NULL,
+            PRIMARY KEY (uuid, storyId),
+            INDEX story_progress_story_idx (storyId)
+        ) ENGINE=InnoDB'
+    );
+
+    $statement = $database->prepare(
         "SELECT stories.storyId, stories.storyTitle, stories.description,
                 stories.genre, stories.coverUrl, stories.createdBy,
                 users.username AS author,
+                StoryProgress.chapterId AS progressChapterId,
+                StoryProgress.scrollPercentage AS progressPercentage,
                 (SELECT AVG(storyRatings.rating)
                  FROM storyRatings
                  WHERE storyRatings.storyId = stories.storyId) AS rating,
@@ -31,9 +49,13 @@ try {
                    AND chapters.status = 'published') AS chapterCount
          FROM stories
          INNER JOIN users ON users.uuid = stories.createdBy
+         LEFT JOIN StoryProgress
+           ON StoryProgress.uuid = :userUuid
+          AND StoryProgress.storyId = stories.storyId
          WHERE stories.status = 'published'
          ORDER BY stories.storyId DESC"
     );
+    $statement->execute([':userUuid' => $userUuid]);
 
     $rows = $statement->fetchAll();
 
@@ -50,12 +72,15 @@ try {
         }
     }
 
-    // Higher-priority authors appear first; newest stories break ties.
+    // Unread stories appear first; author priority and story age break ties.
     usort($rows, static function (array $a, array $b) use ($authorScores): int {
+        $startedA = $a['progressChapterId'] !== null;
+        $startedB = $b['progressChapterId'] !== null;
         $scoreA = $authorScores[$a['createdBy']] ?? 0;
         $scoreB = $authorScores[$b['createdBy']] ?? 0;
 
-        return ($scoreB <=> $scoreA)
+        return ($startedA <=> $startedB)
+            ?: ($scoreB <=> $scoreA)
             ?: ((int)$b['storyId'] <=> (int)$a['storyId']);
     });
 
@@ -80,6 +105,12 @@ try {
                 ? null
                 : round((float)$story['rating'], 1),
             'chapterCount' => (int)$story['chapterCount'],
+            'readState' => $story['progressChapterId'] !== null
+                ? 'started'
+                : 'unread',
+            'readingProgress' => $story['progressChapterId'] !== null
+                ? (int)$story['progressPercentage']
+                : null,
         ],
         $rows
     );

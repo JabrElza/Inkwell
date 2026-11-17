@@ -134,8 +134,8 @@ try {
 
     // Unread stories appear first; author priority and story age break ties.
     usort($rows, static function (array $a, array $b) use ($authorScores): int {
-        $startedA = $a['progressChapterId'] !== null && (int)$a['progressPercentage'] > 0;
-        $startedB = $b['progressChapterId'] !== null && (int)$b['progressPercentage'] > 0;
+        $startedA = $a['progressChapterId'] !== null;
+        $startedB = $b['progressChapterId'] !== null;
         $scoreA = $authorScores[$a['createdBy']] ?? 0;
         $scoreB = $authorScores[$b['createdBy']] ?? 0;
 
@@ -166,7 +166,6 @@ try {
                 : round((float)$story['rating'], 1),
             'chapterCount' => (int)$story['chapterCount'],
             'readState' => $story['progressChapterId'] !== null
-                && (int)$story['progressPercentage'] > 0
                 ? 'started'
                 : 'unread',
             'readingProgress' => $story['progressChapterId'] !== null

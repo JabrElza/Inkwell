@@ -5,6 +5,7 @@ import placeholderCover from '../assets/story-cover-placeholder.svg'
 import { storyGenres } from '../lib/tagRepository.js'
 import BookmarkButton from '../components/BookmarkButton.jsx'
 import StoryPreview from '../components/StoryPreview.jsx'
+import { restoreFeedScroll, saveFeedScroll } from '../lib/feedScroll.js'
 
 export default function Following() {
   const location = useLocation()
@@ -39,6 +40,19 @@ export default function Following() {
     return () => { active = false }
   }, [location.key, reloadKey])
 
+  useEffect(() => {
+    if (status !== 'ready') return undefined
+
+    const frame = window.requestAnimationFrame(() => restoreFeedScroll('following'))
+    const save = () => saveFeedScroll('following')
+    window.addEventListener('pagehide', save)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('pagehide', save)
+      save()
+    }
+  }, [status])
+
   const selectedStory = stories.find((story) => story.storyId === selectedId) ?? stories[0] ?? null
 
   return (
@@ -64,8 +78,9 @@ export default function Following() {
       {status === 'ready' && stories.length === 0 && (
         <div className="mt-8 sm:mt-12 flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/50 px-4 py-8 sm:px-6 sm:py-12 text-center">
           <span className="text-5xl sm:text-6xl mb-4">💙</span>
-          <p className="text-base font-medium text-foreground mb-2">No stories from followed authors yet.</p>
-          <p className="text-sm text-muted-foreground mb-6">Follow authors or check back after they publish a story.</p>
+          <p className="text-base font-medium text-foreground mb-2">
+            You're not following any authors yet. Follow authors to see their stories here.
+          </p>
           <Link
             to="/home"
             className="inline-flex rounded-md bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-all duration-200 hover:opacity-90 hover:shadow-lg active:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -127,7 +142,7 @@ export default function Following() {
     to={`/story/${story.storyId}`}
     className="inline-flex rounded-md bg-primary px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-primary-foreground transition-all duration-200 hover:opacity-90 hover:shadow-md active:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
   >
-    {story.readState === 'started' ? 'Continue' : 'Read'}
+    Read
   </Link>
   <BookmarkButton storyId={story.storyId} />
 </div>

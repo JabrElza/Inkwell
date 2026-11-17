@@ -67,10 +67,25 @@ try {
         exit;
     }
 
-    // Create the initial row once, even when multiple tabs request progress together.
+    // Opening the story counts as started, even before the reader scrolls.
     $insertStatement = $database->prepare(
-        'INSERT IGNORE INTO StoryProgress (uuid, storyId, chapterId, scrollPercentage)
-         VALUES (:uuid, :storyId, NULL, NULL)'
+        'INSERT INTO StoryProgress (uuid, storyId, chapterId, scrollPercentage)
+         SELECT :uuid, stories.storyId,
+                (
+                    SELECT chapters.chapterId
+                    FROM chapters
+                    WHERE chapters.storyId = stories.storyId
+                      AND chapters.status = "published"
+                    ORDER BY chapters.chapterNum, chapters.chapterId
+                    LIMIT 1
+                ),
+                0
+         FROM stories
+         WHERE stories.storyId = :storyId
+           AND stories.status = "published"
+         ON DUPLICATE KEY UPDATE
+             chapterId = COALESCE(StoryProgress.chapterId, VALUES(chapterId)),
+             scrollPercentage = COALESCE(StoryProgress.scrollPercentage, VALUES(scrollPercentage))'
     );
     $insertStatement->bindValue(':uuid', $userUuid, PDO::PARAM_STR);
     $insertStatement->bindValue(':storyId', $storyId, PDO::PARAM_INT);
@@ -83,6 +98,9 @@ try {
     $statement->bindValue(':storyId', $storyId, PDO::PARAM_INT);
     $statement->execute();
     $progress = $statement->fetch();
+    if ($progress === false) {
+        throw new RuntimeException('Unable to initialize story progress');
+    }
 
     echo json_encode([
         'success' => true,
