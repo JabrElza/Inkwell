@@ -35,3 +35,16 @@ export async function postAnnotation(chapterId, startPosition, endPosition, comm
 
   return data.annotation
 }
+
+export async function deleteAnnotation(annotationId) {
+  const response = await fetch('backend/DeleteAnnotation.php', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ annotationId: Number(annotationId) }),
+  })
+  const data = await readJson(response)
+  if (!response.ok || data.success !== true) {
+    throw new Error(data.error || 'Unable to delete annotation')
+  }
+}

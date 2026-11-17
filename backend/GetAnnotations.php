@@ -35,7 +35,7 @@ try {
     }
 
     $statement = $database->prepare(
-        "SELECT chapters.chapterId
+        "SELECT chapters.chapterId, stories.createdBy AS storyOwner
          FROM chapters
          INNER JOIN stories ON stories.storyId = chapters.storyId
          WHERE chapters.chapterId = :chapterId
@@ -44,7 +44,8 @@ try {
          LIMIT 1"
     );
     $statement->execute([':chapterId' => $chapterId]);
-    if (!$statement->fetch()) {
+    $chapter = $statement->fetch(PDO::FETCH_ASSOC);
+    if (!$chapter) {
         fail(404, 'Chapter not found');
     }
 
@@ -63,7 +64,7 @@ try {
 
     $statement = $database->prepare(
         'SELECT a.annotationId, a.chapterId, a.startPosition, a.endPosition,
-                a.annotationText, a.createdAt, u.username
+                a.annotationText, a.createdAt, a.userUuid, u.username
          FROM annotations a
          JOIN users u ON u.uuid = a.userUuid
          WHERE a.chapterId = :chapterId
@@ -71,6 +72,7 @@ try {
     );
     $statement->execute([':chapterId' => $chapterId]);
 
+    $canManageStory = $chapter['storyOwner'] === $user['uuid'];
     $annotations = array_map(
         static fn(array $row): array => [
             'annotationId' => (int)$row['annotationId'],
@@ -80,6 +82,7 @@ try {
             'comment' => $row['annotationText'],
             'username' => $row['username'],
             'createdAt' => $row['createdAt'],
+            'canDelete' => $row['userUuid'] === $user['uuid'] || $canManageStory,
         ],
         $statement->fetchAll()
     );
