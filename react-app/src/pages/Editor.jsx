@@ -32,7 +32,7 @@ function editorTextModel(root) {
     const boundaries = [length];
     const children = Array.from(node.childNodes);
     children.forEach((child, index) => {
-      if (child.nodeName === 'BR') {
+      if (child.nodeName === 'BR' || child.nodeName === 'HR') {
         positions.set(child, [length]);
         append('\n', { node, offset: index }, { node, offset: index + 1 });
       } else {
@@ -161,6 +161,8 @@ function mapChapterOffset(offset, changes, affinity = 'right') {
 function replaceChapterHtml(editor, html, preserveSelection) {
   const incoming = document.createElement('div');
   incoming.innerHTML = html;
+  normalizePageBreaks(incoming);
+  html = incoming.innerHTML;
 
   if (editor.innerHTML === incoming.innerHTML) return;
   const selection = window.getSelection();
@@ -185,6 +187,123 @@ function replaceChapterHtml(editor, html, preserveSelection) {
   editor.scrollTop = scrollTop;
   editor.scrollLeft = scrollLeft;
   window.scrollTo(scrollX, scrollY);
+}
+
+// HR is the existing saved page-break format. Keep it at chapter level so a
+// quote or list cannot swallow a page boundary when the HTML is reloaded.
+function normalizePageBreaks(editor) {
+  editor.querySelectorAll('hr').forEach(marker => {
+    let top = marker;
+    while (top.parentNode && top.parentNode !== editor) top = top.parentNode;
+    if (top !== marker) {
+      const tailRange = document.createRange();
+      tailRange.setStartAfter(marker);
+      tailRange.setEndAfter(top);
+      const tail = tailRange.extractContents();
+      marker.remove();
+      top.after(marker);
+      marker.after(tail);
+    }
+    marker.setAttribute('data-page-break', 'true');
+    marker.setAttribute('contenteditable', 'false');
+    marker.setAttribute('aria-label', 'Page break');
+    // Inline styles survive saving and do not depend on a global HR rule.
+    marker.style.cssText = 'display:block;border:0;border-top:2px dashed #9ca3af;margin:24px 0;clear:both;break-after:page;';
+  });
+}
+
+function insertEditorPageBreak(editor) {
+  if (!editor) return;
+  editor.focus();
+  const selection = window.getSelection();
+  const range = selection?.rangeCount && editor.contains(selection.getRangeAt(0).commonAncestorContainer)
+    ? selection.getRangeAt(0) : document.createRange();
+  if (!editor.contains(range.commonAncestorContainer)) {
+    range.selectNodeContents(editor);
+    range.collapse(false);
+  }
+  range.deleteContents();
+  // Extract through the chapter root. Range clones formatting ancestors on
+  // either side, preserving quoted text while placing the break outside it.
+  const tailRange = document.createRange();
+  tailRange.setStart(range.startContainer, range.startOffset);
+  tailRange.setEnd(editor, editor.childNodes.length);
+  const tail = tailRange.extractContents();
+  const marker = document.createElement('hr');
+  editor.append(marker);
+  if (tail.textContent || tail.querySelector('hr,img')) editor.append(tail);
+  else {
+    const paragraph = document.createElement('p');
+    paragraph.append(document.createElement('br'));
+    editor.append(paragraph);
+  }
+  normalizePageBreaks(editor);
+  const next = marker.nextSibling;
+  range.selectNodeContents(next);
+  range.collapse(true);
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+function toggleEditorQuote(editor) {
+  if (!editor) return;
+  editor.focus();
+  const selection = window.getSelection();
+  if (!selection?.rangeCount) return;
+  const range = selection.getRangeAt(0);
+  if (!editor.contains(range.commonAncestorContainer)) return;
+  const model = editorTextModel(editor);
+  const anchor = model.offsetAt(selection.anchorNode, selection.anchorOffset);
+  const focus = model.offsetAt(selection.focusNode, selection.focusOffset);
+  const topLevel = node => {
+    while (node && node.parentNode !== editor) node = node.parentNode;
+    return node;
+  };
+  const start = range.startContainer === editor
+    ? editor.childNodes[range.startOffset] : topLevel(range.startContainer);
+  const end = topLevel(range.endContainer);
+  const children = Array.from(editor.childNodes);
+  const selected = range.collapsed
+    ? [start].filter(Boolean)
+    : children.filter(node => range.intersectsNode(node) &&
+      !(node === end && range.endOffset === 0));
+  const content = selected.filter(node => node.nodeName !== 'HR');
+  if (!content.length) {
+    if (!range.collapsed) return;
+    const quote = document.createElement('blockquote');
+    const paragraph = document.createElement('p');
+    paragraph.append(document.createElement('br'));
+    quote.append(paragraph);
+    range.insertNode(quote);
+    range.selectNodeContents(paragraph);
+    range.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return;
+  }
+  if (content.every(node => node.nodeName === 'BLOCKQUOTE')) {
+    content.forEach(quote => quote.replaceWith(...quote.childNodes));
+  } else {
+    let quote = null;
+    selected.forEach(node => {
+      if (node.nodeName === 'HR') { quote = null; return; }
+      if (!quote) {
+        quote = document.createElement('blockquote');
+        node.before(quote);
+      }
+      if (node.nodeName === 'BLOCKQUOTE') {
+        quote.append(...node.childNodes);
+        node.remove();
+      } else quote.append(node);
+    });
+  }
+  normalizePageBreaks(editor);
+  if (anchor !== null && focus !== null) {
+    const next = editorTextModel(editor);
+    const a = next.pointAt(anchor);
+    const f = next.pointAt(focus);
+    selection.setBaseAndExtent(a.node, a.offset, f.node, f.offset);
+  }
 }
 
 const createTemporaryChapter = chapterNum => ({
@@ -264,7 +383,7 @@ async function hasSupportedCoverSignature(file) {
 
 const TOOLBAR_ACTIONS = [
   ['H1', 'block', 'h1'], ['H2', 'block', 'h2'], ['B', 'format', 'bold'], ['I', 'format', 'italic'], ['U', 'format', 'underline'], ['S̶', 'format', 'strikeThrough'],
-  ['—', 'format', 'insertHorizontalRule'], ['❝', 'block', 'blockquote'], ['•', 'format', 'insertUnorderedList'], ['1.', 'format', 'insertOrderedList'],
+  ['Page Break', 'pageBreak', null], ['❝', 'block', 'blockquote'], ['•', 'format', 'insertUnorderedList'], ['1.', 'format', 'insertOrderedList'],
 ];
 
 export default function Editor() {
@@ -310,10 +429,6 @@ function EditorSession({ initialStoryId }) {
   const [tagError, setTagError] = useState('');
   const [tagMenuOpen, setTagMenuOpen] = useState(false);
   const [formatMenu, setFormatMenu] = useState(null);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [deletingStory, setDeletingStory] = useState(false);
-  const [deleteError, setDeleteError] = useState('');
-  const deleteCancelRef = useRef(null);
 
   const editorRef = useRef(null);
   const displayedEditorRef = useRef(null);
@@ -325,30 +440,6 @@ function EditorSession({ initialStoryId }) {
   const revisionRef = useRef(0);
   const savedRevisionRef = useRef(0);
   const coverInputRef = useRef(null);
-
-  useEffect(() => {
-    if (!deleteDialogOpen) return undefined;
-    deleteCancelRef.current?.focus();
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape' && !deletingStory) setDeleteDialogOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [deleteDialogOpen, deletingStory]);
-
-  const deleteStory = async () => {
-    if (!storyId || !isOwner || deletingStory) return;
-    setDeletingStory(true);
-    setDeleteError('');
-    try {
-      await request(`backend/DeleteStory.php?storyId=${encodeURIComponent(storyId)}`, { method: 'DELETE' });
-      blockedRef.current = true;
-      navigate('/write', { replace: true, state: { flash: `“${title}” was deleted.`, flashType: 'success' } });
-    } catch (error) {
-      setDeleteError(error instanceof Error ? error.message : 'Unable to delete this story. Please try again.');
-      setDeletingStory(false);
-    }
-  };
 
   const activeChapter = useMemo(
     () => chapters.find(chapter => chapter.id === activeChapterId) ?? null,
@@ -788,6 +879,7 @@ function EditorSession({ initialStoryId }) {
   const syncEditorContent = () => {
     if (!editorRef.current) return;
     normalizeEditorHtml(editorRef.current);
+    replaceChapterHtml(editorRef.current, editorRef.current.innerHTML, true);
     updateActiveChapter({ content: editorRef.current.innerHTML });
   };
 
@@ -799,9 +891,16 @@ function EditorSession({ initialStoryId }) {
   };
 
   const toggleBlockFormat = tagName => {
+    if (blockedRef.current) return;
+    if (tagName === 'blockquote') {
+      toggleEditorQuote(editorRef.current);
+      syncEditorContent();
+      return;
+    }
     editorRef.current?.focus();
     const currentBlock = document.queryCommandValue('formatBlock').replace(/[<>]/g, '').toLowerCase();
     document.execCommand('formatBlock', false, currentBlock === tagName ? 'p' : tagName);
+    normalizePageBreaks(editorRef.current);
     syncEditorContent();
   };
 
@@ -943,13 +1042,6 @@ function EditorSession({ initialStoryId }) {
                 {hasUnsavedCover && <p className="text-xs" style={{ color: 'var(--muted-foreground)' }}>Save the story to keep this cover.</p>}
               </div>
               </fieldset>
-              {isOwner && storyId && !accessRevoked && (
-                <div className="border-t border-border pt-3">
-                  <button type="button" onClick={() => { setDeleteError(''); setDeleteDialogOpen(true); }} className="min-h-11 w-full rounded-lg px-3 text-left text-sm font-medium text-danger hover:bg-danger-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger">
-                    Delete story
-                  </button>
-                </div>
-              )}
             </section>
             {isOwner && storyId && <CollaborationPanel key={storyId} storyId={storyId} />}
 
@@ -993,7 +1085,7 @@ function EditorSession({ initialStoryId }) {
   </div>
 </div>
               {!showPreview && <div className="flex items-center gap-1 px-3 py-2 rounded-xl flex-wrap" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
-                {TOOLBAR_ACTIONS.map(([label, type, arg]) => <button key={label} onMouseDown={event => { event.preventDefault(); if (type === 'block') toggleBlockFormat(arg); else applyFormat(arg); }} className="px-2.5 py-1 rounded-lg text-xs" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{label}</button>)}
+                {TOOLBAR_ACTIONS.map(([label, type, arg]) => <button key={label} onMouseDown={event => { event.preventDefault(); if (type === 'pageBreak') { insertEditorPageBreak(editorRef.current); syncEditorContent(); } else if (type === 'block') toggleBlockFormat(arg); else applyFormat(arg); }} className="px-2.5 py-1 rounded-lg text-xs" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{label}</button>)}
                 {[["Text Color", "color"], ["Highlight", "highlight"], ["Font", "font"]].map(([label, menu]) => (
                   <div key={menu} className="relative">
                     <button type="button" aria-label={label} aria-expanded={formatMenu === menu} onMouseDown={event => event.preventDefault()} onClick={() => setFormatMenu(current => current === menu ? null : menu)} className="px-2.5 py-1 rounded-lg text-xs" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{label} ▾</button>
@@ -1005,7 +1097,7 @@ function EditorSession({ initialStoryId }) {
                   </div>
                 ))}
               </div>}
-              {showPreview ? <div className="rounded-2xl p-5 min-h-96" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}><h2 className="text-lg font-semibold mb-4" style={{ fontFamily: 'Fraunces, serif' }}>{activeChapter?.title}</h2><div className="text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: activeChapter?.content ?? '' }} /></div> :
+              {showPreview ? <div className="rounded-2xl p-5 min-h-96" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}><h2 className="text-lg font-semibold mb-4" style={{ fontFamily: 'Fraunces, serif' }}>{activeChapter?.title}</h2><div className="text-sm leading-relaxed [&_blockquote]:border-l-4 [&_blockquote]:pl-4 [&_blockquote]:italic [&_hr]:block [&_hr]:border-t-2 [&_hr]:border-dashed [&_hr]:border-gray-400 [&_hr]:my-6" dangerouslySetInnerHTML={{ __html: activeChapter?.content ?? '' }} /></div> :
                 <div key={activeChapterId} contentEditable={!accessRevoked} suppressContentEditableWarning ref={editorRef} onCompositionStart={() => { composingRef.current = true; }} onCompositionEnd={() => { composingRef.current = false; syncEditorContent(); }} onInput={syncEditorContent} className="w-full rounded-2xl p-5 text-sm outline-none min-h-96 [&:empty:before]:content-['Start_writing_your_chapter…'] [&:empty:before]:text-muted-foreground [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-semibold [&_blockquote]:border-l-4 [&_blockquote]:pl-4 [&_blockquote]:italic [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6" style={{ background: 'var(--card)', border: '1.5px solid var(--border)', color: 'var(--foreground)', lineHeight: 1.8, fontFamily: 'Outfit, sans-serif' }} />}
               <div className="flex justify-between text-xs" style={{ color: 'var(--muted-foreground)' }}><span>{wordCount} words</span><span>{getPlainText(activeChapter?.content).length} characters</span></div>
             </>}
@@ -1013,19 +1105,6 @@ function EditorSession({ initialStoryId }) {
 
         </div>
       </div>
-      {deleteDialogOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
-          <div role="dialog" aria-modal="true" aria-labelledby="delete-story-title" aria-describedby="delete-story-description" className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-lg">
-            <h2 id="delete-story-title" className="text-xl font-semibold" style={{ fontFamily: 'Fraunces, serif' }}>Delete story?</h2>
-            <p id="delete-story-description" className="mt-2 text-sm text-muted-foreground">Delete “{title}” and its chapters? This cannot be undone.</p>
-            {deleteError && <p role="alert" className="mt-3 text-sm text-danger">{deleteError}</p>}
-            <div className="mt-6 flex flex-wrap justify-end gap-2">
-              <button ref={deleteCancelRef} type="button" disabled={deletingStory} onClick={() => setDeleteDialogOpen(false)} className="min-h-11 rounded-lg border border-border px-4 text-sm font-semibold hover:bg-muted disabled:opacity-60">Cancel</button>
-              <button type="button" disabled={deletingStory} onClick={deleteStory} className="min-h-11 rounded-lg bg-danger px-4 text-sm font-semibold text-background hover:opacity-90 disabled:opacity-60">{deletingStory ? 'Deleting…' : 'Delete story'}</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
