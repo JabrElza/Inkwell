@@ -1,4 +1,25 @@
 <?php
+
+/*
+ * Comment Deletion
+ *
+ * This endpoint handles permanent deletion of story comments.
+ *
+ * Authorization:
+ * - The original commenter may delete their own comment.
+ * - The author of the story may delete comments on their story,
+ *   including comments submitted by other users.
+ * - Users without either permission cannot delete the comment.
+ *
+ * The endpoint validates the request, verifies the authenticated
+ * user's permissions, and removes the authorized comment from
+ * the database.
+ *
+ * Once deleted, the comment will no longer appear in the story's
+ * comment list. Any review-priority calculations that depend on
+ * existing comments should reflect the updated comment data.
+ */
+
 declare(strict_types=1);
 require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Auth.php';
