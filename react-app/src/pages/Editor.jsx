@@ -429,8 +429,13 @@ function EditorSession({ initialStoryId }) {
   const [tagError, setTagError] = useState('');
   const [tagMenuOpen, setTagMenuOpen] = useState(false);
   const [formatMenu, setFormatMenu] = useState(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deletingStory, setDeletingStory] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const editorRef = useRef(null);
+  const deleteCancelRef = useRef(null);
+  const deleteDialogRef = useRef(null);
   const displayedEditorRef = useRef(null);
   const displayedChapterRef = useRef(null);
   const composingRef = useRef(false);
@@ -440,6 +445,50 @@ function EditorSession({ initialStoryId }) {
   const revisionRef = useRef(0);
   const savedRevisionRef = useRef(0);
   const coverInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!deleteDialogOpen) return undefined;
+    const previousFocus = document.activeElement;
+    deleteCancelRef.current?.focus();
+    return () => {
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
+    };
+  }, [deleteDialogOpen]);
+
+  useEffect(() => {
+    if (!deleteDialogOpen) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape' && !deletingStory) setDeleteDialogOpen(false);
+      if (event.key !== 'Tab') return;
+      const buttons = [...(deleteDialogRef.current?.querySelectorAll('button:not(:disabled)') ?? [])];
+      if (buttons.length === 0) return;
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [deleteDialogOpen, deletingStory]);
+
+  const deleteStory = async () => {
+    if (!storyId || !isOwner || deletingStory) return;
+    setDeletingStory(true);
+    setDeleteError('');
+    try {
+      await request(`backend/DeleteStory.php?storyId=${encodeURIComponent(storyId)}`, { method: 'DELETE' });
+      blockedRef.current = true;
+      navigate('/write', { replace: true, state: { flash: `“${title}” was deleted.`, flashType: 'success' } });
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : 'Unable to delete this story. Please try again.');
+      setDeletingStory(false);
+    }
+  };
 
   const activeChapter = useMemo(
     () => chapters.find(chapter => chapter.id === activeChapterId) ?? null,
@@ -1042,6 +1091,13 @@ function EditorSession({ initialStoryId }) {
                 {hasUnsavedCover && <p className="text-xs" style={{ color: 'var(--muted-foreground)' }}>Save the story to keep this cover.</p>}
               </div>
               </fieldset>
+              {isOwner && storyId && !accessRevoked && (
+                <div className="border-t border-border pt-3">
+                  <button type="button" onClick={() => { setDeleteError(''); setDeleteDialogOpen(true); }} className="min-h-11 w-full rounded-lg px-3 text-left text-sm font-medium text-danger hover:bg-danger-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger">
+                    Delete story
+                  </button>
+                </div>
+              )}
             </section>
             {isOwner && storyId && <CollaborationPanel key={storyId} storyId={storyId} />}
 
@@ -1105,6 +1161,19 @@ function EditorSession({ initialStoryId }) {
 
         </div>
       </div>
+      {deleteDialogOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 py-4">
+          <div ref={deleteDialogRef} role="dialog" aria-modal="true" aria-labelledby="delete-story-title" aria-describedby="delete-story-description" aria-busy={deletingStory} className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-lg sm:p-6">
+            <h2 id="delete-story-title" className="text-xl font-semibold" style={{ fontFamily: 'Fraunces, serif' }}>Delete story?</h2>
+            <p id="delete-story-description" className="mt-2 break-words text-sm text-muted-foreground">Delete “{title}” and its chapters? This cannot be undone.</p>
+            {deleteError && <p role="alert" className="mt-3 text-sm text-danger">{deleteError}</p>}
+            <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-end">
+              <button ref={deleteCancelRef} type="button" disabled={deletingStory} onClick={() => setDeleteDialogOpen(false)} className="min-h-11 w-full rounded-lg border border-border px-4 text-sm font-semibold hover:bg-muted disabled:opacity-60 sm:w-auto">Cancel</button>
+              <button type="button" disabled={deletingStory} onClick={deleteStory} className="min-h-11 w-full rounded-lg bg-danger px-4 text-sm font-semibold text-background hover:opacity-90 disabled:opacity-60 sm:w-auto">{deletingStory ? 'Deleting…' : 'Delete story'}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
