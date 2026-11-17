@@ -1,4 +1,31 @@
 <?php
+
+/*
+ * Annotation Deletion Endpoint
+ *
+ * Handles permanent deletion of annotations attached to passages
+ * within published story chapters.
+ *
+ * Authorization:
+ * - Annotation authors can delete annotations they created.
+ * - Story authors can delete annotations on their own stories,
+ *   including annotations submitted by other users.
+ * - Other users cannot delete annotations they do not own.
+ *
+ * Request handling:
+ * - Accepts an authenticated POST request containing annotationId.
+ * - Validates the annotation identifier.
+ * - Checks the user's authorization before deleting the record.
+ * - Returns an error response if deletion is not permitted.
+ *
+ * After a successful deletion, the annotation is removed from the
+ * chapter's annotation list. The frontend updates the displayed
+ * annotations and passage highlights without requiring a refresh.
+ *
+ * Review-priority calculations based on existing annotations
+ * should reflect the updated annotation data after deletion.
+ */
+
 declare(strict_types=1);
 require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Auth.php';
