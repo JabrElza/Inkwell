@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Auth.php';
+require_once __DIR__ . '/StoryCoverStorage.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -27,25 +28,6 @@ function phpSizeInBytes(string $value): int
         'k' => $number * 1024,
         default => $number,
     };
-}
-
-function storedCoverPath(?string $url): ?string
-{
-    if ($url === null) {
-        return null;
-    }
-
-    $prefix = rtrim(getSiteBaseUrl(), '/') . '/uploads/covers/';
-    if (!str_starts_with($url, $prefix)) {
-        return null;
-    }
-
-    $name = substr($url, strlen($prefix));
-    if (!preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/', $name)) {
-        return null;
-    }
-
-    return dirname(__DIR__) . '/uploads/covers/' . $name;
 }
 
 $method = $_SERVER['REQUEST_METHOD'] ?? '';
