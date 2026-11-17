@@ -551,7 +551,7 @@ export default function StoryView() {
               />
             </button>
             <div className="min-w-0">
-              <h1 className="text-xl leading-tight">{story.storyTitle}</h1>
+              <h1 className="break-words [overflow-wrap:anywhere] text-xl leading-tight">{story.storyTitle}</h1>
               <p className="mt-1 text-sm text-muted-foreground">
                 {story.author
                   ? <Link to={`/profile/${encodeURIComponent(story.author)}`} className="hover:text-foreground">{story.author}</Link>
