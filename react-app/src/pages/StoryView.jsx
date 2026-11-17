@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getChapter, getStory, getTableOfContents } from '../lib/storyRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
@@ -10,19 +10,48 @@ import BookmarkButton from '../components/BookmarkButton.jsx'
 import ReportButton from '../components/ReportButton.jsx'
 import { getAnnotations } from '../lib/annotationRepository.js'
 
-function readableBlocks(html) {
-  if (!html) return []
-
-  const document = new DOMParser().parseFromString(html, 'text/html')
-  const nodes = Array.from(document.body.childNodes)
-
-  return nodes.flatMap((node) => {
-    const text = node.textContent?.trim()
-    if (!text) return []
-
+// Retain the original chapter-wide text coordinates used by annotations.
+// HR changes pages, but contributes no text or annotation offset of its own.
+function readablePages(html) {
+  const parsed = new DOMParser().parseFromString(html || '', 'text/html')
+  const pages = [[]]
+  const chapterTexts = []
+  let position = 0
+  for (const node of parsed.body.childNodes) {
+    const raw = node.textContent || ''
+    const text = raw.trim()
+    const leading = raw.length - raw.trimStart().length
     const tag = node.nodeType === Node.ELEMENT_NODE ? node.nodeName.toLowerCase() : 'p'
-    return [{ tag, text }]
-  })
+    const breaks = []
+    let offset = 0
+    const walk = current => {
+      if (current.nodeType === Node.TEXT_NODE) offset += current.data.length
+      else if (current.nodeName === 'HR') breaks.push(offset)
+      else current.childNodes.forEach(walk)
+    }
+    walk(node)
+    let from = 0
+    const append = to => {
+      const start = Math.max(from, leading)
+      const end = Math.min(to, leading + text.length)
+      if (end > start) {
+        pages[pages.length - 1].push({
+          tag, text: raw.slice(start, end), startPosition: position + start - leading,
+        })
+      }
+    }
+    breaks.forEach(at => {
+      append(at)
+      pages.push([])
+      from = at
+    })
+    append(raw.length)
+    if (text) {
+      chapterTexts.push(text)
+      position += text.length + 1
+    }
+  }
+  return { pages, fullText: chapterTexts.join('\n') }
 }
 
 function readAnnotationsHidden(storyId) {
@@ -88,8 +117,7 @@ export default function StoryView() {
   const [ratingSubmitting, setRatingSubmitting] = useState(false)
   const [ratingError, setRatingError] = useState('')
 
-  const currentScrollPercentageRef = useRef(0)
-  const chapterContentRef = useRef(null)
+  const [currentScrollPercentage, setCurrentScrollPercentage] = useState(0)
   const [savedProgress, setSavedProgress] = useState({
     chapterId: null,
     scrollPercentage: null,
@@ -98,6 +126,26 @@ export default function StoryView() {
   const [showBackToTop, setShowBackToTop] = useState(false)
   const [highlightScrollPosition, setHighlightScrollPosition] = useState(false)
   const [scrollAnnouncementText, setScrollAnnouncementText] = useState('')
+  const [lastRestoredChapterId, setLastRestoredChapterId] = useState(null)
+  const [pageSelection, setPageSelection] = useState({ chapterId: null, index: 0 })
+  const reading = useMemo(() => readablePages(
+    chapter?.chapterId === selectedChapterId ? chapter?.chapterBody || '' : ''
+  ), [chapter?.chapterBody, chapter?.chapterId, selectedChapterId])
+  const pageCount = reading.pages.length
+  const pageIndex = pageSelection.chapterId === selectedChapterId
+    ? Math.max(0, Math.min(pageSelection.index, pageCount - 1)) : 0
+  const blocks = reading.pages[pageIndex]
+
+  function showPage(index) {
+    setPageSelection({ chapterId: selectedChapterId, index })
+    setCurrentScrollPercentage(0)
+    setHighlightScrollPosition(false)
+    window.getSelection()?.removeAllRanges()
+    window.requestAnimationFrame(() => {
+      document.getElementById('story-reading-page')?.scrollIntoView({ block: 'start' })
+    })
+  }
+
 
   useEffect(() => {
     if (!coverOpen) return undefined
@@ -122,25 +170,10 @@ export default function StoryView() {
       setContentsStatus('ready')
       setIsFirstStoryLoad(true)
       setSavedProgress({ chapterId: null, scrollPercentage: null })
+      setLastRestoredChapterId(null)
 
       try {
-        const progressPromise = (async () => {
-          try {
-            const query = new URLSearchParams({ storyId: String(storyId) })
-            const response = await fetch(`backend/GetProgress.php?${query}`, {
-              credentials: 'include',
-              cache: 'no-store',
-            })
-            const data = await response.json()
-            return response.ok && data.success && Number(data.storyId) === Number(storyId)
-              ? { chapterId: data.chapterId, scrollPercentage: data.scrollPercentage }
-              : null
-          } catch (error) {
-            console.error('Failed to load reading progress:', error)
-            return null
-          }
-        })()
-        const [result, progress] = await Promise.all([getStory(storyId), progressPromise])
+        const result = await getStory(storyId)
         if (!active) return
 
         if (!result) {
@@ -148,29 +181,49 @@ export default function StoryView() {
           return
         }
 
-        const savedChapter = result.chapters?.find(
-          (item) => Number(item.chapterId) === Number(progress?.chapterId)
-        )
-        setSavedProgress(progress ?? { chapterId: null, scrollPercentage: null })
         setStory(result)
-        setSelectedChapterId(savedChapter?.chapterId ?? result.chapters[0]?.chapterId ?? null)
-        setIsFirstStoryLoad(Boolean(
-          savedChapter
-          && progress?.scrollPercentage !== null
-          && progress?.scrollPercentage !== undefined
-        ))
+        setSelectedChapterId(result.chapters[0]?.chapterId ?? null)
         setStoryStatus('ready')
       } catch {
-        if (active) {
-          setIsFirstStoryLoad(false)
-          setStoryStatus('error')
-        }
+        if (active) setStoryStatus('error')
       }
     }
 
     loadStory()
     return () => { active = false }
   }, [storyId])
+
+  useEffect(() => {
+    let active = true
+
+    async function loadProgress() {
+      try {
+        const response = await fetch('backend/GetProgress.php', { credentials: 'include', cache: 'no-store' })
+        if (!active) return
+
+        const data = await response.json()
+
+        if (data.success && data.storyId === Number(storyId)) {
+          setSavedProgress({
+            chapterId: data.chapterId,
+            scrollPercentage: data.scrollPercentage,
+          })
+        }
+      } catch (error) {
+        console.error('Failed to load reading progress:', error)
+      }
+    }
+
+    loadProgress()
+    return () => { active = false }
+  }, [storyId])
+
+  useEffect(() => {
+    if (isFirstStoryLoad && savedProgress.chapterId && savedProgress.chapterId !== selectedChapterId && story) {
+      setSelectedChapterId(savedProgress.chapterId)
+      setLastRestoredChapterId(savedProgress.chapterId)
+    }
+  }, [savedProgress.chapterId, story, isFirstStoryLoad])
 
   useEffect(() => {
     let active = true
@@ -229,23 +282,24 @@ export default function StoryView() {
 
   // Reset scroll position when chapter changes
   useEffect(() => {
-    currentScrollPercentageRef.current = 0
+    setCurrentScrollPercentage(0)
   }, [selectedChapterId])
 
   useEffect(() => {
-    if (chapter && isFirstStoryLoad && savedProgress.chapterId === selectedChapterId && savedProgress.scrollPercentage !== undefined && savedProgress.scrollPercentage !== null) {
-      let highlightTimer
+    if (chapter?.chapterId === selectedChapterId && chapter && isFirstStoryLoad && savedProgress.chapterId === selectedChapterId && savedProgress.scrollPercentage !== undefined && savedProgress.scrollPercentage !== null) {
+      const overall = Math.max(0, Math.min(100, savedProgress.scrollPercentage || 0))
+      const restoredPage = Math.min(pageCount - 1, Math.floor(overall / 100 * pageCount))
+      const localPercentage = overall === 100 ? 100 : (overall / 100 * pageCount - restoredPage) * 100
+      setPageSelection({ chapterId: selectedChapterId, index: restoredPage })
+      // Use a longer delay to ensure DOM is fully rendered
       const restoreTimer = setTimeout(() => {
-        const chapterContent = chapterContentRef.current
-        if (!chapterContent) return
-        const chapterTop = chapterContent.getBoundingClientRect().top + window.scrollY
-        const scrollHeight = Math.max(0, chapterContent.offsetHeight - window.innerHeight)
-        const clampedPercentage = Math.max(0, Math.min(100, savedProgress.scrollPercentage || 0))
-        const scrollTop = chapterTop + (clampedPercentage / 100) * scrollHeight
+        const scrollHeight = document.documentElement.scrollHeight - window.innerHeight
+        const clampedPercentage = localPercentage
+        const scrollTop = scrollHeight > 0 ? (clampedPercentage / 100) * scrollHeight : 0
         window.scrollTo({ top: scrollTop, behavior: 'smooth' })
         
         setHighlightScrollPosition(true)
-        highlightTimer = setTimeout(() => {
+        const timer = setTimeout(() => {
           setHighlightScrollPosition(false)
         }, 2000)
         
@@ -253,25 +307,23 @@ export default function StoryView() {
           `Scrolled to ${Math.round(clampedPercentage)}% through chapter`
         )
         setTimeout(() => setScrollAnnouncementText(''), 1000)
+        
         setIsFirstStoryLoad(false)
+        return () => clearTimeout(timer)
       }, 300)
-      return () => {
-        clearTimeout(restoreTimer)
-        clearTimeout(highlightTimer)
-      }
+      return () => clearTimeout(restoreTimer)
+    } else if (chapter?.chapterId === selectedChapterId && chapter && isFirstStoryLoad && !savedProgress.chapterId) {
+      setIsFirstStoryLoad(false)
     }
-  }, [chapter, savedProgress.scrollPercentage, isFirstStoryLoad, selectedChapterId, savedProgress.chapterId])
+  }, [chapter, savedProgress.scrollPercentage, isFirstStoryLoad, selectedChapterId, savedProgress.chapterId, pageCount])
 
   useEffect(() => {
     function handleOrientationChange() {
-      if (chapter && savedProgress.scrollPercentage !== undefined && chapterContentRef.current) {
+      if (chapter && savedProgress.scrollPercentage !== undefined) {
         setTimeout(() => {
-          const chapterContent = chapterContentRef.current
-          if (!chapterContent) return
-          const chapterTop = chapterContent.getBoundingClientRect().top + window.scrollY
-          const scrollHeight = Math.max(0, chapterContent.offsetHeight - window.innerHeight)
-          const clampedPercentage = Math.max(0, Math.min(100, savedProgress.scrollPercentage || 0))
-          const scrollTop = chapterTop + (clampedPercentage / 100) * scrollHeight
+          const scrollHeight = document.documentElement.scrollHeight - window.innerHeight
+          const clampedPercentage = currentScrollPercentage
+          const scrollTop = scrollHeight > 0 ? (clampedPercentage / 100) * scrollHeight : 0
           window.scrollTo({ top: scrollTop, behavior: 'smooth' })
         }, 300)
       }
@@ -284,21 +336,15 @@ export default function StoryView() {
       window.removeEventListener('orientationchange', handleOrientationChange)
       window.removeEventListener('resize', handleOrientationChange)
     }
-  }, [chapter, savedProgress.scrollPercentage])
+  }, [chapter, currentScrollPercentage])
 
   useEffect(() => {
     function handleScroll() {
-      const chapterContent = chapterContentRef.current
-      let scrollPercent = 0
-      if (chapterContent) {
-        const chapterTop = chapterContent.getBoundingClientRect().top + window.scrollY
-        const scrollHeight = chapterContent.offsetHeight - window.innerHeight
-        if (scrollHeight > 0) {
-          scrollPercent = Math.max(0, Math.min(100, ((window.scrollY - chapterTop) / scrollHeight) * 100))
-        }
-      }
-      currentScrollPercentageRef.current = scrollPercent
-      setShowBackToTop(window.scrollY > 500)
+      const scrollTop = window.scrollY
+      const scrollHeight = document.documentElement.scrollHeight - window.innerHeight
+      const scrollPercent = scrollHeight > 0 ? (scrollTop / scrollHeight) * 100 : 0
+      setCurrentScrollPercentage(scrollPercent)
+      setShowBackToTop(scrollTop > 500)
     }
 
     window.addEventListener('scroll', handleScroll, { passive: true })
@@ -306,35 +352,25 @@ export default function StoryView() {
   }, [])
 
   useEffect(() => {
-    if (
-      selectedChapterId === null
-      || isFirstStoryLoad
-      || !chapter
-      || Number(story?.storyId) !== Number(storyId)
-      || Number(chapter.chapterId) !== Number(selectedChapterId)
-    ) return undefined
+    const interval = setInterval(() => {
+      if (selectedChapterId !== null && chapter?.chapterId === selectedChapterId && chapterStatus === 'ready' && !isFirstStoryLoad) {
+        const formData = new FormData()
+        formData.append('storyId', storyId)
+        formData.append('chapterId', selectedChapterId)
+        formData.append('scrollPercentage', (((pageIndex + currentScrollPercentage / 100) / pageCount) * 100).toFixed(2))
 
-    const saveProgress = () => {
-      const formData = new FormData()
-      formData.append('storyId', storyId)
-      formData.append('chapterId', selectedChapterId)
-      formData.append('scrollPercentage', String(Math.round(currentScrollPercentageRef.current)))
+        fetch('backend/SaveProgress.php', {
+          method: 'POST',
+          credentials: 'include',
+          body: formData,
+        }).catch((error) => {
+          console.error('Failed to save progress:', error)
+        })
+      }
+    }, 5000)
 
-      return fetch('backend/SaveProgress.php', {
-        method: 'POST',
-        credentials: 'include',
-        body: formData,
-      }).catch((error) => {
-        console.error('Failed to save progress:', error)
-      })
-    }
-    const interval = setInterval(saveProgress, 5000)
-
-    return () => {
-      clearInterval(interval)
-      saveProgress()
-    }
-  }, [storyId, selectedChapterId, isFirstStoryLoad, chapter, story])
+    return () => clearInterval(interval)
+  }, [storyId, selectedChapterId, currentScrollPercentage, pageIndex, pageCount, chapterStatus, isFirstStoryLoad, chapter?.chapterId])
 
   useEffect(() => {
   let active = true
@@ -388,7 +424,6 @@ export default function StoryView() {
     return () => { active = false }
   }, [showContents, contents, storyId])
 
-  const blocks = useMemo(() => readableBlocks(chapter?.chapterBody || ''), [chapter?.chapterBody])
 
   const chapters = story?.chapters ?? []
   const annotationsHidden = annotationVisibility.storyId === storyId
@@ -398,15 +433,27 @@ export default function StoryView() {
     ? annotationCheck
     : { status: 'loading', hasAnnotations: false }
   const chapterIndex = chapters.findIndex((item) => item.chapterId === selectedChapterId)
-  const hasPreviousChapter = chapterIndex > 0
-  const hasNextChapter = chapterIndex >= 0 && chapterIndex < chapters.length - 1
+  const hasPreviousChapter = pageIndex > 0 || chapterIndex > 0
+  const hasNextChapter = pageIndex < pageCount - 1 || (chapterIndex >= 0 && chapterIndex < chapters.length - 1)
 
   function goToPreviousChapter() {
-    if (hasPreviousChapter) setSelectedChapterId(chapters[chapterIndex - 1].chapterId)
+    if (chapterStatus !== 'ready') return
+    if (pageIndex > 0) showPage(pageIndex - 1)
+    else if (chapterIndex > 0) {
+      const id = chapters[chapterIndex - 1].chapterId
+      setPageSelection({ chapterId: id, index: Number.MAX_SAFE_INTEGER })
+      setSelectedChapterId(id)
+    }
   }
 
   function goToNextChapter() {
-    if (hasNextChapter) setSelectedChapterId(chapters[chapterIndex + 1].chapterId)
+    if (chapterStatus !== 'ready') return
+    if (pageIndex < pageCount - 1) showPage(pageIndex + 1)
+    else if (chapterIndex >= 0 && chapterIndex < chapters.length - 1) {
+      const id = chapters[chapterIndex + 1].chapterId
+      setPageSelection({ chapterId: id, index: 0 })
+      setSelectedChapterId(id)
+    }
   }
 
   function toggleAnnotations() {
@@ -511,7 +558,7 @@ export default function StoryView() {
                   : 'Unknown author'}
               </p>
               <div className="mt-2 flex flex-wrap gap-1">{storyGenres(story).map(genre => <span key={genre} className="rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">{genre}</span>)}</div>
-              {story.description?.trim() && <p className="mt-2 text-sm leading-6 text-muted-foreground">{story.description.trim()}</p>}
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">{story.description?.trim() || 'N/A'}</p>
               <p
   className="mt-2 text-sm"
   aria-label={
@@ -748,13 +795,14 @@ export default function StoryView() {
               <p className="mt-2 text-sm text-muted-foreground">Check back when this author publishes a chapter.</p>
             </section>
           ) : (
-            <div ref={chapterContentRef} className={`relative mt-4 rounded-xl border border-border bg-card p-5 sm:p-6 transition-all ${chapters.length > 1 ? 'px-16 sm:px-20' : ''} ${highlightScrollPosition ? 'ring-2 ring-blue-400' : ''}`}>
+            <div id="story-reading-page" className={`relative mt-4 rounded-xl border border-border bg-card p-5 sm:p-6 transition-all ${chapters.length > 1 || pageCount > 1 ? 'px-16 sm:px-20' : ''} ${highlightScrollPosition ? 'ring-2 ring-blue-400' : ''}`}>
             {hasPreviousChapter && (
               <button
                 type="button"
-                aria-label="Previous chapter"
-                title="Previous chapter"
+                aria-label={pageIndex > 0 ? "Previous page" : "Previous chapter"}
+                title={pageIndex > 0 ? "Previous page" : "Previous chapter"}
                 onClick={goToPreviousChapter}
+                disabled={chapterStatus !== 'ready'}
                 className="group absolute inset-y-0 left-0 flex w-12 items-center justify-center rounded-l-xl border-r border-transparent text-muted-foreground hover:border-border hover:bg-muted hover:text-foreground focus-visible:border-border focus-visible:bg-muted focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-14"
               >
                 <span aria-hidden="true" className="text-2xl opacity-50 group-hover:opacity-100 group-focus-visible:opacity-100">‹</span>
@@ -763,24 +811,27 @@ export default function StoryView() {
             {hasNextChapter && (
               <button
                 type="button"
-                aria-label="Next chapter"
-                title="Next chapter"
+                aria-label={pageIndex < pageCount - 1 ? "Next page" : "Next chapter"}
+                title={pageIndex < pageCount - 1 ? "Next page" : "Next chapter"}
                 onClick={goToNextChapter}
+                disabled={chapterStatus !== 'ready'}
                 className="group absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl border-l border-transparent text-muted-foreground hover:border-border hover:bg-muted hover:text-foreground focus-visible:border-border focus-visible:bg-muted focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-14"
               >
                 <span aria-hidden="true" className="text-2xl opacity-50 group-hover:opacity-100 group-focus-visible:opacity-100">›</span>
               </button>
             )}
             <h2 className="text-lg">Chapter {chapters[chapterIndex]?.chapterNum}: {chapters[chapterIndex]?.chapterTitle}</h2>
+            {pageCount > 1 && <p className="mt-1 text-xs text-muted-foreground" aria-live="polite">Page {pageIndex + 1} of {pageCount}</p>}
             {chapterStatus === 'loading' ? (
             <p className="mt-5 text-muted-foreground">Loading chapter…</p>
           ) : chapterStatus === 'error' ? (
             <p className="mt-5" role="alert">Could not load this chapter. Please try again.</p>
           ) : blocks.length === 0 ? (
-            <p className="mt-5 text-muted-foreground">No chapter text available yet.</p>
+            <p className="mt-5 text-muted-foreground">No text on this page.</p>
           ) : (
           <AnnotatedChapter
-            key={selectedChapterId}
+            key={`${selectedChapterId}:${pageIndex}`}
+            chapterText={reading.fullText}
             chapterId={selectedChapterId}
             blocks={blocks}
             fontSize={fontSize}
@@ -793,20 +844,20 @@ export default function StoryView() {
             </div>
           )}
 
-          {chapters.length > 1 && (
+          {(chapters.length > 1 || pageCount > 1) && (
             <div className="mt-5 flex items-center justify-between gap-3">
               <button
                 type="button"
-                disabled={!hasPreviousChapter}
+                disabled={!hasPreviousChapter || chapterStatus !== 'ready'}
                 onClick={goToPreviousChapter}
                 className="rounded-md border border-border px-4 py-2 text-sm font-medium disabled:opacity-40"
               >
                 Previous
               </button>
-              <span className="text-xs text-muted-foreground">{chapterIndex + 1} / {chapters.length}</span>
+              <span className="text-xs text-muted-foreground">Chapter {chapterIndex + 1} / {chapters.length} · Page {pageIndex + 1} / {pageCount}</span>
               <button
                 type="button"
-                disabled={!hasNextChapter}
+                disabled={!hasNextChapter || chapterStatus !== 'ready'}
                 onClick={goToNextChapter}
                 className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40"
               >

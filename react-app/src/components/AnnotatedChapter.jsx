@@ -63,6 +63,7 @@ function normalizeAnnotation(raw, textLength) {
 export default function AnnotatedChapter({
   chapterId,
   blocks,
+  chapterText,
   fontSize,
   lineSpacing,
   label,
@@ -84,11 +85,11 @@ export default function AnnotatedChapter({
     const starts = []
     let position = 0
     blocks.forEach((block) => {
-      starts.push(position)
+      starts.push(block.startPosition ?? position)
       position += block.text.length + 1
     })
-    return { blockStarts: starts, fullText: blocks.map((block) => block.text).join('\n') }
-  }, [blocks])
+    return { blockStarts: starts, fullText: chapterText ?? blocks.map((block) => block.text).join('\n') }
+  }, [blocks, chapterText])
 
   useEffect(() => {
     let alive = true
@@ -278,7 +279,7 @@ export default function AnnotatedChapter({
           const content = renderContent(block, index)
           let element = <p data-block-index={index}>{content}</p>
           if (block.tag === 'h1' || block.tag === 'h2') element = <h3 data-block-index={index}>{content}</h3>
-          if (block.tag === 'blockquote') element = <blockquote data-block-index={index}>{content}</blockquote>
+          if (block.tag === 'blockquote') element = <blockquote className="border-l-4 border-border pl-4 italic" data-block-index={index}>{content}</blockquote>
 
           return (
             <Fragment key={index}>
