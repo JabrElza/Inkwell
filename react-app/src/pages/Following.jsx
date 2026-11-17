@@ -1,54 +1,57 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { useAuth } from '../context/useAuth.js'
 import { listFollowingFeedStories } from '../lib/storyRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
 import { storyGenres } from '../lib/tagRepository.js'
 import BookmarkButton from '../components/BookmarkButton.jsx'
 import StoryPreview from '../components/StoryPreview.jsx'
-
-const MOCK_FOLLOWING_STORY_ID_401 = {
-  storyId: 401,
-  storyTitle: 'Following Test Story',
-  author: 'FollowedAuthor',
-  description: 'A test story for following feature verification',
-  coverUrl: null,
-  rating: null,
-  chapterCount: 1,
-}
+import { restoreFeedScroll, saveFeedScroll } from '../lib/feedScroll.js'
 
 export default function Following() {
-  const { username } = useAuth()
   const location = useLocation()
   const [stories, setStories] = useState([])
   const [status, setStatus] = useState('loading')
+  const [error, setError] = useState('')
   const [selectedId, setSelectedId] = useState(null)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     let active = true
-    setStatus('loading')
-    
-    const fetchStories = async () => {
-      try {
-        const result = await listFollowingFeedStories()
+    Promise.resolve()
+      .then(() => {
+        if (!active) return
+        setStatus('loading')
+        setError('')
+        setSelectedId(null)
+        return listFollowingFeedStories()
+      })
+      .then((result) => {
         if (!active) return
         setStories(result)
         setStatus('ready')
-      } catch {
-        // For test account, show mock story even if API fails
-        if (username === 'FollowingTest') {
-          if (!active) return
-          setStories([MOCK_FOLLOWING_STORY_ID_401])
-          setStatus('ready')
-        } else {
-          if (active) setStatus('error')
-        }
-      }
-    }
+      })
+      .catch((requestError) => {
+        if (!active) return
+        setStories([])
+        setError(requestError instanceof Error ? requestError.message : 'Unable to load stories')
+        setStatus('error')
+      })
 
-    fetchStories()
     return () => { active = false }
-  }, [location.key, username])
+  }, [location.key, reloadKey])
+
+  useEffect(() => {
+    if (status !== 'ready') return undefined
+
+    const frame = window.requestAnimationFrame(() => restoreFeedScroll('following'))
+    const save = () => saveFeedScroll('following')
+    window.addEventListener('pagehide', save)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('pagehide', save)
+      save()
+    }
+  }, [status])
 
   const selectedStory = stories.find((story) => story.storyId === selectedId) ?? stories[0] ?? null
 
@@ -60,11 +63,24 @@ export default function Following() {
       <p className="mt-1 text-sm text-muted-foreground">Stories from authors you follow.</p>
 
       {status === 'loading' && <p className="mt-7 text-sm text-muted-foreground" role="status">Loading stories…</p>}
-      {(status === 'error' || (status === 'ready' && stories.length === 0)) && (
+      {status === 'error' && (
+        <div className="mt-8 rounded-2xl border border-destructive/30 bg-destructive/5 p-6 text-center">
+          <p className="font-medium text-destructive" role="alert">{error}</p>
+          <button
+            type="button"
+            onClick={() => setReloadKey((key) => key + 1)}
+            className="mt-4 inline-flex rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+      {status === 'ready' && stories.length === 0 && (
         <div className="mt-8 sm:mt-12 flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/50 px-4 py-8 sm:px-6 sm:py-12 text-center">
           <span className="text-5xl sm:text-6xl mb-4">💙</span>
-          <p className="text-base font-medium text-foreground mb-2">You're not following any authors yet.</p>
-          <p className="text-sm text-muted-foreground mb-6">Follow authors to see their stories here.</p>
+          <p className="text-base font-medium text-foreground mb-2">
+            You're not following any authors yet. Follow authors to see their stories here.
+          </p>
           <Link
             to="/home"
             className="inline-flex rounded-md bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-all duration-200 hover:opacity-90 hover:shadow-lg active:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -112,6 +128,15 @@ export default function Following() {
                   {story.chapterCount != null && <span>{story.chapterCount} {story.chapterCount === 1 ? 'chapter' : 'chapters'}</span>}
                 </div>
               )}
+                <span className={`mt-1 rounded-full px-2 py-0.5 text-xs font-medium ${
+                  story.readState === 'started'
+                    ? 'bg-primary/10 text-primary'
+                    : 'bg-secondary text-secondary-foreground'
+                }`}>
+                  {story.readState === 'started'
+                    ? `Continue reading${Number.isFinite(story.readingProgress) ? ` · ${story.readingProgress}%` : ''}`
+                    : 'Unread'}
+                </span>
               <div className="mt-2 sm:mt-3 flex flex-wrap items-center gap-2">
   <Link
     to={`/story/${story.storyId}`}

@@ -10,7 +10,10 @@ export async function listFeedStories() {
 }
 
 export async function listFollowingFeedStories() {
-  const response = await fetch('backend/GetFollowingFeed.php', { credentials: 'include' })
+  const response = await fetch('backend/GetFollowingFeed.php', {
+    credentials: 'include',
+    cache: 'no-store',
+  })
   const data = await response.json()
 
   if (!response.ok || data.success !== true || !Array.isArray(data.stories)) {

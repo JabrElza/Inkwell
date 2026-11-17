@@ -5,6 +5,7 @@ import placeholderCover from '../assets/story-cover-placeholder.svg'
 import { storyGenres } from '../lib/tagRepository.js'
 import BookmarkButton from '../components/BookmarkButton.jsx'
 import StoryPreview from '../components/StoryPreview.jsx'
+import { restoreFeedScroll, saveFeedScroll } from '../lib/feedScroll.js'
 
 export default function Home() {
   const location = useLocation()
@@ -14,8 +15,12 @@ export default function Home() {
 
   useEffect(() => {
     let active = true
-    setStatus('loading')
-    listFeedStories()
+    Promise.resolve()
+      .then(() => {
+        if (!active) return
+        setStatus('loading')
+        return listFeedStories()
+      })
       .then((result) => {
         if (!active) return
         setStories(result)
@@ -26,6 +31,19 @@ export default function Home() {
       })
     return () => { active = false }
   }, [location.key])
+
+  useEffect(() => {
+    if (status !== 'ready') return undefined
+
+    const frame = window.requestAnimationFrame(() => restoreFeedScroll('feed'))
+    const save = () => saveFeedScroll('feed')
+    window.addEventListener('pagehide', save)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('pagehide', save)
+      save()
+    }
+  }, [status])
 
   const selectedStory = stories.find((story) => story.storyId === selectedId) ?? stories[0] ?? null
 
