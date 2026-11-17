@@ -31,14 +31,24 @@ try {
 
     $hasDescription = isset($_POST['description']) && is_string($_POST['description']);
     $hasEmail = isset($_POST['email']) && is_string($_POST['email']);
+    $hasPrivacy = array_key_exists('hidden', $_POST) || array_key_exists('isHidden', $_POST);
 
-    if (!$hasDescription && !$hasEmail) {
+    if (!$hasDescription && !$hasEmail && !$hasPrivacy) {
         fail(400, 'Nothing to update');
     }
 
     $email = $hasEmail ? trim($_POST['email']) : null;
     if ($hasEmail && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         fail(400, 'A valid email address is required');
+    }
+
+    $isHidden = null;
+    if ($hasPrivacy) {
+        $privacyValue = $_POST['hidden'] ?? $_POST['isHidden'];
+        if (!is_string($privacyValue) || !in_array($privacyValue, ['0', '1'], true)) {
+            fail(400, 'isHidden must be 0 or 1');
+        }
+        $isHidden = (int)$privacyValue;
     }
 
     $database->beginTransaction();
@@ -71,8 +81,20 @@ try {
         ]);
     }
 
+    if ($hasPrivacy) {
+        $statement = $database->prepare(
+            'INSERT INTO profiles (uuid, isHidden) VALUES (:uuid, :isHidden)
+             ON DUPLICATE KEY UPDATE isHidden = :newIsHidden'
+        );
+        $statement->execute([
+            ':uuid' => $user['uuid'],
+            ':isHidden' => $isHidden,
+            ':newIsHidden' => $isHidden,
+        ]);
+    }
+
     $database->commit();
-    echo json_encode(['success' => true]);
+    echo json_encode(['success' => true] + ($hasPrivacy ? ['hidden' => (bool)$isHidden, 'isHidden' => (bool)$isHidden] : []));
 } catch (Throwable $exception) {
     if (isset($database) && $database->inTransaction()) {
         $database->rollBack();

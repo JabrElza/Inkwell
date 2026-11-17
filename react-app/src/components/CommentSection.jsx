@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getComments, postComment } from '../lib/commentRepository.js'
+import { getComments, postComment, deleteComment } from '../lib/commentRepository.js'
 
 export default function CommentSection({ storyId }) {
   const [comments, setComments] = useState([])
@@ -7,6 +7,8 @@ export default function CommentSection({ storyId }) {
   const [text, setText] = useState('')
   const [postStatus, setPostStatus] = useState('idle')
   const [formError, setFormError] = useState('')
+  const [deletingId, setDeletingId] = useState(null)
+  const [deleteError, setDeleteError] = useState('')
 
   useEffect(() => {
     let active = true
@@ -46,6 +48,20 @@ export default function CommentSection({ storyId }) {
     }
   }
 
+  async function handleDelete(commentId) {
+    if (!window.confirm('Delete this comment permanently?')) return
+    setDeletingId(commentId)
+    setDeleteError('')
+    try {
+      await deleteComment(commentId)
+      setComments((current) => current.filter((comment) => comment.commentId !== commentId))
+    } catch (error) {
+      setDeleteError(error.message || 'Unable to delete comment')
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
   return (
     <section className="mt-8" aria-label="Comments">
       <h2 className="text-lg">Comments</h2>
@@ -71,6 +87,7 @@ export default function CommentSection({ storyId }) {
         </button>
       </div>
 
+      {deleteError && <p className="mt-3 text-sm text-red-600" role="alert">{deleteError}</p>}
       <div className="mt-5 space-y-3">
         {listStatus === 'loading' && <p className="text-sm text-muted-foreground">Loading comments…</p>}
         {listStatus === 'error' && <p className="text-sm text-muted-foreground" role="alert">Comments could not be loaded.</p>}
@@ -79,7 +96,20 @@ export default function CommentSection({ storyId }) {
         )}
         {comments.map((comment) => (
           <article key={comment.commentId} className="rounded-xl border border-border bg-card p-4">
-            <p className="text-sm font-semibold">{comment.username}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold">{comment.username}</p>
+              {comment.canDelete === true && (
+                <button
+                  type="button"
+                  onClick={() => handleDelete(comment.commentId)}
+                  disabled={deletingId !== null}
+                  className="rounded-lg border border-border px-3 py-1 text-sm text-red-600 disabled:opacity-50"
+                  aria-label={`Delete comment by ${comment.username}`}
+                >
+                  {deletingId === comment.commentId ? 'Deleting…' : 'Delete'}
+                </button>
+              )}
+            </div>
             <p className="mt-1 break-words text-sm">{comment.commentText}</p>
           </article>
         ))}

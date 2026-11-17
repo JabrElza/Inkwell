@@ -84,6 +84,7 @@ try {
             'storyId' => $storyId,
             'username' => $user['username'],
             'commentText' => $commentText,
+            'canDelete' => true,
         ],
     ]);
 } catch (Throwable $exception) {

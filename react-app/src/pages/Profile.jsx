@@ -304,6 +304,24 @@ export default function Profile() {
       {isEditing ? (
         <div className="space-y-4">
           <div className="space-y-1">
+            <span className="text-sm font-semibold text-muted-foreground">Profile picture</span>
+            <div className="flex flex-wrap items-center gap-3">
+              <input
+                id="profile-picture"
+                type="file"
+                className="peer sr-only"
+                onChange={(e) => setPictureFile(e.target.files?.[0] ?? null)}
+              />
+              <label
+                htmlFor="profile-picture"
+                className="cursor-pointer rounded-xl border border-border px-4 py-2 text-sm font-semibold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary"
+              >
+                Upload profile picture
+              </label>
+              <span className="text-sm text-muted-foreground">{pictureFile ? pictureFile.name : 'No file chosen'}</span>
+            </div>
+          </div>
+          <div className="space-y-1">
             <label htmlFor="profile-email" className="text-sm font-semibold text-muted-foreground">Email</label>
             <input
               id="profile-email"
@@ -322,24 +340,6 @@ export default function Profile() {
               rows={4}
               className="w-full rounded-xl border border-border p-3 text-sm outline-none"
             />
-          </div>
-          <div className="space-y-1">
-            <span className="text-sm font-semibold text-muted-foreground">Profile picture</span>
-            <div className="flex flex-wrap items-center gap-3">
-              <input
-                id="profile-picture"
-                type="file"
-                className="peer sr-only"
-                onChange={(e) => setPictureFile(e.target.files?.[0] ?? null)}
-              />
-              <label
-                htmlFor="profile-picture"
-                className="cursor-pointer rounded-xl border border-border px-4 py-2 text-sm font-semibold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary"
-              >
-                Upload profile picture
-              </label>
-              <span className="text-sm text-muted-foreground">{pictureFile ? pictureFile.name : 'No file chosen'}</span>
-            </div>
           </div>
           {saveError && <p className="text-sm text-red-600" role="alert">{saveError}</p>}
           <div className="flex gap-2">
