@@ -54,13 +54,19 @@ try {
     );
 
     $statement = $database->prepare(
-        'SELECT c.commentId, c.storyId, u.username, c.commentText, c.createdAt
+        'SELECT c.commentId, c.storyId, u.username, c.commentText, c.createdAt,
+                CASE WHEN c.userUuid = :viewerComment OR s.createdBy = :viewerStory THEN 1 ELSE 0 END AS canDelete
          FROM comments c
          JOIN users u ON u.uuid = c.userUuid
+         JOIN stories s ON s.storyId = c.storyId
          WHERE c.storyId = :storyId
          ORDER BY c.createdAt DESC, c.commentId DESC'
     );
-    $statement->execute([':storyId' => $storyId]);
+    $statement->execute([
+        ':storyId' => $storyId,
+        ':viewerComment' => $user['uuid'],
+        ':viewerStory' => $user['uuid'],
+    ]);
 
     $comments = array_map(
         static fn(array $row): array => [
@@ -69,6 +75,7 @@ try {
             'username' => $row['username'],
             'commentText' => $row['commentText'],
             'createdAt' => $row['createdAt'],
+            'canDelete' => (bool)$row['canDelete'],
         ],
         $statement->fetchAll()
     );
