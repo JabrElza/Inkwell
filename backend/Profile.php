@@ -48,7 +48,7 @@ try {
     }
 
     $statement = $database->prepare(
-        'SELECT users.email, profiles.description
+        'SELECT users.email, profiles.description, COALESCE(profiles.isHidden, 0) AS isHidden
          FROM users
          LEFT JOIN profiles ON profiles.uuid = users.uuid
          WHERE users.uuid = :uuid
@@ -59,6 +59,12 @@ try {
 
     if ($profileDetails === false) {
         sendProfileResponse(['success' => false, 'error' => 'Profile not found'], 404);
+    }
+
+    $isOwner = $profileUser['uuid'] === $user['uuid'];
+    $isHidden = (bool)$profileDetails['isHidden'];
+    if ($isHidden && !$isOwner) {
+        sendProfileResponse(['success' => false, 'error' => 'Profile is private'], 404);
     }
 
     $statement = $database->prepare(
@@ -144,6 +150,8 @@ try {
         'username' => $profileUser['username'],
         'email' => $profileDetails['email'],
         'description' => $profileDetails['description'] ?? '',
+        'hidden' => $isHidden,
+        'isHidden' => $isHidden,
         'stories_authored' => $storiesAuthored,
         'earned_badges' => $earnedBadges,
         'profilePictureUrl' => profilePictureUrl($database, $profileUser['uuid']),
