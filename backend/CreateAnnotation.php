@@ -111,6 +111,7 @@ try {
             'comment' => $comment,
             'username' => $user['username'],
             'createdAt' => $createdAt === false ? null : $createdAt,
+            'canDelete' => true,
         ],
     ]);
 } catch (Throwable $exception) {
