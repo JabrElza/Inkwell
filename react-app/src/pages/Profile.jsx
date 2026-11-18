@@ -31,6 +31,8 @@ export default function Profile() {
   const [saveStatus, setSaveStatus] = useState('idle')
   const [saveError, setSaveError] = useState('')
   const [pictureFile, setPictureFile] = useState(null)
+  const [picturePreviewUrl, setPicturePreviewUrl] = useState('')
+  const [pictureMessage, setPictureMessage] = useState('')
   const [readingList, setReadingList] = useState([])
   const [authoredStories, setAuthoredStories] = useState([])
   const [readingError, setReadingError] = useState('')
@@ -158,6 +160,16 @@ export default function Profile() {
     }
   }, [isOwnProfile, location.key])
 
+  useEffect(() => {
+    if (!pictureFile || !profilePictureTypes.includes(pictureFile.type)) {
+      setPicturePreviewUrl('')
+      return undefined
+    }
+    const url = URL.createObjectURL(pictureFile)
+    setPicturePreviewUrl(url)
+    return () => URL.revokeObjectURL(url)
+  }, [pictureFile])
+
   if (requestedUsername && isOwnProfile) {
     return <Navigate to="/profile" replace />
   }
@@ -170,6 +182,7 @@ export default function Profile() {
     setDescription(profile.description ?? '')
     setEmail(profile.email)
     setPictureFile(null)
+    setPictureMessage('')
     setSaveError('')
     setIsEditing(true)
   }
@@ -236,6 +249,7 @@ export default function Profile() {
         await uploadProfilePicture(pictureFile)
         const refreshed = await getProfile()
         if (refreshed) setProfile(refreshed)
+        setPictureMessage('Profile picture updated.')
       }
       setIsEditing(false)
     } catch (error) {
@@ -301,6 +315,10 @@ export default function Profile() {
         )}
       </div>
 
+      {pictureMessage && !isEditing && (
+        <p role="status" className="text-sm text-green-600">{pictureMessage}</p>
+      )}
+
       {isEditing ? (
         <div className="space-y-4">
           <div className="space-y-1">
@@ -320,6 +338,16 @@ export default function Profile() {
               </label>
               <span className="text-sm text-muted-foreground">{pictureFile ? pictureFile.name : 'No file chosen'}</span>
             </div>
+            {picturePreviewUrl && (
+              <div className="flex items-center gap-3">
+                <img
+                  src={picturePreviewUrl}
+                  alt="Preview of the new profile picture"
+                  className="h-24 w-24 flex-none rounded-full object-cover"
+                />
+                <p className="text-sm text-muted-foreground">Preview. Click Save to upload this picture.</p>
+              </div>
+            )}
           </div>
           <div className="space-y-1">
             <label htmlFor="profile-email" className="text-sm font-semibold text-muted-foreground">Email</label>
