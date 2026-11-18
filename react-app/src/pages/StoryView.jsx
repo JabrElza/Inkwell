@@ -826,6 +826,16 @@ export default function StoryView() {
             )}
             <h2 className="text-lg">Chapter {chapters[chapterIndex]?.chapterNum}: {chapters[chapterIndex]?.chapterTitle}</h2>
             {pageCount > 1 && <p className="mt-1 text-xs text-muted-foreground" aria-live="polite">Page {pageIndex + 1} of {pageCount}</p>}
+            {chapterStatus === 'ready' && chapter?.audioUrl && (
+              <audio
+                key={chapter.chapterId}
+                controls
+                preload="none"
+                src={chapter.audioUrl}
+                aria-label={`Audio version of chapter ${chapters[chapterIndex]?.chapterNum}`}
+                className="mt-3 w-full"
+              />
+            )}
             {chapterStatus === 'loading' ? (
             <p className="mt-5 text-muted-foreground">Loading chapter…</p>
           ) : chapterStatus === 'error' ? (

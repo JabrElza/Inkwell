@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { requiredTagOptions, tagName } from '../lib/tagRepository.js';
 import { removeStoryCover, uploadStoryCover } from '../lib/coverRepository.js';
+import { audioFileTypes, maxAudioBytes, uploadChapterAudio } from '../lib/audioRepository.js';
 
 // Caret offsets use DOM UTF-16 units, with explicit separators for block/BR
 // boundaries. Never compare raw HTML offsets: formatting is not chapter text.
@@ -321,6 +322,7 @@ const chapterFromApi = chapter => ({
   title: chapter.chapterTitle ?? chapter.title ?? '',
   content: chapter.chapterBody ?? chapter.content ?? '',
   status: chapter.status ?? 'draft',
+  audioUrl: chapter.audioUrl ?? null,
   isTemporary: false,
 });
 
@@ -417,6 +419,8 @@ function EditorSession({ initialStoryId }) {
   const [coverChange, setCoverChange] = useState(null);
   const [coverPreviewUrl, setCoverPreviewUrl] = useState(null);
   const [coverError, setCoverError] = useState('');
+  const [audioError, setAudioError] = useState(null);
+  const [audioUploading, setAudioUploading] = useState(false);
   const [chapters, setChapters] = useState([]);
   const [activeChapterId, setActiveChapterId] = useState(null);
   const [dirtyChapterIds, setDirtyChapterIds] = useState(() => new Set());
@@ -445,6 +449,7 @@ function EditorSession({ initialStoryId }) {
   const revisionRef = useRef(0);
   const savedRevisionRef = useRef(0);
   const coverInputRef = useRef(null);
+  const audioInputRef = useRef(null);
 
   useEffect(() => {
     if (!deleteDialogOpen) return undefined;
@@ -718,6 +723,33 @@ function EditorSession({ initialStoryId }) {
     setCoverError('');
     setSaveError('');
     setSaveNotice('');
+  };
+
+  const chooseAudio = async event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !activeChapter || activeChapter.isTemporary) return;
+    const chapterId = activeChapter.id;
+    if (!audioFileTypes.includes(file.type) || !file.name.toLowerCase().endsWith('.mp3')) {
+      setAudioError({ chapterId, message: 'Unsupported file type. Choose an .mp3 file.' });
+      return;
+    }
+    if (file.size > maxAudioBytes) {
+      setAudioError({ chapterId, message: 'Audio file is too large. Choose a file that is 100 MB or smaller.' });
+      return;
+    }
+    setAudioError(null);
+    setAudioUploading(true);
+    try {
+      const audioUrl = await uploadChapterAudio(chapterId, file);
+      if (!mountedRef.current) return;
+      setChapters(previous => previous.map(chapter => chapter.id === chapterId ? { ...chapter, audioUrl } : chapter));
+      setSaveNotice('Audio uploaded');
+    } catch (error) {
+      if (mountedRef.current) setAudioError({ chapterId, message: error.message || 'Unable to upload audio.' });
+    } finally {
+      if (mountedRef.current) setAudioUploading(false);
+    }
   };
 
   const ensureSession = () => {
@@ -1112,6 +1144,7 @@ function EditorSession({ initialStoryId }) {
                 <button key={chapter.id} onClick={() => setActiveChapterId(chapter.id)} className="w-full flex items-center gap-2 px-4 py-2.5 text-left text-xs" style={{ background: chapter.id === activeChapterId ? 'var(--surface-yellow)' : 'transparent', color: 'var(--foreground)', borderBottom: '1px solid var(--border)' }}>
                   <span className="w-4 h-4 rounded flex items-center justify-center text-[10px] font-bold" style={{ background: chapter.id === activeChapterId ? 'var(--primary)' : 'var(--border)', color: chapter.id === activeChapterId ? 'var(--primary-foreground)' : 'var(--muted-foreground)' }}>{chapter.chapterNum}</span>
                   <span className="truncate font-medium">{chapter.title || `Chapter ${chapter.chapterNum}`}</span>
+                  {chapter.audioUrl && <svg role="img" aria-label="Has audio version" className="h-3.5 w-3.5 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /></svg>}
                 </button>
               ))}
             </section>
@@ -1140,6 +1173,27 @@ function EditorSession({ initialStoryId }) {
     <span>{activeChapter?.title?.length ?? 0}/150</span>
   </div>
 </div>
+              {isOwner && activeChapter && (
+                <div className="flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-xs" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}>
+                  <span className="font-semibold">Audio version</span>
+                  {activeChapter.audioUrl && (
+                    <span className="inline-flex items-center gap-1" style={{ color: 'var(--success)' }}>
+                      <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+                        <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+                      </svg>
+                      Audio uploaded
+                    </span>
+                  )}
+                  <input ref={audioInputRef} type="file" accept=".mp3,audio/mpeg" onChange={chooseAudio} className="sr-only" aria-label="Upload audio version" />
+                  <button type="button" onClick={() => audioInputRef.current?.click()} disabled={audioUploading || accessRevoked || activeChapter.isTemporary} className="rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-50" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>
+                    {audioUploading ? 'Uploading…' : activeChapter.audioUrl ? 'Replace audio' : 'Upload audio'}
+                  </button>
+                  {activeChapter.isTemporary && <span style={{ color: 'var(--muted-foreground)' }}>Save this chapter first to add audio.</span>}
+                  <span style={{ color: 'var(--muted-foreground)' }}>MP3 · 100 MB max</span>
+                  {audioError?.chapterId === activeChapterId && <p role="alert" className="w-full" style={{ color: 'var(--danger)' }}>{audioError.message}</p>}
+                </div>
+              )}
               {!showPreview && <div className="flex items-center gap-1 px-3 py-2 rounded-xl flex-wrap" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
                 {TOOLBAR_ACTIONS.map(([label, type, arg]) => <button key={label} onMouseDown={event => { event.preventDefault(); if (type === 'pageBreak') { insertEditorPageBreak(editorRef.current); syncEditorContent(); } else if (type === 'block') toggleBlockFormat(arg); else applyFormat(arg); }} className="px-2.5 py-1 rounded-lg text-xs" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{label}</button>)}
                 {[["Text Color", "color"], ["Highlight", "highlight"], ["Font", "font"]].map(([label, menu]) => (
