@@ -102,6 +102,8 @@ export default function StoryView() {
   const { storyId } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
+  const returnTo = location.state?.returnTo === '/following' ? '/following' : '/home'
+  const returnLabel = returnTo === '/following' ? 'Following' : 'Feed'
   const [story, setStory] = useState(null)
   const [storyStatus, setStoryStatus] = useState('loading')
   const [coverOpen, setCoverOpen] = useState(false)
@@ -527,7 +529,7 @@ export default function StoryView() {
     return (
       <div className="mx-auto w-full max-w-4xl px-5 py-10">
         <h1 className="text-2xl">Story not found</h1>
-        <Link to="/home" className="mt-4 inline-block text-sm font-semibold underline">Back to Feed</Link>
+        <Link to={returnTo} className="mt-4 inline-block text-sm font-semibold underline">Back to {returnLabel}</Link>
       </div>
     )
   }
@@ -548,8 +550,8 @@ export default function StoryView() {
       
       <section className="border-b border-border bg-surface-purple">
         <div className="mx-auto max-w-3xl px-4 py-5">
-          <Link to="/home" className="text-sm font-medium text-muted-foreground hover:text-foreground">
-            ← Feed
+          <Link to={returnTo} className="text-sm font-medium text-muted-foreground hover:text-foreground">
+            ← {returnLabel}
           </Link>
           <div className="mt-4 flex gap-5">
             <button
