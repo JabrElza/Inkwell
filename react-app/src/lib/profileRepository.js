@@ -52,8 +52,8 @@ export async function setFollowing(username, follow) {
   return { loggedOut: false, following: data.following }
 }
 
-export async function updateProfile({ description, email }) {
-  const body = new URLSearchParams({ description, email })
+export async function updateProfile({ description, email, city }) {
+  const body = new URLSearchParams({ description, email, city: city ?? '' })
   const response = await fetch('backend/ChangeProfile.php', {
     method: 'POST',
     credentials: 'include',

@@ -27,6 +27,7 @@ export default function Profile() {
   const [profile, setProfile] = useState(null)
   const [description, setDescription] = useState('')
   const [email, setEmail] = useState('')
+  const [city, setCity] = useState('')
   const [isEditing, setIsEditing] = useState(false)
   const [saveStatus, setSaveStatus] = useState('idle')
   const [saveError, setSaveError] = useState('')
@@ -66,6 +67,7 @@ export default function Profile() {
         setProfile(result)
         setDescription(result.description ?? '')
         setEmail(result.email ?? '')
+        setCity(result.city ?? '')
         const following = isOwnProfile ? false : await getFollowStatus(result.username)
         if (!active) return
         setIsFollowing(following)
@@ -185,6 +187,7 @@ export default function Profile() {
   function startEditing() {
     setDescription(profile.description ?? '')
     setEmail(profile.email)
+    setCity(profile.city ?? '')
     setPictureFile(null)
     setSaveError('')
     setIsEditing(true)
@@ -246,8 +249,8 @@ export default function Profile() {
       if (pictureFile && !profilePictureTypes.includes(pictureFile.type)) {
         throw new Error('The profile picture must be an image file (.png or .jpg).')
       }
-      await updateProfile({ description, email })
-      setProfile((prev) => ({ ...prev, description, email: email.trim() }))
+      await updateProfile({ description, email, city })
+      setProfile((prev) => ({ ...prev, description, email: email.trim(), city: city.trim() }))
       if (pictureFile) {
         await uploadProfilePicture(pictureFile)
         const refreshed = await getProfile()
@@ -357,6 +360,14 @@ export default function Profile() {
               className="w-full rounded-xl border border-border p-3 text-sm outline-none"
             />
           </div>
+          <div className="space-y-1">
+            <label htmlFor="profile-city" className="text-sm font-semibold text-muted-foreground">City</label>
+            <input id="profile-city" type="text" maxLength={100} autoComplete="address-level2"
+              value={city} onChange={(e) => setCity(e.target.value)}
+              placeholder="e.g. Buffalo"
+              className="w-full rounded-xl border border-border p-3 text-sm outline-none" />
+            <p className="text-xs text-muted-foreground">Your city is used to find published stories from local authors.</p>
+          </div>
           {saveError && <p className="text-sm text-red-600" role="alert">{saveError}</p>}
           <div className="flex gap-2">
             <button
@@ -378,6 +389,8 @@ export default function Profile() {
         </div>
       ) : (
         <div className="space-y-2">
+          <h2 className="text-sm font-semibold text-muted-foreground">City</h2>
+          <p className="text-sm">{profile.city || 'No city set.'}</p>
           <h2 className="text-sm font-semibold text-muted-foreground">Description</h2>
           <p className="text-sm">
             {profile.description || (isOwnProfile ? 'No description yet. Click Edit Profile to add one.' : 'No description provided.')}
