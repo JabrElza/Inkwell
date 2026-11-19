@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { getAnnotations, postAnnotation, deleteAnnotation } from '../lib/annotationRepository.js'
+import { getAnnotations, postAnnotation } from '../lib/annotationRepository.js'
 
 const MAX_ANNOTATION_LENGTH = 2000
 
@@ -57,7 +57,6 @@ function normalizeAnnotation(raw, textLength) {
     endPosition: to,
     comment: String(raw.comment ?? ''),
     username: raw.username ? String(raw.username) : '',
-    canDelete: raw.canDelete === true,
   }
 }
 
@@ -81,8 +80,6 @@ export default function AnnotatedChapter({
   const [postStatus, setPostStatus] = useState('idle')
   const [formError, setFormError] = useState('')
   const [active, setActive] = useState(null)
-  const [deletingId, setDeletingId] = useState(null)
-  const [deleteError, setDeleteError] = useState('')
 
   const { blockStarts, fullText } = useMemo(() => {
     const starts = []
@@ -207,25 +204,6 @@ export default function AnnotatedChapter({
     }
   }
 
-  async function handleDelete(annotationId) {
-    if (!window.confirm('Delete this annotation permanently?')) return
-    setDeletingId(annotationId)
-    setDeleteError('')
-    try {
-      await deleteAnnotation(annotationId)
-      setAnnotations((current) => current.filter((item) => item.annotationId !== annotationId))
-      setActive((current) => {
-        if (!current) return null
-        const remaining = current.ids.filter((id) => id !== annotationId)
-        return remaining.length ? { ...current, ids: remaining } : null
-      })
-    } catch (error) {
-      setDeleteError(error.message || 'Unable to delete annotation')
-    } finally {
-      setDeletingId(null)
-    }
-  }
-
   function openAnnotations(covering, blockIndex) {
     if (!window.getSelection()?.isCollapsed) return
 
@@ -298,6 +276,9 @@ export default function AnnotatedChapter({
     <div>
       <article ref={articleRef} className="reader-prose mt-5" style={{ fontSize, lineHeight: lineSpacing }} aria-label={label}>
         {blocks.map((block, index) => {
+          if (block.tag === 'img') {
+            return <img key={index} src={block.src} alt={block.alt || ''} loading="lazy" className="my-4 block h-auto max-w-full" />
+          }
           const content = renderContent(block, index)
           let element = <p data-block-index={index}>{content}</p>
           if (block.tag === 'h1' || block.tag === 'h2') element = <h3 data-block-index={index}>{content}</h3>
@@ -320,23 +301,11 @@ export default function AnnotatedChapter({
               )}
               {active && active.blockIndex === index && activeAnnotations.length > 0 && (
                 <div className="my-3 space-y-3 rounded-xl border border-border bg-card p-4 font-sans" role="region" aria-label="Annotations">
-                  {deleteError && <p className="text-sm text-red-600" role="alert">{deleteError}</p>}
                   {activeAnnotations.map((item) => (
                     <div key={item.annotationId} className="space-y-1">
                       <div className="text-xs text-muted-foreground">On “{previewText(fullText.slice(item.startPosition, item.endPosition))}”</div>
                       {item.username && <div className="break-words text-sm font-semibold">{item.username}</div>}
                       <div className="break-words text-sm">{item.comment}</div>
-                      {item.canDelete && (
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(item.annotationId)}
-                          disabled={deletingId !== null}
-                          className="rounded-lg border border-border px-3 py-1 text-xs text-red-600 disabled:opacity-50"
-                          aria-label={`Delete annotation by ${item.username}`}
-                        >
-                          {deletingId === item.annotationId ? 'Deleting…' : 'Delete'}
-                        </button>
-                      )}
                     </div>
                   ))}
                   <button
