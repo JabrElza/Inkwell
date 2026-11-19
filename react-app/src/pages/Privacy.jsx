@@ -4,7 +4,7 @@ export default function Privacy() {
   return (
     <LegalPage
       title="Privacy Policy"
-      subtitle="Last updated: January 1, 2025"
+      subtitle="Last updated: November 19, 2026"
       heroClassName="bg-surface-purple"
       intro="Inkwell respects your privacy. This Privacy Policy explains what information we collect, how we use it, and the choices you have when you use our website and creative writing platform."
       otherPage={{ to: '/terms', label: 'Terms of Service' }}
@@ -12,11 +12,11 @@ export default function Privacy() {
       <LegalSection title="1. Information We Collect">
         <p>
           <strong className="text-foreground">Account information.</strong>{' '}
-          When you register, we collect your name, email address, username, and password (stored as a cryptographic hash). You may optionally provide a profile bio, profile photo, and genre preferences.
+          When you register, we collect your name, email address, username, and password (stored as a cryptographic hash). You may optionally provide a profile bio, profile photo, city, and genre preferences. Your city may be used to show published stories from authors in the same city.
         </p>
         <p>
           <strong className="text-foreground">Content and activity.</strong>{' '}
-          We collect the stories, chapters, reviews, comments, reading-list entries, messages, and other content you submit. We also record interactions such as stories read, bookmarks, follows, review activity, and progress through chapters so platform features work as expected.
+          We collect the stories, chapters, reviews, comments, reading-list entries, messages, and other content you submit. We also record reading activity, including which stories and genres you read, bookmarks, follows, review activity, and progress through chapters. This information may be used to understand reading interests and personalize story recommendations.
         </p>
         <p>
           <strong className="text-foreground">Technical information.</strong>{' '}

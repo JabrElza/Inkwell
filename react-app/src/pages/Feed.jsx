@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { listFeedStories } from '../lib/storyRepository.js'
+import { listFeedStories, listLocalStories } from '../lib/storyRepository.js'
 import { listFollowingFeedStories } from '../lib/storyRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
 import { storyGenres } from '../lib/tagRepository.js'
@@ -12,6 +12,26 @@ export default function Feed() {
   const [stories, setStories] = useState([])
   const [status, setStatus] = useState('loading')
   const [selectedId, setSelectedId] = useState(null)
+  const [localOpen, setLocalOpen] = useState(false)
+  const [localStatus, setLocalStatus] = useState('idle')
+  const [localStories, setLocalStories] = useState([])
+  const [localCity, setLocalCity] = useState('')
+
+  async function openLocal() {
+    setLocalOpen(true)
+    setLocalStatus('loading')
+    try {
+      const result = await listLocalStories()
+      setLocalStories(result.stories)
+      setLocalCity(result.city)
+      setLocalStatus('ready')
+    } catch (error) {
+      // Until the Local Stories backend is deployed, show a friendly placeholder.
+      // Keep this separate from the 'no city' state so we do not imply a city was saved.
+      setLocalStatus('pending')
+    }
+  }
+
 
   useEffect(() => {
     let active = true
@@ -52,6 +72,10 @@ export default function Feed() {
         >
           Feed
         </button>
+        <button type="button" onClick={openLocal}
+          className="px-4 py-2 font-medium text-muted-foreground hover:text-foreground">
+          Local
+        </button>
         <button
           onClick={() => setTab('following')}
           className={`px-4 py-2 font-medium transition-colors ${
@@ -68,6 +92,38 @@ export default function Feed() {
         {tab === 'feed' ? 'Recommended for You' : 'Stories from authors you follow'}
       </p>
 
+      {localOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setLocalOpen(false) }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="local-stories-title"
+            className="w-full max-w-xl max-h-[85vh] overflow-y-auto rounded-2xl bg-card border border-border p-6 shadow-xl">
+            <div className="flex items-center justify-between gap-4">
+              <h2 id="local-stories-title" className="text-xl font-semibold">Local stories{localCity ? ` in ${localCity}` : ''}</h2>
+              <button type="button" aria-label="Close local stories" onClick={() => setLocalOpen(false)}
+                className="rounded-lg border border-border px-3 py-1.5">Close</button>
+            </div>
+            {localStatus === 'loading' && <p className="mt-5" role="status">Loading local stories…</p>}
+            {localStatus === 'pending' && (
+              <p className="mt-5" role="status">No local stories are available at the moment. Local recommendations will appear here once the feature is connected.</p>
+            )}
+            {localStatus === 'ready' && !localCity.trim() && (
+              <p className="mt-5">Add a city to your <Link className="underline" to="/profile" onClick={() => setLocalOpen(false)}>Profile</Link> to find local stories.</p>
+            )}
+            {localStatus === 'ready' && localCity.trim() && localStories.length === 0 && (
+              <p className="mt-5">No local stories are available in {localCity}.</p>
+            )}
+            {localStatus === 'ready' && localCity.trim() && localStories.length > 0 && (
+              <ul className="mt-5 space-y-3">{localStories.map((story) => (
+                <li key={story.storyId} className="rounded-xl border border-border p-4">
+                  <Link to={`/story/${story.storyId}`} onClick={() => setLocalOpen(false)}
+                    className="font-semibold underline break-words [overflow-wrap:anywhere]">{story.storyTitle}</Link>
+                  <p className="text-sm text-muted-foreground">by {story.author || 'Unknown author'}</p>
+                </li>
+              ))}</ul>
+            )}
+          </section>
+        </div>
+      )}
       {status === 'loading' && <p className="mt-7 text-sm text-muted-foreground" role="status">Loading stories…</p>}
       {status === 'error' && <p className="mt-7 text-sm text-destructive" role="alert">Stories could not be loaded. Please try again later.</p>}
       

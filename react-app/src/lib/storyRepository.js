@@ -86,3 +86,13 @@ export async function getEditorChapters(storyId) {
 
   return data.chapters
 }
+
+// Requires the companion backend LocalStories endpoint (backend task for user story #151).
+export async function listLocalStories() {
+  const response = await fetch('backend/GetLocalStories.php', { credentials: 'include', cache: 'no-store' })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok || data.success !== true || !Array.isArray(data.stories)) {
+    throw new Error(data.error || 'Local stories are unavailable until the backend is deployed.')
+  }
+  return { city: data.city ?? '', stories: data.stories }
+}
