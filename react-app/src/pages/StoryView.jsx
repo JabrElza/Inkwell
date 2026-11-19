@@ -12,6 +12,15 @@ import { getAnnotations } from '../lib/annotationRepository.js'
 
 // Retain the original chapter-wide text coordinates used by annotations.
 // HR changes pages, but contributes no text or annotation offset of its own.
+// Chapter images must use a durable HTTP(S) URL, never executable/data URLs.
+function safeChapterImageUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  try {
+    const url = new URL(value, document.baseURI);
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+  } catch { return null; }
+}
+
 function readablePages(html) {
   const parsed = new DOMParser().parseFromString(html || '', 'text/html')
   const pages = [[]]
@@ -22,11 +31,15 @@ function readablePages(html) {
     const text = raw.trim()
     const leading = raw.length - raw.trimStart().length
     const tag = node.nodeType === Node.ELEMENT_NODE ? node.nodeName.toLowerCase() : 'p'
-    const breaks = []
+    const events = []
     let offset = 0
     const walk = current => {
       if (current.nodeType === Node.TEXT_NODE) offset += current.data.length
-      else if (current.nodeName === 'HR') breaks.push(offset)
+      else if (current.nodeName === 'HR') events.push({ type: 'break', offset })
+      else if (current.nodeName === 'IMG') {
+        const src = safeChapterImageUrl(current.getAttribute('src'))
+        if (src) events.push({ type: 'image', offset, src, alt: current.getAttribute('alt') || '' })
+      }
       else current.childNodes.forEach(walk)
     }
     walk(node)
@@ -40,10 +53,11 @@ function readablePages(html) {
         })
       }
     }
-    breaks.forEach(at => {
-      append(at)
-      pages.push([])
-      from = at
+    events.forEach(event => {
+      append(event.offset)
+      if (event.type === 'break') pages.push([])
+      else pages[pages.length - 1].push({ tag: 'img', text: '', src: event.src, alt: event.alt, startPosition: position + Math.max(0, event.offset - leading) })
+      from = event.offset
     })
     append(raw.length)
     if (text) {
@@ -198,11 +212,7 @@ export default function StoryView() {
 
     async function loadProgress() {
       try {
-        const query = new URLSearchParams({ storyId: String(storyId) })
-        const response = await fetch(`backend/GetProgress.php?${query}`, {
-          credentials: 'include',
-          cache: 'no-store',
-        })
+        const response = await fetch('backend/GetProgress.php', { credentials: 'include', cache: 'no-store' })
         if (!active) return
 
         const data = await response.json()
@@ -555,7 +565,7 @@ export default function StoryView() {
               />
             </button>
             <div className="min-w-0">
-              <h1 className="break-words [overflow-wrap:anywhere] text-xl leading-tight">{story.storyTitle}</h1>
+              <h1 className="text-xl leading-tight">{story.storyTitle}</h1>
               <p className="mt-1 text-sm text-muted-foreground">
                 {story.author
                   ? <Link to={`/profile/${encodeURIComponent(story.author)}`} className="hover:text-foreground">{story.author}</Link>
@@ -826,16 +836,6 @@ export default function StoryView() {
             )}
             <h2 className="text-lg">Chapter {chapters[chapterIndex]?.chapterNum}: {chapters[chapterIndex]?.chapterTitle}</h2>
             {pageCount > 1 && <p className="mt-1 text-xs text-muted-foreground" aria-live="polite">Page {pageIndex + 1} of {pageCount}</p>}
-            {chapterStatus === 'ready' && chapter?.audioUrl && (
-              <audio
-                key={chapter.chapterId}
-                controls
-                preload="none"
-                src={chapter.audioUrl}
-                aria-label={`Audio version of chapter ${chapters[chapterIndex]?.chapterNum}`}
-                className="mt-3 w-full"
-              />
-            )}
             {chapterStatus === 'loading' ? (
             <p className="mt-5 text-muted-foreground">Loading chapter…</p>
           ) : chapterStatus === 'error' ? (

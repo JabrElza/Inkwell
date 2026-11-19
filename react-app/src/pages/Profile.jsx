@@ -31,8 +31,6 @@ export default function Profile() {
   const [saveStatus, setSaveStatus] = useState('idle')
   const [saveError, setSaveError] = useState('')
   const [pictureFile, setPictureFile] = useState(null)
-  const [picturePreviewUrl, setPicturePreviewUrl] = useState('')
-  const [pictureMessage, setPictureMessage] = useState('')
   const [readingList, setReadingList] = useState([])
   const [authoredStories, setAuthoredStories] = useState([])
   const [readingError, setReadingError] = useState('')
@@ -55,10 +53,13 @@ export default function Profile() {
 
     async function loadProfile() {
       setStatus('loading')
+      setProfile(null)
+      setIsEditing(false)
       try {
         const result = await getProfile(isOwnProfile ? undefined : requestedUsername)
         if (!active) return
-        if (result === null) {
+        const hiddenFromViewer = !isOwnProfile && [true, 1, '1', 'true'].includes(result?.hidden)
+        if (result === null || hiddenFromViewer) {
           setStatus('not-found')
           return
         }
@@ -69,8 +70,11 @@ export default function Profile() {
         if (!active) return
         setIsFollowing(following)
         setStatus('ready')
-      } catch {
-        if (active) setStatus('error')
+      } catch (error) {
+        if (!active) return
+        const responseStatus = Number(error?.status ?? error?.statusCode ?? error?.response?.status)
+        // Private and missing profiles share one view. Other failures remain retryable errors.
+        setStatus(responseStatus === 404 || (!isOwnProfile && responseStatus === 403) ? 'not-found' : 'error')
       }
     }
 
@@ -160,29 +164,28 @@ export default function Profile() {
     }
   }, [isOwnProfile, location.key])
 
-  useEffect(() => {
-    if (!pictureFile || !profilePictureTypes.includes(pictureFile.type)) {
-      setPicturePreviewUrl('')
-      return undefined
-    }
-    const url = URL.createObjectURL(pictureFile)
-    setPicturePreviewUrl(url)
-    return () => URL.revokeObjectURL(url)
-  }, [pictureFile])
-
   if (requestedUsername && isOwnProfile) {
     return <Navigate to="/profile" replace />
   }
 
   if (status === 'not-found') {
-    return <Navigate to="/404" replace />
+    return (
+      <section className="mx-auto w-full max-w-3xl px-5 py-16" aria-labelledby="user-not-found-heading">
+        <div className="space-y-4 rounded-2xl border border-border bg-card p-8 text-center">
+          <h1 id="user-not-found-heading" className="text-2xl font-semibold">User Not Found</h1>
+          <p className="text-sm text-muted-foreground">This profile is unavailable.</p>
+          <Link to="/home" className="inline-block rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+            Back to Home
+          </Link>
+        </div>
+      </section>
+    )
   }
 
   function startEditing() {
     setDescription(profile.description ?? '')
     setEmail(profile.email)
     setPictureFile(null)
-    setPictureMessage('')
     setSaveError('')
     setIsEditing(true)
   }
@@ -249,7 +252,6 @@ export default function Profile() {
         await uploadProfilePicture(pictureFile)
         const refreshed = await getProfile()
         if (refreshed) setProfile(refreshed)
-        setPictureMessage('Profile picture updated.')
       }
       setIsEditing(false)
     } catch (error) {
@@ -315,10 +317,6 @@ export default function Profile() {
         )}
       </div>
 
-      {pictureMessage && !isEditing && (
-        <p role="status" className="text-sm text-green-600">{pictureMessage}</p>
-      )}
-
       {isEditing ? (
         <div className="space-y-4">
           <div className="space-y-1">
@@ -338,16 +336,6 @@ export default function Profile() {
               </label>
               <span className="text-sm text-muted-foreground">{pictureFile ? pictureFile.name : 'No file chosen'}</span>
             </div>
-            {picturePreviewUrl && (
-              <div className="flex items-center gap-3">
-                <img
-                  src={picturePreviewUrl}
-                  alt="Preview of the new profile picture"
-                  className="h-24 w-24 flex-none rounded-full object-cover"
-                />
-                <p className="text-sm text-muted-foreground">Preview. Click Save to upload this picture.</p>
-              </div>
-            )}
           </div>
           <div className="space-y-1">
             <label htmlFor="profile-email" className="text-sm font-semibold text-muted-foreground">Email</label>

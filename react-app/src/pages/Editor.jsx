@@ -3,12 +3,22 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { requiredTagOptions, tagName } from '../lib/tagRepository.js';
 import { removeStoryCover, uploadStoryCover } from '../lib/coverRepository.js';
-import { audioFileTypes, maxAudioBytes, uploadChapterAudio } from '../lib/audioRepository.js';
 
 // Caret offsets use DOM UTF-16 units, with explicit separators for block/BR
 // boundaries. Never compare raw HTML offsets: formatting is not chapter text.
 const CARET_BLOCKS = new Set(['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'UL', 'OL', 'BLOCKQUOTE', 'PRE']);
 const DESCRIPTION_LIMIT = 2000;
+
+// Chapter images must use a durable HTTP(S) URL, never executable/data URLs.
+function safeChapterImageUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  try {
+    const url = new URL(value, document.baseURI);
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+  } catch { return null; }
+}
+
+
 
 function editorTextModel(root) {
   const parts = [];
@@ -33,7 +43,10 @@ function editorTextModel(root) {
     const boundaries = [length];
     const children = Array.from(node.childNodes);
     children.forEach((child, index) => {
-      if (child.nodeName === 'BR' || child.nodeName === 'HR') {
+      if (child.nodeName === 'IMG') {
+        positions.set(child, [length]);
+        append('\uFFFC', { node, offset: index }, { node, offset: index + 1 });
+      } else if (child.nodeName === 'BR' || child.nodeName === 'HR') {
         positions.set(child, [length]);
         append('\n', { node, offset: index }, { node, offset: index + 1 });
       } else {
@@ -322,7 +335,6 @@ const chapterFromApi = chapter => ({
   title: chapter.chapterTitle ?? chapter.title ?? '',
   content: chapter.chapterBody ?? chapter.content ?? '',
   status: chapter.status ?? 'draft',
-  audioUrl: chapter.audioUrl ?? null,
   isTemporary: false,
 });
 
@@ -419,8 +431,6 @@ function EditorSession({ initialStoryId }) {
   const [coverChange, setCoverChange] = useState(null);
   const [coverPreviewUrl, setCoverPreviewUrl] = useState(null);
   const [coverError, setCoverError] = useState('');
-  const [audioError, setAudioError] = useState(null);
-  const [audioUploading, setAudioUploading] = useState(false);
   const [chapters, setChapters] = useState([]);
   const [activeChapterId, setActiveChapterId] = useState(null);
   const [dirtyChapterIds, setDirtyChapterIds] = useState(() => new Set());
@@ -433,13 +443,8 @@ function EditorSession({ initialStoryId }) {
   const [tagError, setTagError] = useState('');
   const [tagMenuOpen, setTagMenuOpen] = useState(false);
   const [formatMenu, setFormatMenu] = useState(null);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [deletingStory, setDeletingStory] = useState(false);
-  const [deleteError, setDeleteError] = useState('');
 
   const editorRef = useRef(null);
-  const deleteCancelRef = useRef(null);
-  const deleteDialogRef = useRef(null);
   const displayedEditorRef = useRef(null);
   const displayedChapterRef = useRef(null);
   const composingRef = useRef(false);
@@ -449,51 +454,12 @@ function EditorSession({ initialStoryId }) {
   const revisionRef = useRef(0);
   const savedRevisionRef = useRef(0);
   const coverInputRef = useRef(null);
-  const audioInputRef = useRef(null);
-
-  useEffect(() => {
-    if (!deleteDialogOpen) return undefined;
-    const previousFocus = document.activeElement;
-    deleteCancelRef.current?.focus();
-    return () => {
-      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
-    };
-  }, [deleteDialogOpen]);
-
-  useEffect(() => {
-    if (!deleteDialogOpen) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape' && !deletingStory) setDeleteDialogOpen(false);
-      if (event.key !== 'Tab') return;
-      const buttons = [...(deleteDialogRef.current?.querySelectorAll('button:not(:disabled)') ?? [])];
-      if (buttons.length === 0) return;
-      const first = buttons[0];
-      const last = buttons[buttons.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [deleteDialogOpen, deletingStory]);
-
-  const deleteStory = async () => {
-    if (!storyId || !isOwner || deletingStory) return;
-    setDeletingStory(true);
-    setDeleteError('');
-    try {
-      await request(`backend/DeleteStory.php?storyId=${encodeURIComponent(storyId)}`, { method: 'DELETE' });
-      blockedRef.current = true;
-      navigate('/write', { replace: true, state: { flash: `“${title}” was deleted.`, flashType: 'success' } });
-    } catch (error) {
-      setDeleteError(error instanceof Error ? error.message : 'Unable to delete this story. Please try again.');
-      setDeletingStory(false);
-    }
-  };
+  const chapterImageInputRef = useRef(null);
+  const imageInsertionRef = useRef(null);
+  const imageUploadBusyRef = useRef(false);
+  const [imageUploading, setImageUploading] = useState(false);
+  const [imageError, setImageError] = useState('');
+  const [selectedImage, setSelectedImage] = useState(null);
 
   const activeChapter = useMemo(
     () => chapters.find(chapter => chapter.id === activeChapterId) ?? null,
@@ -725,33 +691,6 @@ function EditorSession({ initialStoryId }) {
     setSaveNotice('');
   };
 
-  const chooseAudio = async event => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file || !activeChapter || activeChapter.isTemporary) return;
-    const chapterId = activeChapter.id;
-    if (!audioFileTypes.includes(file.type) || !file.name.toLowerCase().endsWith('.mp3')) {
-      setAudioError({ chapterId, message: 'Unsupported file type. Choose an .mp3 file.' });
-      return;
-    }
-    if (file.size > maxAudioBytes) {
-      setAudioError({ chapterId, message: 'Audio file is too large. Choose a file that is 100 MB or smaller.' });
-      return;
-    }
-    setAudioError(null);
-    setAudioUploading(true);
-    try {
-      const audioUrl = await uploadChapterAudio(chapterId, file);
-      if (!mountedRef.current) return;
-      setChapters(previous => previous.map(chapter => chapter.id === chapterId ? { ...chapter, audioUrl } : chapter));
-      setSaveNotice('Audio uploaded');
-    } catch (error) {
-      if (mountedRef.current) setAudioError({ chapterId, message: error.message || 'Unable to upload audio.' });
-    } finally {
-      if (mountedRef.current) setAudioUploading(false);
-    }
-  };
-
   const ensureSession = () => {
     if (!mountedRef.current || blockedRef.current) {
       const error = new Error('This editor session is no longer available.');
@@ -814,7 +753,7 @@ function EditorSession({ initialStoryId }) {
         setSaveError('The chapter title is required before publishing.');
         return false;
       }
-      if (!getPlainText(currentChapter.content).trim()) {
+      if (!getPlainText(currentChapter.content).trim() && !new DOMParser().parseFromString(currentChapter.content, 'text/html').querySelector('img')) {
         setSaveError('Chapter content is required before publishing.');
         return false;
       }
@@ -985,6 +924,103 @@ function EditorSession({ initialStoryId }) {
     syncEditorContent();
   };
 
+  // Keep the actual DOM range across the file picker. Never insert into a
+  // different chapter or overwrite typing/live updates received during upload.
+  const beginImageInsertion = () => {
+    const editor = editorRef.current;
+    if (!editor || blockedRef.current || imageUploadBusyRef.current) return;
+    setImageError('');
+    if (!(storyId || createdStoryRef.current)) {
+      setImageError('Save the story before inserting an image.');
+      return;
+    }
+    const selection = window.getSelection();
+    const range = selection?.rangeCount && editor.contains(selection.getRangeAt(0).commonAncestorContainer)
+      ? selection.getRangeAt(0).cloneRange() : document.createRange();
+    if (!editor.contains(range.commonAncestorContainer)) {
+      range.selectNodeContents(editor);
+      range.collapse(false);
+    }
+    // Insert after the selection rather than deleting selected writing.
+    range.collapse(false);
+    imageInsertionRef.current = { editor, range, html: editor.innerHTML, chapterId: activeChapterId };
+    chapterImageInputRef.current?.click();
+  };
+
+  const uploadChapterImage = async event => {
+    const file = event.target.files?.[0];
+    event.target.value = ''; // Selecting the same file again must work after failure.
+    const target = imageInsertionRef.current;
+    if (!file || !target || imageUploadBusyRef.current) return;
+    imageUploadBusyRef.current = true;
+    setImageUploading(true);
+    setImageError('');
+    try {
+      if (!COVER_IMAGE_TYPES.has(file.type)) throw new Error('Unsupported file type. Choose a JPG, PNG, or WebP image.');
+      if (file.size > MAX_COVER_BYTES) throw new Error('Image is too large. Choose a file that is 5 MB or smaller.');
+      if (!(await hasSupportedCoverSignature(file))) throw new Error('This file is not a valid JPG, PNG, or WebP image.');
+      ensureSession();
+      const form = new FormData();
+      form.append('image', file);
+      form.append('storyId', storyId || createdStoryRef.current);
+      if (!String(target.chapterId).startsWith('new-')) form.append('chapterId', target.chapterId);
+      // Do not use request(): its JSON Content-Type breaks multipart uploads.
+      const response = await fetch('backend/UploadChapterImage.php', {
+        method: 'POST', credentials: 'include', body: form,
+        signal: sessionControllerRef.current.signal,
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || data?.success !== true) throw new Error(errorMessage(data, 'Image upload failed.'));
+      const src = safeChapterImageUrl(data.imageUrl);
+      if (!src) throw new Error('Image upload returned an invalid image URL.');
+      ensureSession();
+      if (editorRef.current !== target.editor || !target.editor.isConnected ||
+          target.editor.innerHTML !== target.html || !target.editor.contains(target.range.startContainer)) {
+        throw new Error('The chapter changed during upload. Place the cursor again and retry.');
+      }
+      const image = document.createElement('img');
+      image.src = src;
+      image.alt = file.name.replace(/\.[^.]+$/, '');
+      image.style.cssText = 'display:block;max-width:100%;height:auto;margin:16px 0;';
+      target.range.insertNode(image);
+      // Keep an editable caret location after an image at the end of a chapter.
+      const after = document.createTextNode('');
+      image.after(after);
+      target.range.setStartAfter(image);
+      target.range.collapse(true);
+      target.editor.focus();
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(target.range);
+      setSelectedImage(null);
+      syncEditorContent();
+    } catch (error) {
+      if (mountedRef.current && error.name !== 'AbortError') setImageError(error.message || 'Image upload failed.');
+    } finally {
+      imageUploadBusyRef.current = false;
+      if (mountedRef.current) setImageUploading(false);
+    }
+  };
+
+  const selectChapterImage = event => {
+    const image = event.target.closest('img');
+    setSelectedImage(image && editorRef.current?.contains(image) ? image : null);
+    if (image) {
+      const range = document.createRange();
+      range.selectNode(image);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+  };
+
+  const removeChapterImage = () => {
+    if (blockedRef.current || imageUploadBusyRef.current || !editorRef.current?.contains(selectedImage)) return;
+    selectedImage.remove();
+    setSelectedImage(null);
+    syncEditorContent();
+  };
+
   const manualSave = () => persist({ manual: true });
 
   const setActiveChapterToPublish = async () => {
@@ -1123,13 +1159,6 @@ function EditorSession({ initialStoryId }) {
                 {hasUnsavedCover && <p className="text-xs" style={{ color: 'var(--muted-foreground)' }}>Save the story to keep this cover.</p>}
               </div>
               </fieldset>
-              {isOwner && storyId && !accessRevoked && (
-                <div className="border-t border-border pt-3">
-                  <button type="button" onClick={() => { setDeleteError(''); setDeleteDialogOpen(true); }} className="min-h-11 w-full rounded-lg px-3 text-left text-sm font-medium text-danger hover:bg-danger-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger">
-                    Delete story
-                  </button>
-                </div>
-              )}
             </section>
             {isOwner && storyId && <CollaborationPanel key={storyId} storyId={storyId} />}
 
@@ -1144,7 +1173,6 @@ function EditorSession({ initialStoryId }) {
                 <button key={chapter.id} onClick={() => setActiveChapterId(chapter.id)} className="w-full flex items-center gap-2 px-4 py-2.5 text-left text-xs" style={{ background: chapter.id === activeChapterId ? 'var(--surface-yellow)' : 'transparent', color: 'var(--foreground)', borderBottom: '1px solid var(--border)' }}>
                   <span className="w-4 h-4 rounded flex items-center justify-center text-[10px] font-bold" style={{ background: chapter.id === activeChapterId ? 'var(--primary)' : 'var(--border)', color: chapter.id === activeChapterId ? 'var(--primary-foreground)' : 'var(--muted-foreground)' }}>{chapter.chapterNum}</span>
                   <span className="truncate font-medium">{chapter.title || `Chapter ${chapter.chapterNum}`}</span>
-                  {chapter.audioUrl && <svg role="img" aria-label="Has audio version" className="h-3.5 w-3.5 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /></svg>}
                 </button>
               ))}
             </section>
@@ -1173,28 +1201,10 @@ function EditorSession({ initialStoryId }) {
     <span>{activeChapter?.title?.length ?? 0}/150</span>
   </div>
 </div>
-              {isOwner && activeChapter && (
-                <div className="flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-xs" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}>
-                  <span className="font-semibold">Audio version</span>
-                  {activeChapter.audioUrl && (
-                    <span className="inline-flex items-center gap-1" style={{ color: 'var(--success)' }}>
-                      <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M11 5 6 9H2v6h4l5 4V5Z" />
-                        <path d="M15.5 8.5a5 5 0 0 1 0 7" />
-                      </svg>
-                      Audio uploaded
-                    </span>
-                  )}
-                  <input ref={audioInputRef} type="file" accept=".mp3,audio/mpeg" onChange={chooseAudio} className="sr-only" aria-label="Upload audio version" />
-                  <button type="button" onClick={() => audioInputRef.current?.click()} disabled={audioUploading || accessRevoked || activeChapter.isTemporary} className="rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-50" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>
-                    {audioUploading ? 'Uploading…' : activeChapter.audioUrl ? 'Replace audio' : 'Upload audio'}
-                  </button>
-                  {activeChapter.isTemporary && <span style={{ color: 'var(--muted-foreground)' }}>Save this chapter first to add audio.</span>}
-                  <span style={{ color: 'var(--muted-foreground)' }}>MP3 · 100 MB max</span>
-                  {audioError?.chapterId === activeChapterId && <p role="alert" className="w-full" style={{ color: 'var(--danger)' }}>{audioError.message}</p>}
-                </div>
-              )}
               {!showPreview && <div className="flex items-center gap-1 px-3 py-2 rounded-xl flex-wrap" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
+                <input ref={chapterImageInputRef} type="file" accept="image/png,image/jpeg,image/webp" aria-label="Choose chapter image" className="hidden" onChange={uploadChapterImage} />
+                <button type="button" disabled={accessRevoked || loading || !activeChapter || imageUploading} onMouseDown={event => event.preventDefault()} onClick={beginImageInsertion} className="px-2.5 py-1 rounded-lg text-xs disabled:opacity-50" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{imageUploading ? 'Uploading…' : 'Insert Image'}</button>
+                {selectedImage && editorRef.current?.contains(selectedImage) && <button type="button" disabled={accessRevoked || imageUploading} onMouseDown={event => event.preventDefault()} onClick={removeChapterImage} className="px-2.5 py-1 rounded-lg text-xs disabled:opacity-50" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>Remove Image</button>}
                 {TOOLBAR_ACTIONS.map(([label, type, arg]) => <button key={label} onMouseDown={event => { event.preventDefault(); if (type === 'pageBreak') { insertEditorPageBreak(editorRef.current); syncEditorContent(); } else if (type === 'block') toggleBlockFormat(arg); else applyFormat(arg); }} className="px-2.5 py-1 rounded-lg text-xs" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{label}</button>)}
                 {[["Text Color", "color"], ["Highlight", "highlight"], ["Font", "font"]].map(([label, menu]) => (
                   <div key={menu} className="relative">
@@ -1207,27 +1217,16 @@ function EditorSession({ initialStoryId }) {
                   </div>
                 ))}
               </div>}
-              {showPreview ? <div className="rounded-2xl p-5 min-h-96" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}><h2 className="text-lg font-semibold mb-4" style={{ fontFamily: 'Fraunces, serif' }}>{activeChapter?.title}</h2><div className="text-sm leading-relaxed [&_blockquote]:border-l-4 [&_blockquote]:pl-4 [&_blockquote]:italic [&_hr]:block [&_hr]:border-t-2 [&_hr]:border-dashed [&_hr]:border-gray-400 [&_hr]:my-6" dangerouslySetInnerHTML={{ __html: activeChapter?.content ?? '' }} /></div> :
-                <div key={activeChapterId} contentEditable={!accessRevoked} suppressContentEditableWarning ref={editorRef} onCompositionStart={() => { composingRef.current = true; }} onCompositionEnd={() => { composingRef.current = false; syncEditorContent(); }} onInput={syncEditorContent} className="w-full rounded-2xl p-5 text-sm outline-none min-h-96 [&:empty:before]:content-['Start_writing_your_chapter…'] [&:empty:before]:text-muted-foreground [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-semibold [&_blockquote]:border-l-4 [&_blockquote]:pl-4 [&_blockquote]:italic [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6" style={{ background: 'var(--card)', border: '1.5px solid var(--border)', color: 'var(--foreground)', lineHeight: 1.8, fontFamily: 'Outfit, sans-serif' }} />}
+              {imageError && <p role="alert" className="text-sm" style={{ color: 'var(--danger)' }}>{imageError}</p>}
+              {imageUploading && <p role="status" className="text-xs">Uploading image…</p>}
+              {showPreview ? <div className="rounded-2xl p-5 min-h-96" style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--foreground)' }}><h2 className="text-lg font-semibold mb-4" style={{ fontFamily: 'Fraunces, serif' }}>{activeChapter?.title}</h2><div className="text-sm leading-relaxed [&_img]:block [&_img]:max-w-full [&_img]:h-auto [&_img]:my-4 [&_blockquote]:border-l-4 [&_blockquote]:pl-4 [&_blockquote]:italic [&_hr]:block [&_hr]:border-t-2 [&_hr]:border-dashed [&_hr]:border-gray-400 [&_hr]:my-6" dangerouslySetInnerHTML={{ __html: activeChapter?.content ?? '' }} /></div> :
+                <div key={activeChapterId} contentEditable={!accessRevoked} suppressContentEditableWarning ref={editorRef} onCompositionStart={() => { composingRef.current = true; }} onCompositionEnd={() => { composingRef.current = false; syncEditorContent(); }} onInput={syncEditorContent} onClick={selectChapterImage} className="w-full rounded-2xl p-5 text-sm outline-none min-h-96 [&_img]:block [&_img]:max-w-full [&_img]:h-auto [&_img]:my-4 [&:empty:before]:content-['Start_writing_your_chapter…'] [&:empty:before]:text-muted-foreground [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-semibold [&_blockquote]:border-l-4 [&_blockquote]:pl-4 [&_blockquote]:italic [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6" style={{ background: 'var(--card)', border: '1.5px solid var(--border)', color: 'var(--foreground)', lineHeight: 1.8, fontFamily: 'Outfit, sans-serif' }} />}
               <div className="flex justify-between text-xs" style={{ color: 'var(--muted-foreground)' }}><span>{wordCount} words</span><span>{getPlainText(activeChapter?.content).length} characters</span></div>
             </>}
           </main>
 
         </div>
       </div>
-      {deleteDialogOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 py-4">
-          <div ref={deleteDialogRef} role="dialog" aria-modal="true" aria-labelledby="delete-story-title" aria-describedby="delete-story-description" aria-busy={deletingStory} className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-lg sm:p-6">
-            <h2 id="delete-story-title" className="text-xl font-semibold" style={{ fontFamily: 'Fraunces, serif' }}>Delete story?</h2>
-            <p id="delete-story-description" className="mt-2 break-words text-sm text-muted-foreground">Delete “{title}” and its chapters? This cannot be undone.</p>
-            {deleteError && <p role="alert" className="mt-3 text-sm text-danger">{deleteError}</p>}
-            <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-end">
-              <button ref={deleteCancelRef} type="button" disabled={deletingStory} onClick={() => setDeleteDialogOpen(false)} className="min-h-11 w-full rounded-lg border border-border px-4 text-sm font-semibold hover:bg-muted disabled:opacity-60 sm:w-auto">Cancel</button>
-              <button type="button" disabled={deletingStory} onClick={deleteStory} className="min-h-11 w-full rounded-lg bg-danger px-4 text-sm font-semibold text-background hover:opacity-90 disabled:opacity-60 sm:w-auto">{deletingStory ? 'Deleting…' : 'Delete story'}</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
