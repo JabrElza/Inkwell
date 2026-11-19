@@ -36,17 +36,6 @@ try {
     }
     $userUuid = (string)$user['uuid'];
 
-    $database->exec(
-        'CREATE TABLE IF NOT EXISTS StoryProgress (
-            uuid CHAR(36) NOT NULL,
-            storyId INT NOT NULL,
-            chapterId INT NULL,
-            scrollPercentage TINYINT UNSIGNED NULL,
-            PRIMARY KEY (uuid, storyId),
-            INDEX story_progress_story_idx (storyId)
-        ) ENGINE=InnoDB'
-    );
-
     // Get the list of authors this user follows
     $followStatement = $database->prepare(
         'SELECT followerOf FROM follows WHERE uuid = :uuid'
@@ -93,8 +82,6 @@ try {
         "SELECT stories.storyId, stories.storyTitle, stories.description,
                 stories.genre, stories.coverUrl, stories.createdBy,
                 users.username AS author,
-                StoryProgress.chapterId AS progressChapterId,
-                StoryProgress.scrollPercentage AS progressPercentage,
                 (SELECT AVG(storyRatings.rating)
                  FROM storyRatings
                  WHERE storyRatings.storyId = stories.storyId) AS rating,
@@ -104,15 +91,12 @@ try {
                    AND chapters.status = 'published') AS chapterCount
          FROM stories
          INNER JOIN users ON users.uuid = stories.createdBy
-         LEFT JOIN StoryProgress
-           ON StoryProgress.uuid = :userUuid
-          AND StoryProgress.storyId = stories.storyId
          WHERE stories.status = 'published'
            AND stories.createdBy IN ($placeholders)
          ORDER BY stories.storyId DESC"
     );
 
-    $parameters = [':userUuid' => $userUuid];
+    $parameters = [];
     foreach ($followedAuthors as $index => $followedAuthor) {
         $parameters[':followed' . $index] = $followedAuthor;
     }
@@ -132,15 +116,12 @@ try {
         }
     }
 
-    // Unread stories appear first; author priority and story age break ties.
+    // Author priority and story age determine feed order.
     usort($rows, static function (array $a, array $b) use ($authorScores): int {
-        $startedA = $a['progressChapterId'] !== null;
-        $startedB = $b['progressChapterId'] !== null;
         $scoreA = $authorScores[$a['createdBy']] ?? 0;
         $scoreB = $authorScores[$b['createdBy']] ?? 0;
 
-        return ($startedA <=> $startedB)
-            ?: ($scoreB <=> $scoreA)
+        return ($scoreB <=> $scoreA)
             ?: ((int)$b['storyId'] <=> (int)$a['storyId']);
     });
 
@@ -165,12 +146,6 @@ try {
                 ? null
                 : round((float)$story['rating'], 1),
             'chapterCount' => (int)$story['chapterCount'],
-            'readState' => $story['progressChapterId'] !== null
-                ? 'started'
-                : 'unread',
-            'readingProgress' => $story['progressChapterId'] !== null
-                ? (int)$story['progressPercentage']
-                : null,
         ],
         $rows
     );

@@ -109,7 +109,7 @@ final class FollowingStoriesTestRunner extends TestRunner
         )->execute([':storyId' => $storyId, ':username' => $username]);
     }
 
-    public function expectFollowingOrder(array $expectedIds, array $expectedStates): void
+    public function expectFollowingOrder(array $expectedIds): void
     {
         $response = json_decode(
             $this->client->request('GET', $this->backend . 'GetFollowingFeed.php'),
@@ -119,12 +119,7 @@ final class FollowingStoriesTestRunner extends TestRunner
         $actualIds = is_array($stories)
             ? array_map(static fn(array $story): int => (int)$story['storyId'], $stories)
             : null;
-        $actualStates = is_array($stories)
-            ? array_map(static fn(array $story): string => (string)$story['readState'], $stories)
-            : null;
-
         $this->check('GET GetFollowingFeed.php story order', $expectedIds, $actualIds);
-        $this->check('GET GetFollowingFeed.php read states', $expectedStates, $actualStates);
     }
 
     public function publishStory(int $storyId): void
@@ -161,9 +156,7 @@ final class FollowingStoriesTestRunner extends TestRunner
     public function expectRichStory(
         int $storyId,
         string $title,
-        string $author,
-        string $state,
-        ?int $percentage
+        string $author
     ): void {
         $response = json_decode(
             $this->client->request('GET', $this->backend . 'GetFollowingFeed.php'),
@@ -180,8 +173,8 @@ final class FollowingStoriesTestRunner extends TestRunner
             'storyId' => $story['storyId'] ?? null,
             'storyTitle' => $story['storyTitle'] ?? null,
             'author' => $story['author'] ?? null,
-            'readState' => $story['readState'] ?? null,
-            'readingProgress' => $story['readingProgress'] ?? null,
+            'hasReadState' => array_key_exists('readState', $story),
+            'hasReadingProgress' => array_key_exists('readingProgress', $story),
             'hasSensitiveOwnerId' => array_key_exists('createdBy', $story),
         ] : null;
 
@@ -191,8 +184,8 @@ final class FollowingStoriesTestRunner extends TestRunner
                 'storyId' => $storyId,
                 'storyTitle' => $title,
                 'author' => $author,
-                'readState' => $state,
-                'readingProgress' => $percentage,
+                'hasReadState' => false,
+                'hasReadingProgress' => false,
                 'hasSensitiveOwnerId' => false,
             ],
             $actual
@@ -286,7 +279,7 @@ $results[] = runTest(
 );
 
 $results[] = runTest(
-    'Test 3: Unread stories sort before read or started stories',
+    'Test 3: Reading progress does not reorder stories',
     static function (FollowingStoriesTestRunner $test): void {
         $test->initialize();
         $b1 = $test->storyId('B', 'B1');
@@ -294,16 +287,10 @@ $results[] = runTest(
         $d1 = $test->storyId('D', 'D1');
 
         $test->login('a@a.a', 'papasoso');
-        $test->expectFollowingOrder(
-            [$d1, $b2, $b1],
-            ['unread', 'unread', 'unread']
-        );
+        $test->expectFollowingOrder([$d1, $b2, $b1]);
 
         $test->saveProgress($d1, $test->firstChapterId($d1), 25);
-        $test->expectFollowingOrder(
-            [$b2, $b1, $d1],
-            ['unread', 'unread', 'started']
-        );
+        $test->expectFollowingOrder([$d1, $b2, $b1]);
     },
     new FollowingStoriesTestRunner($client, $backend, $testing),
     $client
@@ -324,19 +311,19 @@ $results[] = runTest(
             'chapterId' => $chapterId,
             'scrollPercentage' => 0,
         ]);
-        $test->expectRichStory($b1, 'B1', 'B', 'started', 0);
+        $test->expectRichStory($b1, 'B1', 'B');
 
         $test->saveProgress($b1, $chapterId, 1);
-        $test->expectRichStory($b1, 'B1', 'B', 'started', 1);
+        $test->expectRichStory($b1, 'B1', 'B');
 
         $test->logout();
         $test->seedProgress('A', $b1, $chapterId, 80);
         $test->seedProgress('B', $b1, $chapterId, 20);
         $test->login('a@a.a', 'papasoso');
-        $test->expectRichStory($b1, 'B1', 'B', 'started', 80);
+        $test->expectRichStory($b1, 'B1', 'B');
 
         $test->seedProgress('B', $b1, $chapterId, 100);
-        $test->expectRichStory($b1, 'B1', 'B', 'started', 80);
+        $test->expectRichStory($b1, 'B1', 'B');
     },
     new FollowingStoriesTestRunner($client, $backend, $testing),
     $client
@@ -361,13 +348,14 @@ $results[] = runTest(
         $test->check('GET GetFollowingFeed.php excludes unpublished story', false, in_array($d2, $ids, true));
         $test->check('GET GetFollowingFeed.php excludes unfollowed author', false, in_array($unfollowed, $ids, true));
         $test->check(
-            'GET GetFollowingFeed.php returns valid read-state values',
+            'GET GetFollowingFeed.php omits read-state fields',
             true,
             is_array($stories)
                 && array_reduce(
                     $stories,
                     static fn(bool $valid, array $story): bool => $valid
-                        && in_array($story['readState'] ?? null, ['unread', 'started'], true),
+                        && !array_key_exists('readState', $story)
+                        && !array_key_exists('readingProgress', $story),
                     true
                 )
         );

@@ -5,24 +5,25 @@ import placeholderCover from '../assets/story-cover-placeholder.svg'
 import { storyGenres } from '../lib/tagRepository.js'
 import BookmarkButton from '../components/BookmarkButton.jsx'
 import StoryPreview from '../components/StoryPreview.jsx'
-import { restoreFeedScroll, saveFeedScroll } from '../lib/feedScroll.js'
+import { useFeedScrollRestoration } from '../lib/feedScroll.js'
 
 export default function Home() {
   const location = useLocation()
   const [stories, setStories] = useState([])
   const [status, setStatus] = useState('loading')
   const [selectedId, setSelectedId] = useState(null)
+  const saveScrollForStory = useFeedScrollRestoration('home', status === 'ready', location.key)
 
   useEffect(() => {
     let active = true
     Promise.resolve()
       .then(() => {
-        if (!active) return
+        if (!active) return null
         setStatus('loading')
         return listFeedStories()
       })
       .then((result) => {
-        if (!active) return
+        if (!active || result === null) return
         setStories(result)
         setStatus('ready')
       })
@@ -31,19 +32,6 @@ export default function Home() {
       })
     return () => { active = false }
   }, [location.key])
-
-  useEffect(() => {
-    if (status !== 'ready') return undefined
-
-    const frame = window.requestAnimationFrame(() => restoreFeedScroll('feed'))
-    const save = () => saveFeedScroll('feed')
-    window.addEventListener('pagehide', save)
-    return () => {
-      window.cancelAnimationFrame(frame)
-      window.removeEventListener('pagehide', save)
-      save()
-    }
-  }, [status])
 
   const selectedStory = stories.find((story) => story.storyId === selectedId) ?? stories[0] ?? null
 
@@ -62,6 +50,7 @@ export default function Home() {
         {stories.map((story) => (
           <article
             key={story.storyId}
+            data-feed-story-id={story.storyId}
             onMouseEnter={() => setSelectedId(story.storyId)}
             onFocus={() => setSelectedId(story.storyId)}
             onClick={() => setSelectedId(story.storyId)}
@@ -69,6 +58,8 @@ export default function Home() {
           >
             <Link
               to={`/story/${story.storyId}`}
+              state={{ returnTo: '/home', feedKey: 'home' }}
+              onClick={() => saveScrollForStory(story.storyId)}
               aria-label={`Read ${story.storyTitle}`}
               className="flex-none rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
@@ -97,6 +88,8 @@ export default function Home() {
               <div className="mt-3 flex flex-wrap items-center gap-2">
   <Link
     to={`/story/${story.storyId}`}
+    state={{ returnTo: '/home', feedKey: 'home' }}
+    onClick={() => saveScrollForStory(story.storyId)}
     className="inline-flex rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
   >
     Read
