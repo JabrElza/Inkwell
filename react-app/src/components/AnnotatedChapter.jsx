@@ -9,6 +9,8 @@ const ANNOTATED_STYLE = {
   cursor: 'pointer',
 }
 const PENDING_STYLE = { backgroundColor: 'rgba(99, 102, 241, 0.3)' }
+const SEARCH_STYLE = { backgroundColor: 'rgba(45, 212, 191, 0.38)' }
+const ACTIVE_SEARCH_STYLE = { backgroundColor: 'rgba(251, 146, 60, 0.6)', outline: '2px solid rgba(194, 65, 12, 0.9)' }
 
 function previewText(text) {
   return text.length > 80 ? `${text.slice(0, 77)}…` : text
@@ -70,6 +72,8 @@ export default function AnnotatedChapter({
   label,
   showAnnotations = true,
   onAnnotationCreated,
+  searchMatches = [],
+  activeSearchMatchIndex = -1,
 }) {
   const articleRef = useRef(null)
 
@@ -244,7 +248,8 @@ export default function AnnotatedChapter({
       ? annotations.filter((item) => item.endPosition > blockStart && item.startPosition < blockEnd)
       : []
     const pendingRange = composing && composing.end > blockStart && composing.start < blockEnd ? composing : null
-    if (marks.length === 0 && !pendingRange) return block.text
+    const searchRanges = searchMatches.filter((item) => item.endPosition > blockStart && item.startPosition < blockEnd)
+    if (marks.length === 0 && !pendingRange && searchRanges.length === 0) return block.text
 
     const cuts = new Set([blockStart, blockEnd])
     marks.forEach((item) => {
@@ -255,6 +260,10 @@ export default function AnnotatedChapter({
       cuts.add(Math.max(pendingRange.start, blockStart))
       cuts.add(Math.min(pendingRange.end, blockEnd))
     }
+    searchRanges.forEach((item) => {
+      cuts.add(Math.max(item.startPosition, blockStart))
+      cuts.add(Math.min(item.endPosition, blockEnd))
+    })
     const points = Array.from(cuts).sort((a, b) => a - b)
 
     return points.slice(0, -1).map((from, position) => {
@@ -262,6 +271,9 @@ export default function AnnotatedChapter({
       const piece = block.text.slice(from - blockStart, to - blockStart)
       const covering = marks.filter((item) => item.startPosition <= from && item.endPosition >= to)
       const isPending = pendingRange && pendingRange.start <= from && pendingRange.end >= to
+      const searchMatch = searchRanges.find((item) => item.startPosition <= from && item.endPosition >= to)
+      const isActiveSearch = searchMatch?.index === activeSearchMatchIndex
+      const searchStyle = isActiveSearch ? ACTIVE_SEARCH_STYLE : SEARCH_STYLE
 
       if (covering.length > 0) {
         return (
@@ -270,7 +282,8 @@ export default function AnnotatedChapter({
             role="button"
             tabIndex={0}
             title="View annotation"
-            style={ANNOTATED_STYLE}
+            style={searchMatch ? { ...ANNOTATED_STYLE, ...searchStyle } : ANNOTATED_STYLE}
+            data-search-active={isActiveSearch ? 'true' : undefined}
             onClick={() => openAnnotations(covering, index)}
             onKeyDown={(event) => {
               if (event.key === 'Enter' || event.key === ' ') {
@@ -284,6 +297,7 @@ export default function AnnotatedChapter({
         )
       }
       if (isPending) return <mark key={from} style={PENDING_STYLE}>{piece}</mark>
+      if (searchMatch) return <mark key={from} style={searchStyle} tabIndex={isActiveSearch ? -1 : undefined} data-search-active={isActiveSearch ? 'true' : undefined}>{piece}</mark>
       return piece
     })
   }
