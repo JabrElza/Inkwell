@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getChapter, getStory, getTableOfContents } from '../lib/storyRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
@@ -9,6 +9,7 @@ import { getStoryRating, submitStoryRating } from '../lib/ratingRepository.js'
 import BookmarkButton from '../components/BookmarkButton.jsx'
 import ReportButton from '../components/ReportButton.jsx'
 import { getAnnotations } from '../lib/annotationRepository.js'
+import { searchInStory } from '../lib/storySearchRepository.js'
 
 // Retain the original chapter-wide text coordinates used by annotations.
 // HR changes pages, but contributes no text or annotation offset of its own.
@@ -144,6 +145,13 @@ export default function StoryView() {
   const [scrollAnnouncementText, setScrollAnnouncementText] = useState('')
   const [lastRestoredChapterId, setLastRestoredChapterId] = useState(null)
   const [pageSelection, setPageSelection] = useState({ chapterId: null, index: 0 })
+  const [showStorySearch, setShowStorySearch] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchStatus, setSearchStatus] = useState('idle')
+  const [searchError, setSearchError] = useState('')
+  const [searchMatches, setSearchMatches] = useState([])
+  const [activeSearchIndex, setActiveSearchIndex] = useState(-1)
+  const searchRequestRef = useRef(0)
   const reading = useMemo(() => readablePages(
     chapter?.chapterId === selectedChapterId ? chapter?.chapterBody || '' : ''
   ), [chapter?.chapterBody, chapter?.chapterId, selectedChapterId])
@@ -151,6 +159,86 @@ export default function StoryView() {
   const pageIndex = pageSelection.chapterId === selectedChapterId
     ? Math.max(0, Math.min(pageSelection.index, pageCount - 1)) : 0
   const blocks = reading.pages[pageIndex]
+
+  function clearSearch() {
+    searchRequestRef.current += 1
+    setSearchQuery('')
+    setSearchStatus('idle')
+    setSearchError('')
+    setSearchMatches([])
+    setActiveSearchIndex(-1)
+  }
+
+  function toggleStorySearch() {
+    if (showStorySearch) {
+      clearSearch()
+      setShowStorySearch(false)
+    } else {
+      setShowStorySearch(true)
+      window.requestAnimationFrame(() => document.getElementById('story-search')?.focus())
+    }
+  }
+
+  useEffect(() => {
+    const query = searchQuery.trim()
+    const request = ++searchRequestRef.current
+    setSearchMatches([])
+    setActiveSearchIndex(-1)
+    setSearchError('')
+    if (!query) {
+      setSearchStatus('idle')
+      return undefined
+    }
+    if (query.length >= 1000) {
+      setSearchStatus('error')
+      setSearchError('Enter a search term smaller than 1000 characters')
+      return undefined
+    }
+    setSearchStatus('loading')
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await searchInStory(storyId, query)
+        if (request !== searchRequestRef.current) return
+        setSearchMatches(result.matches)
+        setActiveSearchIndex(result.matches.length ? 0 : -1)
+        setSearchStatus('ready')
+        if (result.matches.length) setSelectedChapterId(result.matches[0].chapterId)
+      } catch (error) {
+        if (request !== searchRequestRef.current) return
+        setSearchStatus('error')
+        setSearchError(error.message || 'Unable to search this story')
+      }
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [searchQuery, storyId])
+
+  function activateSearchMatch(index) {
+    setActiveSearchIndex(index)
+    setSelectedChapterId(searchMatches[index].chapterId)
+  }
+
+  useEffect(() => {
+    const match = searchMatches[activeSearchIndex]
+    if (!match || !story?.chapters?.some((item) => item.chapterId === match.chapterId)) return
+    if (selectedChapterId !== match.chapterId) return
+    if (chapterStatus !== 'ready' || chapter?.chapterId !== match.chapterId) return
+    const targetPage = reading.pages.findIndex((page) => page.some((block) =>
+      match.startPosition < block.startPosition + block.text.length && match.endPosition > block.startPosition
+    ))
+    if (targetPage < 0) return
+    if (pageIndex !== targetPage) {
+      const frame = window.requestAnimationFrame(() => {
+        setPageSelection({ chapterId: match.chapterId, index: targetPage })
+      })
+      return () => window.cancelAnimationFrame(frame)
+    }
+    const frame = window.requestAnimationFrame(() => {
+      const mark = document.querySelector('#story-reading-page [data-search-active="true"]')
+      mark?.focus({ preventScroll: true })
+      mark?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [activeSearchIndex, searchMatches, story, selectedChapterId, chapterStatus, chapter, reading, pageIndex])
 
   function showPage(index) {
     setPageSelection({ chapterId: selectedChapterId, index })
@@ -176,6 +264,8 @@ export default function StoryView() {
     let active = true
 
     async function loadStory() {
+      clearSearch()
+      setShowStorySearch(false)
       setStoryStatus('loading')
       setCoverOpen(false)
       setStory(null)
@@ -449,6 +539,9 @@ export default function StoryView() {
     ? annotationCheck
     : { status: 'loading', hasAnnotations: false }
   const chapterIndex = chapters.findIndex((item) => item.chapterId === selectedChapterId)
+  const visibleSearchMatches = searchMatches
+    .map((match, index) => ({ ...match, index }))
+    .filter((match) => match.chapterId === selectedChapterId)
   const hasPreviousChapter = pageIndex > 0 || chapterIndex > 0
   const hasNextChapter = pageIndex < pageCount - 1 || (chapterIndex >= 0 && chapterIndex < chapters.length - 1)
 
@@ -759,15 +852,76 @@ export default function StoryView() {
             <span className="text-xs text-muted-foreground">
               {chapterIndex >= 0 ? `Ch. ${chapters[chapterIndex].chapterNum}: ${chapters[chapterIndex].chapterTitle || `Chapter ${chapters[chapterIndex].chapterNum}`}` : 'No chapter selected'}
             </span>
-            <button
-              type="button"
-              aria-expanded={showReadingSettings}
-              onClick={() => setShowReadingSettings((current) => !current)}
-              className="justify-self-end rounded-md border border-border bg-surface-yellow px-3 py-2 text-xs font-medium hover:bg-muted"
-            >
-              Reading
-            </button>
+            <div className="flex justify-self-end gap-2">
+              {chapters.length > 0 && (
+                <button
+                  type="button"
+                  aria-label={showStorySearch ? 'Close story search' : 'Search this story'}
+                  aria-expanded={showStorySearch}
+                  aria-controls="story-search-panel"
+                  onClick={toggleStorySearch}
+                  className="flex min-h-9 min-w-9 items-center justify-center rounded-md border border-border bg-surface-yellow text-foreground hover:bg-muted"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+                    <circle cx="10.8" cy="10.8" r="6.8" />
+                    <path d="m16 16 4.5 4.5" />
+                  </svg>
+                </button>
+              )}
+              <button
+                type="button"
+                aria-expanded={showReadingSettings}
+                onClick={() => setShowReadingSettings((current) => !current)}
+                className="rounded-md border border-border bg-surface-yellow px-3 py-2 text-xs font-medium hover:bg-muted"
+              >
+                Reading
+              </button>
+            </div>
           </div>
+
+          {chapters.length > 0 && showStorySearch && (
+            <div id="story-search-panel" className="mt-4">
+              <div role="search" aria-label="Search this story">
+                <label htmlFor="story-search" className="mb-1 block text-sm font-medium">Search this story</label>
+                <div className="flex gap-2">
+                  <input
+                    id="story-search"
+                    type="search"
+                    value={searchQuery}
+                    onChange={(event) => {
+                      searchRequestRef.current += 1
+                      setSearchQuery(event.target.value)
+                      setSearchMatches([])
+                      setActiveSearchIndex(-1)
+                      setSearchStatus('idle')
+                      setSearchError('')
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') clearSearch()
+                    }}
+                    placeholder="Find a word or phrase"
+                    className="min-w-0 w-full flex-1 rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  />
+                  {searchQuery && (
+                    <button type="button" onClick={clearSearch} className="min-h-10 rounded-md border border-border px-3 py-2 text-sm hover:bg-muted" aria-label="Clear story search">
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="mt-2 flex min-h-10 items-center justify-between gap-2 text-sm" aria-live="polite">
+                <span className={`min-w-0 ${searchStatus === 'error' ? 'text-red-700' : 'text-muted-foreground'}`} role={searchStatus === 'error' ? 'alert' : undefined}>
+                  {searchStatus === 'loading' && 'Searching…'}
+                  {searchStatus === 'error' && searchError}
+                  {searchStatus === 'ready' && (searchMatches.length === 0 ? 'Not Found' : `${searchMatches.length} ${searchMatches.length === 1 ? 'result' : 'results'} · ${activeSearchIndex + 1} of ${searchMatches.length}`)}
+                </span>
+                <div className={`flex shrink-0 gap-2 ${searchMatches.length === 0 ? 'invisible' : ''}`} aria-hidden={searchMatches.length === 0}>
+                    <button type="button" disabled={searchMatches.length === 0} onClick={() => activateSearchMatch((activeSearchIndex - 1 + searchMatches.length) % searchMatches.length)} className="min-h-10 rounded-md border border-border px-3 py-2 hover:bg-muted" aria-label="Previous search result">Previous</button>
+                    <button type="button" disabled={searchMatches.length === 0} onClick={() => activateSearchMatch((activeSearchIndex + 1) % searchMatches.length)} className="min-h-10 rounded-md border border-border px-3 py-2 hover:bg-muted" aria-label="Next search result">Next</button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {showContents && (
             <nav id="story-contents" className="mt-4 overflow-hidden rounded-xl border border-border bg-surface-yellow" aria-label="Table of contents">
@@ -855,6 +1009,8 @@ export default function StoryView() {
             label={chapter.chapterTitle || `Chapter ${chapter.chapterNum} text`}
             showAnnotations={!annotationsHidden}
             onAnnotationCreated={handleAnnotationCreated}
+            searchMatches={visibleSearchMatches}
+            activeSearchMatchIndex={activeSearchIndex}
           />
           )}
             </div>
