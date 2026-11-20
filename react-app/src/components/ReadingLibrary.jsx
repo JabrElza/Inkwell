@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { getLibrary, setLibraryVisibility } from '../lib/libraryRepository.js'
+
+function emptyLibrary(visibility = 'public') {
+  return { visibility, completedBooks: [], achievements: [] }
+}
 
 function VisibilityIcon({ private: isPrivate }) {
   return (
@@ -20,19 +25,24 @@ function VisibilityIcon({ private: isPrivate }) {
 }
 
 export default function ReadingLibrary({ username, isOwnProfile }) {
-  const [library, setLibrary] = useState(null)
+  const [library, setLibrary] = useState(() => isOwnProfile ? emptyLibrary() : null)
   const [loadError, setLoadError] = useState('')
   const [reload, setReload] = useState(0)
-  const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [saveError, setSaveError] = useState('')
   const saveRequest = useRef(null)
+  const visibilityChangedLocally = useRef(false)
 
   useEffect(() => {
     const controller = new AbortController()
     getLibrary(isOwnProfile ? undefined : username, { signal: controller.signal })
       .then((data) => {
-        if (!controller.signal.aborted) setLibrary(data)
+        if (!controller.signal.aborted) {
+          setLibrary((current) => visibilityChangedLocally.current && current
+            ? { ...data, visibility: current.visibility }
+            : data)
+          setLoadError('')
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted) setLoadError('Unable to load the library. Please try again.')
@@ -45,23 +55,24 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
   }, [username, isOwnProfile, reload])
 
   async function changeVisibility(visibility) {
-    if (!library || library.visibility === visibility || saveRequest.current) return
+    if (!library || library.visibility === visibility) return
+    visibilityChangedLocally.current = true
+    saveRequest.current?.abort()
     const controller = new AbortController()
     saveRequest.current = controller
-    setBusy(true)
     setMessage('')
     setSaveError('')
+    setLibrary((previous) => ({ ...previous, visibility }))
     try {
-      const confirmed = await setLibraryVisibility(visibility, { signal: controller.signal })
-      if (controller.signal.aborted) return
-      setLibrary((previous) => ({ ...previous, visibility: confirmed }))
-      setMessage(`Your library is now ${confirmed}.`)
+      await setLibraryVisibility(visibility, { signal: controller.signal })
+      if (!controller.signal.aborted) {
+        setMessage(`Your library is now ${visibility}.`)
+      }
     } catch {
       if (!controller.signal.aborted) setSaveError('Unable to update library visibility. Please try again.')
     } finally {
       if (saveRequest.current === controller) {
         saveRequest.current = null
-        setBusy(false)
       }
     }
   }
@@ -78,7 +89,7 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
                 key={visibility}
                 type="button"
                 aria-pressed={library?.visibility === visibility}
-                disabled={!library || busy}
+                disabled={!library}
                 onClick={() => changeVisibility(visibility)}
                 className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${
                   library?.visibility === visibility
@@ -112,7 +123,18 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
             <h3 className="text-sm font-semibold">Completed Books</h3>
             {library.completedBooks.length ? (
               <ul className="mt-2 space-y-1">
-                {library.completedBooks.map((book, index) => <li key={book.id ?? index} className="text-sm">{book.title}</li>)}
+                {library.completedBooks.map((book, index) => {
+                  const storyId = book.storyId ?? book.id
+                  return (
+                    <li key={storyId ?? index} className="text-sm">
+                      {storyId != null ? (
+                        <Link to={`/story/${encodeURIComponent(storyId)}`} className="font-medium text-primary underline-offset-4 hover:underline">
+                          {book.title}
+                        </Link>
+                      ) : book.title}
+                    </li>
+                  )
+                })}
               </ul>
             ) : <p className="mt-2 text-sm text-muted-foreground">No completed books yet.</p>}
           </div>
