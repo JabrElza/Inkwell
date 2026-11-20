@@ -1,5 +1,5 @@
 export async function getLibrary(username, { signal } = {}) {
-  const query = username ? `?${new URLSearchParams({ username })}` : ''
+  const query = username ? `?${new URLSearchParams({ library: username })}` : ''
   const response = await fetch(`backend/UserLibrary.php${query}`, {
     credentials: 'include',
     cache: 'no-store',
