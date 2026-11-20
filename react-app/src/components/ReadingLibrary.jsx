@@ -24,6 +24,24 @@ function VisibilityIcon({ private: isPrivate }) {
   )
 }
 
+function LibraryIcon({ type }) {
+  if (type === 'achievement') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="8" r="5" />
+        <path d="m8.5 12-1 9 4.5-2.5 4.5 2.5-1-9" />
+      </svg>
+    )
+  }
+
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5v-16Z" />
+      <path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20M8 7h8" />
+    </svg>
+  )
+}
+
 export default function ReadingLibrary({ username, isOwnProfile }) {
   const [library, setLibrary] = useState(() => isOwnProfile ? emptyLibrary() : null)
   const [loadError, setLoadError] = useState('')
@@ -78,76 +96,136 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
   }
 
   return (
-    <section aria-labelledby="library-heading" className="space-y-4 rounded-xl border border-border bg-card p-4">
-      <h2 id="library-heading" className="text-lg font-semibold">My Library</h2>
-      {isOwnProfile && (
-        <div className="space-y-2">
-          <h3 className="text-sm font-semibold">Visibility</h3>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Library visibility">
-            {['public', 'private'].map((visibility) => (
-              <button
-                key={visibility}
-                type="button"
-                aria-pressed={library?.visibility === visibility}
-                disabled={!library}
-                onClick={() => changeVisibility(visibility)}
-                className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${
-                  library?.visibility === visibility
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border hover:bg-secondary'
-                }`}
-              >
-                <VisibilityIcon private={visibility === 'private'} />
-                {visibility === 'public' ? 'Public' : 'Private'}
-              </button>
-            ))}
+    <section aria-labelledby="library-heading" className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <div className="flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-secondary-foreground">
+              <LibraryIcon type="book" />
+            </span>
+            <div>
+              <h2 id="library-heading" className="text-xl font-semibold">My Library</h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">Completed reads and milestones earned along the way.</p>
+            </div>
           </div>
-          <p role="status" aria-live="polite" className="text-sm">{message}</p>
-          {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
+        </div>
+
+        {isOwnProfile && (
+          <div className="shrink-0">
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Visibility</p>
+            <div className="inline-flex rounded-xl border border-border bg-background p-1 shadow-sm" role="group" aria-label="Library visibility">
+              {['public', 'private'].map((visibility) => (
+                <button
+                  key={visibility}
+                  type="button"
+                  aria-pressed={library?.visibility === visibility}
+                  disabled={!library}
+                  onClick={() => changeVisibility(visibility)}
+                  className={`inline-flex min-w-28 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                    library?.visibility === visibility
+                      ? 'bg-primary text-primary-foreground shadow-sm'
+                      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                  }`}
+                >
+                  <VisibilityIcon private={visibility === 'private'} />
+                  {visibility === 'public' ? 'Public' : 'Private'}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {(message || saveError) && (
+        <div className={`mx-5 mb-5 rounded-xl border px-4 py-3 text-sm sm:mx-6 ${
+          saveError
+            ? 'border-danger/30 bg-danger-bg text-danger'
+            : 'border-success/30 bg-success-bg text-success'
+        }`}>
+          {message && <p role="status" aria-live="polite" className="font-medium">{message}</p>}
+          {saveError && <p role="alert">{saveError}</p>}
         </div>
       )}
-      {loadError ? (
-        <div className="space-y-2">
-          <p role="alert" className="text-sm text-destructive">{loadError}</p>
-          <button type="button" className="rounded-xl border border-border px-4 py-2 text-sm font-semibold" onClick={() => { setLoadError(''); setReload((value) => value + 1) }}>
-            Retry
-          </button>
-        </div>
-      ) : !library ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading library…</p>
-      ) : !isOwnProfile && library.visibility === 'private' ? (
-        <p className="text-sm">This user's Library is private</p>
-      ) : (
-        <div className="space-y-4">
-          <div>
-            <h3 className="text-sm font-semibold">Completed Books</h3>
-            {library.completedBooks.length ? (
-              <ul className="mt-2 space-y-1">
-                {library.completedBooks.map((book, index) => {
-                  const storyId = book.storyId ?? book.id
-                  return (
-                    <li key={storyId ?? index} className="text-sm">
-                      {storyId != null ? (
-                        <Link to={`/story/${encodeURIComponent(storyId)}`} className="font-medium text-primary underline-offset-4 hover:underline">
-                          {book.title}
-                        </Link>
-                      ) : book.title}
+
+      <div className="border-t border-border bg-background/45 p-5 sm:p-6">
+        {loadError ? (
+          <div className="flex flex-col items-start gap-3 rounded-xl border border-danger/25 bg-danger-bg px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-semibold text-danger">Library unavailable</p>
+              <p role="alert" className="mt-0.5 text-sm text-danger">{loadError}</p>
+            </div>
+            <button type="button" className="shrink-0 rounded-lg border border-danger/30 bg-background px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted" onClick={() => { setLoadError(''); setReload((value) => value + 1) }}>
+              Retry
+            </button>
+          </div>
+        ) : !library ? (
+          <div className="flex min-h-24 items-center justify-center gap-3 text-sm text-muted-foreground" role="status">
+            <span className="aha-spinner h-4 w-4 rounded-full border-2 border-border border-t-primary" aria-hidden="true" />
+            Loading library…
+          </div>
+        ) : !isOwnProfile && library.visibility === 'private' ? (
+          <div className="flex flex-col items-center rounded-xl border border-dashed border-border bg-card/60 px-5 py-8 text-center">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
+              <VisibilityIcon private />
+            </span>
+            <p className="mt-3 font-semibold">This user's Library is private</p>
+            <p className="mt-1 max-w-sm text-sm text-muted-foreground">Completed books and reading achievements are hidden.</p>
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="rounded-xl border border-border bg-background p-4">
+              <div className="flex items-center gap-2">
+                <span className="text-foreground"><LibraryIcon type="book" /></span>
+                <h3 className="text-base font-semibold">Completed Books</h3>
+                <span className="ml-auto rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">{library.completedBooks.length}</span>
+              </div>
+              {library.completedBooks.length ? (
+                <ul className="mt-4 space-y-2">
+                  {library.completedBooks.map((book, index) => {
+                    const storyId = book.storyId ?? book.id
+                    return (
+                      <li key={storyId ?? index} className="rounded-lg bg-muted/70 px-3 py-2.5 text-sm">
+                        {storyId != null ? (
+                          <Link to={`/story/${encodeURIComponent(storyId)}`} className="font-medium text-foreground underline-offset-4 hover:underline">
+                            {book.title}
+                          </Link>
+                        ) : book.title}
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <div className="mt-4 rounded-lg border border-dashed border-border px-4 py-6 text-center">
+                  <p className="text-sm font-medium">No completed books yet</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Finished stories will appear here.</p>
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-border bg-background p-4">
+              <div className="flex items-center gap-2">
+                <span className="text-foreground"><LibraryIcon type="achievement" /></span>
+                <h3 className="text-base font-semibold">Reading Achievements</h3>
+                <span className="ml-auto rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">{library.achievements.length}</span>
+              </div>
+              {library.achievements.length ? (
+                <ul className="mt-4 flex flex-wrap gap-2">
+                  {library.achievements.map((achievement, index) => (
+                    <li key={achievement.id ?? index} className="rounded-full border border-border bg-surface-purple px-3 py-1.5 text-sm font-medium">
+                      {achievement.name}
                     </li>
-                  )
-                })}
-              </ul>
-            ) : <p className="mt-2 text-sm text-muted-foreground">No completed books yet.</p>}
+                  ))}
+                </ul>
+              ) : (
+                <div className="mt-4 rounded-lg border border-dashed border-border px-4 py-6 text-center">
+                  <p className="text-sm font-medium">No reading achievements yet</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Keep reading to unlock your milestones.</p>
+                </div>
+              )}
+            </div>
           </div>
-          <div>
-            <h3 className="text-sm font-semibold">Reading Achievements</h3>
-            {library.achievements.length ? (
-              <ul className="mt-2 space-y-1">
-                {library.achievements.map((achievement, index) => <li key={achievement.id ?? index} className="text-sm">{achievement.name}</li>)}
-              </ul>
-            ) : <p className="mt-2 text-sm text-muted-foreground">No reading achievements yet.</p>}
-          </div>
-        </div>
-      )}
+        )}
+      </div>
     </section>
   )
 }
