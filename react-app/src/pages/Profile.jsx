@@ -3,6 +3,7 @@ import { getFollowStatus, getProfile, setFollowing, setProfileHidden, updateProf
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
 import AchievementBadges from '../components/AchievementBadges.jsx'
+import ReadingLibrary from '../components/ReadingLibrary.jsx'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
 import { listFeedStories } from '../lib/storyRepository.js'
 import {
@@ -465,6 +466,8 @@ export default function Profile() {
           )}
         </section>
       )}
+
+      <ReadingLibrary key={isOwnProfile ? 'own' : profile.username} username={profile.username} isOwnProfile={isOwnProfile} />
 
       <AchievementBadges earnedBadges={profile.earned_badges} />
 
