@@ -8,3 +8,5 @@ backend/dbCredentials.php
 /react-app/.htaccess
 /react-app/favicon.svg
 /local_testing/
+testing/134Init.php
+testing/134TextTest.php
