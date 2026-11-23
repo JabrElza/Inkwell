@@ -15,11 +15,12 @@ import { searchInStory } from '../lib/storySearchRepository.js'
 // HR changes pages, but contributes no text or annotation offset of its own.
 // Chapter images must use a durable HTTP(S) URL, never executable/data URLs.
 function safeChapterImageUrl(value) {
-  if (typeof value !== 'string' || !value.trim()) return null;
-  try {
-    const url = new URL(value, document.baseURI);
-    return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
-  } catch { return null; }
+  if (typeof value !== 'string' || !value.trim()) return null
+  // Use the browser's native link resolver rather than a caught URL-constructor
+  // exception that silently removes the image from the reading model.
+  const link = document.createElement('a')
+  link.setAttribute('href', value.trim())
+  return link.protocol === 'http:' || link.protocol === 'https:' ? link.href : null
 }
 
 function readablePages(html) {
@@ -27,25 +28,47 @@ function readablePages(html) {
   const pages = [[]]
   const chapterTexts = []
   let position = 0
+  const appendImage = (element, startPosition) => {
+    const src = safeChapterImageUrl(element.getAttribute('src'))
+    if (!src) return
+    pages[pages.length - 1].push({
+      tag: 'img', text: '', src, alt: element.getAttribute('alt') || '', startPosition,
+    })
+  }
+
   for (const node of parsed.body.childNodes) {
+    // An image is a content block in its own right, even with no textContent.
+    // This includes the trailing, top-level IMG inserted by the story editor.
+    if (node.nodeType === Node.ELEMENT_NODE && node.localName === 'img') {
+      appendImage(node, position)
+      continue
+    }
     const raw = node.textContent || ''
     const text = raw.trim()
     const leading = raw.length - raw.trimStart().length
-    const tag = node.nodeType === Node.ELEMENT_NODE ? node.nodeName.toLowerCase() : 'p'
+    const tag = node.nodeType === Node.ELEMENT_NODE ? node.localName : 'p'
     const events = []
     let offset = 0
     const walk = current => {
-      if (current.nodeType === Node.TEXT_NODE) offset += current.data.length
-      else if (current.nodeName === 'HR') events.push({ type: 'break', offset })
-      else if (current.nodeName === 'IMG') {
-        const src = safeChapterImageUrl(current.getAttribute('src'))
-        if (src) events.push({ type: 'image', offset, src, alt: current.getAttribute('alt') || '' })
+      if (current.nodeType === Node.TEXT_NODE) {
+        offset += current.data.length
+        return
       }
-      else current.childNodes.forEach(walk)
+      if (current.nodeType === Node.ELEMENT_NODE) {
+        if (current.localName === 'hr') {
+          events.push({ type: 'break', offset })
+          return
+        }
+        if (current.localName === 'img') {
+          events.push({ type: 'image', offset, element: current })
+          return
+        }
+      }
+      current.childNodes.forEach(walk)
     }
     walk(node)
     let from = 0
-    const append = to => {
+    const appendText = to => {
       const start = Math.max(from, leading)
       const end = Math.min(to, leading + text.length)
       if (end > start) {
@@ -55,12 +78,12 @@ function readablePages(html) {
       }
     }
     events.forEach(event => {
-      append(event.offset)
+      appendText(event.offset)
       if (event.type === 'break') pages.push([])
-      else pages[pages.length - 1].push({ tag: 'img', text: '', src: event.src, alt: event.alt, startPosition: position + Math.max(0, event.offset - leading) })
+      else appendImage(event.element, position + Math.max(0, event.offset - leading))
       from = event.offset
     })
-    append(raw.length)
+    appendText(raw.length)
     if (text) {
       chapterTexts.push(text)
       position += text.length + 1
