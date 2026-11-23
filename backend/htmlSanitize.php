@@ -10,14 +10,14 @@ function sanitizeStoryHtml(string $html): string
         'p', 'br', 'h1', 'h2', 'strong', 'b', 'em', 'i', 'u',
         's', 'strike', 'del', 'span', 'font',
         'blockquote', 'ul', 'ol', 'li', 'hr',
-        'div'
+        'div', 'img'
     ];
 
     $blockedTags = [
         'script', 'style', 'iframe', 'object', 'embed',
         'svg', 'math', 'link', 'meta', 'template',
         'form', 'input', 'button', 'textarea', 'select',
-        'video', 'audio', 'source', 'img', 'base'
+        'video', 'audio', 'source', 'base'
     ];
 
     $document = new DOMDocument('1.0', 'UTF-8');
@@ -181,6 +181,8 @@ function sanitizeHtmlNode(
             continue;
         }
 
+        $originalSrc = $child->getAttribute('src');
+        $originalAlt = $child->getAttribute('alt');
         $originalStyle = $child->getAttribute('style');
         $originalFace = $child->getAttribute('face');
         $originalColor = $child->getAttribute('color');
@@ -194,7 +196,17 @@ function sanitizeHtmlNode(
             }
         }
 
-        if ($tag === 'span' || $tag === 'font') {
+        if ($tag === 'img') {
+            $src = sanitizeChapterImageSrc($originalSrc);
+            if ($src === null) {
+                $child->parentNode?->removeChild($child);
+                continue;
+            }
+            $child->setAttribute('src', $src);
+            $child->setAttribute('alt', $originalAlt);
+            // Fixed responsive layout; no user-provided CSS or event handlers.
+            $child->setAttribute('style', 'display:block;max-width:100%;height:auto;margin:16px 0;');
+        } elseif ($tag === 'span' || $tag === 'font') {
             $safeStyle = sanitizeEditorStyle($originalStyle);
 
             if ($safeStyle !== '') {
@@ -217,6 +229,21 @@ function sanitizeHtmlNode(
 
         sanitizeHtmlNode($child, $allowedTags, $blockedTags);
     }
+}
+
+/** Match the frontend's HTTP(S)/relative URL contract without executable schemes. */
+function sanitizeChapterImageSrc(string $value): ?string
+{
+    $value = trim($value);
+    if ($value === '' || preg_match('/[\x00-\x20\x7f\\\\]/', $value)) return null;
+    $parts = parse_url($value);
+    if ($parts === false || isset($parts['user']) || isset($parts['pass'])) return null;
+    if (isset($parts['scheme'])) {
+        if (!in_array(strtolower($parts['scheme']), ['http', 'https'], true) || empty($parts['host'])) return null;
+    } elseif (isset($parts['host']) || str_starts_with($value, '//') || empty($parts['path'])) {
+        return null;
+    }
+    return $value;
 }
 
 function unwrapHtmlElement(DOMElement $element): void

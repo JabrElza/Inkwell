@@ -99,7 +99,10 @@ try {
             )
         );
 
-        if ($chapterTitle === '' || $plainText === '') {
+        // Sanitization has already removed invalid image sources and unsafe HTML.
+        // The frontend permits image-only chapters, so publication must too.
+        $hasImage = preg_match('/<img\b/i', $chapterBody) === 1;
+        if ($chapterTitle === '' || ($plainText === '' && !$hasImage)) {
             http_response_code(400);
             echo json_encode([
                 'success' => false,
