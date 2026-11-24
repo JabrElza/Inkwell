@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Auth.php';
+require_once __DIR__ . '/ChapterAudioStorage.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -85,6 +86,8 @@ try {
         exit;
     }
 
+    $audioUrls = chapterAudioUrlsForStory($database, $storyId);
+
     /*
      * The author sees one working version of each logical chapter:
      *
@@ -129,6 +132,7 @@ try {
             'chapterTitle' => $chapter['chapterTitle'],
             'chapterBody' => $chapter['chapterBody'],
             'status' => $chapter['status'],
+            'audioUrl' => $audioUrls[(int)$chapter['chapterId']] ?? null,
         ],
         $statement->fetchAll()
     );
