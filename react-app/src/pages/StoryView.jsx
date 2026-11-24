@@ -23,6 +23,12 @@ function safeChapterImageUrl(value) {
   return link.protocol === 'http:' || link.protocol === 'https:' ? link.href : null
 }
 
+function audioTime(seconds) {
+  if (!Number.isFinite(seconds)) return '0:00'
+  const whole = Math.floor(seconds)
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
+}
+
 function readablePages(html) {
   const parsed = new DOMParser().parseFromString(html || '', 'text/html')
   const pages = [[]]
@@ -134,6 +140,12 @@ export default function StoryView() {
   const [selectedChapterId, setSelectedChapterId] = useState(null)
   const [chapter, setChapter] = useState(null)
   const [chapterStatus, setChapterStatus] = useState('ready')
+  const [audioOpen, setAudioOpen] = useState(false)
+  const [audioMessage, setAudioMessage] = useState('')
+  const [audioPlaying, setAudioPlaying] = useState(false)
+  const [audioDuration, setAudioDuration] = useState(0)
+  const [audioPosition, setAudioPosition] = useState(0)
+  const audioRef = useRef(null)
   const [showContents, setShowContents] = useState(false)
   const [contents, setContents] = useState(null)
   const [contentsStatus, setContentsStatus] = useState('ready')
@@ -412,7 +424,19 @@ export default function StoryView() {
   // Reset scroll position when chapter changes
   useEffect(() => {
     setCurrentScrollPercentage(0)
+    audioRef.current?.pause()
+    setAudioOpen(false)
+    setAudioMessage('')
+    setAudioPlaying(false)
+    setAudioDuration(0)
+    setAudioPosition(0)
   }, [selectedChapterId])
+
+  useEffect(() => {
+    if (!audioMessage) return undefined
+    const timer = window.setTimeout(() => setAudioMessage(''), 5000)
+    return () => window.clearTimeout(timer)
+  }, [audioMessage])
 
   useEffect(() => {
     if (chapter?.chapterId === selectedChapterId && chapter && isFirstStoryLoad && savedProgress.chapterId === selectedChapterId && savedProgress.scrollPercentage !== undefined && savedProgress.scrollPercentage !== null) {
@@ -555,6 +579,7 @@ export default function StoryView() {
 
 
   const chapters = story?.chapters ?? []
+  const hasStoryAudio = chapters.some((item) => item.hasAudio) || Boolean(chapter?.audioUrl)
   const annotationsHidden = annotationVisibility.storyId === storyId
     ? annotationVisibility.hidden
     : readAnnotationsHidden(storyId)
@@ -1013,8 +1038,88 @@ export default function StoryView() {
                 <span aria-hidden="true" className="text-2xl opacity-50 group-hover:opacity-100 group-focus-visible:opacity-100">›</span>
               </button>
             )}
-            <h2 className="text-lg">Chapter {chapters[chapterIndex]?.chapterNum}: {chapters[chapterIndex]?.chapterTitle}</h2>
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="min-w-0 text-lg">Chapter {chapters[chapterIndex]?.chapterNum}: {chapters[chapterIndex]?.chapterTitle}</h2>
+              {chapterStatus === 'ready' && hasStoryAudio && (
+                <button
+                  type="button"
+                  aria-label={chapter?.audioUrl ? (audioOpen ? 'Close chapter audio' : 'Listen to chapter audio') : 'Chapter audio unavailable'}
+                  aria-expanded={chapter?.audioUrl ? audioOpen : undefined}
+                  aria-controls={chapter?.audioUrl ? 'chapter-audio-player' : undefined}
+                  onClick={() => {
+                    if (!chapter?.audioUrl) {
+                      setAudioMessage('Audio version of this chapter is not available yet')
+                    } else if (audioOpen) {
+                      audioRef.current?.pause()
+                      setAudioOpen(false)
+                    } else {
+                      setAudioMessage('')
+                      setAudioOpen(true)
+                    }
+                  }}
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-surface-yellow text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+                    <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+                    {chapter?.audioUrl ? <><path d="M15 9a4 4 0 0 1 0 6" /><path d="M17.5 6.5a7.5 7.5 0 0 1 0 11" /></> : <><path d="m15 9 5 6" /><path d="m20 9-5 6" /></>}
+                  </svg>
+                </button>
+              )}
+            </div>
             {pageCount > 1 && <p className="mt-1 text-xs text-muted-foreground" aria-live="polite">Page {pageIndex + 1} of {pageCount}</p>}
+            {audioMessage && <p className="mt-2 text-sm text-muted-foreground" role="status">{audioMessage}</p>}
+            {audioOpen && chapterStatus === 'ready' && chapter?.audioUrl && (
+              <div id="chapter-audio-player" role="group" aria-label="Chapter audio controls" className="mt-3 max-w-full rounded-lg border border-border bg-surface-yellow p-3 sm:p-4">
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    aria-label={audioPlaying ? 'Pause chapter audio' : 'Play chapter audio'}
+                    onClick={() => {
+                      if (audioPlaying) audioRef.current?.pause()
+                      else audioRef.current?.play().catch(() => setAudioMessage('Unable to play this chapter audio.'))
+                    }}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    {audioPlaying ? (
+                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4"><path d="M6 4h4v16H6zm8 0h4v16h-4z" /></svg>
+                    ) : (
+                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4"><path d="m7 4 13 8-13 8V4Z" /></svg>
+                    )}
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <input
+                      type="range"
+                      aria-label="Audio position"
+                      min="0"
+                      max={audioDuration || 1}
+                      step="0.1"
+                      value={audioPosition}
+                      onChange={(event) => {
+                        const position = Number(event.target.value)
+                        if (audioRef.current) audioRef.current.currentTime = position
+                        setAudioPosition(position)
+                      }}
+                      className="block w-full accent-primary"
+                    />
+                    <div className="mt-0.5 flex justify-between text-xs tabular-nums text-muted-foreground">
+                      <span>{audioTime(audioPosition)}</span><span>{audioTime(audioDuration)}</span>
+                    </div>
+                  </div>
+                </div>
+                <audio
+                  ref={audioRef}
+                  key={chapter.chapterId}
+                  preload="metadata"
+                  src={chapter.audioUrl}
+                  onLoadedMetadata={(event) => setAudioDuration(event.currentTarget.duration)}
+                  onTimeUpdate={(event) => setAudioPosition(event.currentTarget.currentTime)}
+                  onPlay={() => setAudioPlaying(true)}
+                  onPause={() => setAudioPlaying(false)}
+                  onEnded={() => setAudioPlaying(false)}
+                  onError={() => setAudioMessage('Unable to play this chapter audio.')}
+                />
+              </div>
+            )}
             {chapterStatus === 'loading' ? (
             <p className="mt-5 text-muted-foreground">Loading chapter…</p>
           ) : chapterStatus === 'error' ? (

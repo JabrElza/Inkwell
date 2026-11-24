@@ -367,6 +367,7 @@ export default function SignUp() {
               By creating an account, you agree to our{' '}
               <Link
                 to="/terms"
+                state={{ from: '/sign-up' }}
                 className="font-medium text-foreground hover:underline"
               >
                 Terms of Service
@@ -374,6 +375,7 @@ export default function SignUp() {
               and{' '}
               <Link
                 to="/privacy"
+                state={{ from: '/sign-up' }}
                 className="font-medium text-foreground hover:underline"
               >
                 Privacy Policy

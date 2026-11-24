@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
 import { logout } from '../lib/api.js'
 import useConversations from '../hooks/useConversations.js'
@@ -115,6 +115,15 @@ export default function Layout() {
       <main className="flex-1 flex flex-col">
         <Outlet context={{ conversations, conversationError, refreshConversations }} />
       </main>
+      {!loading && !guest && !['/terms', '/privacy'].includes(location.pathname) && (
+        <footer className="border-t border-border px-5 py-5 text-sm text-muted-foreground md:px-8">
+          <nav aria-label="Site information" className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-5 gap-y-2">
+            <Link to="/about" className="hover:text-foreground hover:underline">About Us</Link>
+            <Link to="/terms" state={{ from: `${location.pathname}${location.search}${location.hash}` }} className="hover:text-foreground hover:underline">Terms of Service</Link>
+            <Link to="/privacy" state={{ from: `${location.pathname}${location.search}${location.hash}` }} className="hover:text-foreground hover:underline">Privacy Policy</Link>
+          </nav>
+        </footer>
+      )}
       {loggingOut && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 px-4" role="presentation">
           <div

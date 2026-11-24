@@ -11,10 +11,34 @@ export function LegalSection({ title, children }) {
   )
 }
 
+function returnPageLabel(to) {
+  const path = to.split(/[?#]/, 1)[0]
+  const labels = {
+    '/': 'Home',
+    '/home': 'Feed',
+    '/following': 'Following',
+    '/search': 'Search',
+    '/messages': 'Messages',
+    '/write': 'Write',
+    '/profile': 'Profile',
+    '/sign-up': 'Create Account',
+    '/about': 'About Us',
+  }
+  if (labels[path]) return labels[path]
+  if (path.startsWith('/profile/')) return 'Profile'
+  if (path.startsWith('/story/')) return 'Story'
+  if (path.startsWith('/editor')) return 'Story Editor'
+  return 'Previous Page'
+}
+
 export default function LegalPage({ title, subtitle, heroClassName, intro, otherPage, children }) {
   const { loading, guest } = useAuth()
-  const { pathname } = useLocation()
+  const { pathname, state } = useLocation()
   const homeTo = guest ? '/' : '/home'
+  const from = state?.from
+  const validFrom = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !/^\/(terms|privacy)(\/|$|\?)/.test(from)
+  const backTo = validFrom ? from : homeTo
+  const backLabel = returnPageLabel(backTo)
 
   useLayoutEffect(() => {
     // HashRouter keeps the document mounted between legal pages.
@@ -49,7 +73,7 @@ export default function LegalPage({ title, subtitle, heroClassName, intro, other
         <div className="relative z-10 mx-auto flex max-w-2xl flex-col items-start gap-2 md:px-6">
           {!loading && (
             <Link
-              to={guest ? '/sign-up' : '/home'}
+              to={backTo}
               className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:underline"
             >
               <svg
@@ -64,7 +88,7 @@ export default function LegalPage({ title, subtitle, heroClassName, intro, other
               >
                 <polyline points="15 18 9 12 15 6" />
               </svg>
-              {guest ? 'Back to Create Account' : 'Back to Feed'}
+              Back to {backLabel}
             </Link>
           )}
           <h1 className="font-serif text-4xl font-semibold text-foreground">{title}</h1>
@@ -80,13 +104,14 @@ export default function LegalPage({ title, subtitle, heroClassName, intro, other
 
         <div className="flex flex-wrap gap-3 pt-4">
           <Link
-            to={homeTo}
+            to={backTo}
             className="rounded-xl border-[1.5px] border-border px-6 py-2.5 text-sm font-medium text-foreground hover:opacity-80"
           >
-            &larr; {guest ? 'Back to Home' : 'Back to Feed'}
+            &larr; Back to {backLabel}
           </Link>
           <Link
             to={otherPage.to}
+            state={{ from: backTo }}
             className="rounded-xl border border-border bg-card px-6 py-2.5 text-sm font-medium text-foreground hover:opacity-80"
           >
             {otherPage.label} &rarr;
@@ -101,7 +126,7 @@ export default function LegalPage({ title, subtitle, heroClassName, intro, other
         >
           <Link to={homeTo} className="hover:underline">{guest ? 'Home' : 'Feed'}</Link>
           <Link to="/about" className="hover:underline">About Us</Link>
-          <Link to={otherPage.to} className="hover:underline">{otherPage.label}</Link>
+          <Link to={otherPage.to} state={{ from: backTo }} className="hover:underline">{otherPage.label}</Link>
         </nav>
       </footer>
     </div>
