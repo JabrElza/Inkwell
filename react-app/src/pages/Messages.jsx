@@ -355,7 +355,7 @@ export default function Messages() {
             </ul>}
             <>
               <ul aria-label="Selected recipients" className="mt-3 flex flex-wrap gap-2">{recipients.map((username) => <li key={username} className="flex max-w-full items-center gap-2 rounded-lg border border-primary bg-card px-3 py-1"><span className="break-all">{username}</span><button type="button" disabled={starting} aria-label={`Remove ${username}`} className="rounded border border-border px-2 py-1 hover:bg-muted" onClick={() => setRecipients((old) => old.filter((name) => name !== username))}>×</button></li>)}</ul>
-              <p className="mt-2 text-xs text-muted-foreground">{recipients.length} recipients selected</p>
+              <p className="mt-2 text-xs text-muted-foreground">{recipients.length} {recipients.length === 1 ? 'recipient' : 'recipients'} selected</p>
             </>
             {recipientError && <p id="send-to-error" role="alert" className="aha-error mt-2 text-sm text-danger">{recipientError}</p>}
             <div className="mt-4"><label htmlFor="group-message" className="mb-1 block text-sm font-medium">Message</label><textarea id="group-message" aria-label="Message" rows={4} disabled={starting} value={initialMessage} aria-invalid={Boolean(creationError)} aria-describedby={creationError ? 'create-group-error' : undefined} onChange={(event) => { setInitialMessage(event.target.value); setCreationError('') }} className={input} placeholder="Write a message..." /><p className="mt-1 text-xs text-muted-foreground">{Array.from(initialMessage).length}/2000 characters</p>{creationError && <p id="create-group-error" role="alert" className="aha-error mt-2 text-sm text-danger">{creationError}</p>}</div>
