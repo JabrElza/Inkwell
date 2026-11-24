@@ -42,7 +42,7 @@ function StoryCard({ story, selected, onSelect, onRead, feedKey }) {
             ? <Link to={`/profile/${encodeURIComponent(story.author)}`} className="hover:text-foreground">{story.author}</Link>
             : 'Unknown author'}
         </p>
-        <p className="text-xs text-muted-foreground sm:text-sm">{story.description?.trim() || 'N/A'}</p>
+        {story.description?.trim() && <p className="text-xs text-muted-foreground sm:text-sm">{story.description.trim()}</p>}
         <div className="mt-1 flex flex-wrap gap-1">
           {storyGenres(story).map((genre) => (
             <span key={genre} className="rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
