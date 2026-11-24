@@ -3,6 +3,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../backend/dbCredentials.php';
 require_once __DIR__ . '/../backend/Response.php';
+require_once __DIR__ . '/../backend/LibraryStorage.php';
 
 // FUNCTIONS
 function sendJsonResponse(array $body): never {
@@ -239,6 +240,30 @@ try {
             INDEX story_progress_story_idx (storyId)
         ) ENGINE=InnoDB'
     );
+    $stage = 'creating library tables if they do not exist';
+    $database->exec(
+        'CREATE TABLE IF NOT EXISTS libraryCompletions (
+            userUuid CHAR(36) NOT NULL,
+            storyId INT NOT NULL,
+            completedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (userUuid, storyId),
+            INDEX library_completions_story_idx (storyId)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+    );
+    $database->exec(
+        'CREATE TABLE IF NOT EXISTS libraryAchievements (
+            userUuid CHAR(36) NOT NULL,
+            achievementCode VARCHAR(64) NOT NULL,
+            awardedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (userUuid, achievementCode)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+    );
+    $database->exec(
+        "CREATE TABLE IF NOT EXISTS libraryVisibility (
+            userUuid CHAR(36) NOT NULL PRIMARY KEY,
+            visibility ENUM('public', 'private') NOT NULL DEFAULT 'public'
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+    );
 
     $stage = 'starting the transaction';
     $database->beginTransaction();
@@ -253,12 +278,14 @@ try {
         'B' => ['papasoso', 'b@b.b', 'Bahar', 'Bayram Bahmanov'],
         'C' => ['papasoso', 'c@c.c', 'Chandra', 'Chitra Chakraborty'],
         'D' => ['papasoso', 'd@d.d', 'Dara', 'Durga Devi'],
+        'librarytest' => ['librarypass', 'librarytest@gmail.com', 'Library', 'Tester'],
+        'profileviewtest' => ['profilepass', 'profileviewtest@gmail.com', 'Profile', 'Viewer'],
     ];
     $uuids = [];
     foreach ($users as $username => $data) {
         $uuids[$username] = createTestUser($database, $username, $data[0], $data[1], $data[2], $data[3]);
     }
-    [$followingTestUuid, $noFollowersTestUuid, $followedAuthorUuid, $unfollowedAuthorUuid, $userAUuid, $userBUuid, $userCUuid, $userDUuid] 
+    [$followingTestUuid, $noFollowersTestUuid, $followedAuthorUuid, $unfollowedAuthorUuid, $userAUuid, $userBUuid, $userCUuid, $userDUuid, $libraryTestUuid, $profileViewerUuid]
         = array_values($uuids);
 
     $stage = 'creating profiles';
@@ -271,6 +298,8 @@ try {
         'B' => 'User B - published stories B1 and B2.',
         'C' => 'User C - has no published stories.',
         'D' => 'User D - published story D1 and unpublished story D2.',
+        'librarytest' => 'Library feature test account.',
+        'profileviewtest' => 'Profile viewing test account.',
     ];
     foreach ($users as $username => $_) {
         createProfile($database, $uuids[$username], $profiles[$username]);
@@ -309,6 +338,12 @@ try {
         null,
         'draft'
     );
+    $libraryStoryId = createStory(
+        $database,
+        $libraryTestUuid,
+        'Library Test Story',
+        'This story is used to verify reading history, achievements, and library privacy.'
+    );
 
     $stage = 'adding chapters to stories';
     createChapter($database, $b1Id, 2, 'Chapter 2: The Beginning', 'User B continues the narrative in chapter two of story B1.');
@@ -318,6 +353,16 @@ try {
 
     $stage = 'committing the transaction';
     $database->commit();
+
+    $stage = 'resetting library visibility and completion fixtures';
+    $database->prepare(
+        'DELETE FROM libraryCompletions WHERE userUuid = :userUuid'
+    )->execute([':userUuid' => $libraryTestUuid]);
+    $database->prepare(
+        'DELETE FROM libraryAchievements WHERE userUuid = :userUuid'
+    )->execute([':userUuid' => $libraryTestUuid]);
+    recordLibraryCompletion($database, $libraryTestUuid, $libraryStoryId);
+    updateLibraryVisibility($database, $libraryTestUuid, 'public');
 
     $stage = 'returning response';
     sendJsonResponse([
@@ -332,6 +377,8 @@ try {
             'B' => ['email' => 'b@b.b', 'password' => 'papasoso', 'username' => 'B', 'stories' => 'B1, B2'],
             'C' => ['email' => 'c@c.c', 'password' => 'papasoso', 'username' => 'C', 'stories' => 'none'],
             'D' => ['email' => 'd@d.d', 'password' => 'papasoso', 'username' => 'D', 'stories' => 'D1 published, D2 unpublished'],
+            'librarytest' => ['email' => 'librarytest@gmail.com', 'password' => 'librarypass', 'username' => 'librarytest'],
+            'profileviewtest' => ['email' => 'profileviewtest@gmail.com', 'password' => 'profilepass', 'username' => 'profileviewtest'],
         ],
     ]);
 } catch (Throwable $exception) {
