@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/dbCredentials.php';
+require_once __DIR__ . '/ChapterAudioStorage.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -55,6 +56,7 @@ try {
             'chapterNum' => (int)$chapter['chapterNum'],
             'chapterTitle' => $chapter['chapterTitle'],
             'chapterBody' => $chapter['chapterBody'],
+            'audioUrl' => chapterAudioUrlForChapter($database, (int)$chapter['chapterId'], (int)$chapter['storyId']),
         ],
     ]);
 } catch (Throwable $exception) {
