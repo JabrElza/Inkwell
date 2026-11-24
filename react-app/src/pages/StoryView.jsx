@@ -339,7 +339,10 @@ export default function StoryView() {
 
     async function loadProgress() {
       try {
-        const response = await fetch('backend/GetProgress.php', { credentials: 'include', cache: 'no-store' })
+        const response = await fetch(`backend/GetProgress.php?storyId=${encodeURIComponent(storyId)}`, {
+          credentials: 'include',
+          cache: 'no-store',
+        })
         if (!active) return
 
         const data = await response.json()
