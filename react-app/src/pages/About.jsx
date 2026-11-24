@@ -1,20 +1,35 @@
+import { useLayoutEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../context/useAuth.js'
 
 export default function About() {
+  const { loading, guest } = useAuth()
+
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  }, [])
+
   return (
     <div className="flex-1 bg-background">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-6 py-4 sm:px-8">
-        <Link to="/" className="font-serif text-xl font-bold tracking-tight" aria-label="Inkwell home">inkwell</Link>
-        <nav aria-label="About page navigation" className="flex flex-wrap items-center gap-4 text-sm font-semibold">
-          <Link to="/" className="hover:underline">Back to home</Link>
-          <Link to="/sign-in" className="hover:underline">Sign In</Link>
-          <Link to="/sign-up" className="rounded-lg bg-primary px-4 py-2.5 text-primary-foreground hover:brightness-95">Create Account</Link>
-        </nav>
-      </header>
+      {!loading && guest && (
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-6 py-4 sm:px-8">
+          <Link to="/" className="font-serif text-xl font-bold tracking-tight" aria-label="Inkwell home">inkwell</Link>
+          <nav aria-label="About page navigation" className="flex flex-wrap items-center gap-4 text-sm font-semibold">
+            <Link to="/" className="hover:underline">Back to home</Link>
+            <Link to="/sign-in" className="hover:underline">Sign In</Link>
+            <Link to="/sign-up" className="rounded-lg bg-primary px-4 py-2.5 text-primary-foreground hover:brightness-95">Create Account</Link>
+          </nav>
+        </header>
+      )}
 
       <main>
         <section className="border-b border-border bg-surface-purple px-6 py-16 sm:py-20">
           <div className="mx-auto max-w-4xl">
+            {!loading && !guest && (
+              <Link to="/home" className="mb-6 inline-flex text-sm font-semibold hover:underline">
+                &larr; Back to Feed
+              </Link>
+            )}
             <h1 className="text-4xl sm:text-5xl">About Inkwell</h1>
             <p className="mt-6 max-w-2xl text-lg leading-relaxed">
               We built Inkwell because we believe great stories deserve great readers — and that writers can help each other make those stories better.
@@ -44,13 +59,15 @@ export default function About() {
             </p>
           </section>
 
-          <section aria-labelledby="join-heading" className="border-t border-border pt-10">
-            <h2 id="join-heading" className="text-3xl">Ready to join?</h2>
-            <p className="mt-4 text-muted-foreground">Start writing, reading, and connecting with other authors.</p>
-            <Link to="/sign-up" className="mt-6 inline-flex rounded-lg bg-primary px-5 py-3 font-semibold text-primary-foreground hover:brightness-95">
-              Create Account
-            </Link>
-          </section>
+          {!loading && guest && (
+            <section aria-labelledby="join-heading" className="border-t border-border pt-10">
+              <h2 id="join-heading" className="text-3xl">Ready to join?</h2>
+              <p className="mt-4 text-muted-foreground">Start writing, reading, and connecting with other authors.</p>
+              <Link to="/sign-up" className="mt-6 inline-flex rounded-lg bg-primary px-5 py-3 font-semibold text-primary-foreground hover:brightness-95">
+                Create Account
+              </Link>
+            </section>
+          )}
         </div>
       </main>
     </div>
