@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Auth.php';
+require_once __DIR__ . '/LibraryStorage.php';
 require_once __DIR__ . '/Response.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -88,11 +89,14 @@ try {
     $scrollPercentage = (int)round((float)$scrollPercentageInput);
 
     // Check if the story exists
-    $storyCheck = $database->prepare('SELECT storyId FROM stories WHERE storyId = :storyId LIMIT 1');
+    $storyCheck = $database->prepare(
+        'SELECT storyId, status FROM stories WHERE storyId = :storyId LIMIT 1'
+    );
     $storyCheck->bindValue(':storyId', $storyId, PDO::PARAM_INT);
     $storyCheck->execute();
 
-    if ($storyCheck->fetch() === false) {
+    $story = $storyCheck->fetch();
+    if ($story === false) {
         http_response_code(404);
         echo json_encode(['success' => false, 'error' => 'Story not found']);
         exit;
@@ -122,6 +126,10 @@ try {
     $statement->bindValue(':chapterId', $chapterId, PDO::PARAM_INT);
     $statement->bindValue(':scrollPercentage', $scrollPercentage, PDO::PARAM_INT);
     $statement->execute();
+
+    if ($scrollPercentage === 100 && $story['status'] === 'published') {
+        recordLibraryCompletion($database, $userUuid, $storyId);
+    }
 
     echo json_encode(['success' => true]);
 } catch (Throwable $exception) {

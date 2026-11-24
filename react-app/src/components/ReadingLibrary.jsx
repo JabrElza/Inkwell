@@ -189,7 +189,8 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
                           <Link to={`/story/${encodeURIComponent(storyId)}`} className="font-medium text-foreground underline-offset-4 hover:underline">
                             {book.title}
                           </Link>
-                        ) : book.title}
+                        ) : <span className="font-medium">{book.title}</span>}
+                        {book.author && <span className="mt-0.5 block text-xs text-muted-foreground">by {book.author}</span>}
                       </li>
                     )
                   })}
