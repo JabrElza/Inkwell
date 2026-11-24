@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getLibrary, setLibraryVisibility } from '../lib/libraryRepository.js'
 
-function emptyLibrary(visibility = 'public') {
-  return { visibility, completedBooks: [], achievements: [] }
+function formatCompletedAt(value) {
+  if (typeof value !== 'string') return null
+  const date = new Date(value.replace(' ', 'T'))
+  if (Number.isNaN(date.getTime())) return null
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date)
 }
 
 function VisibilityIcon({ private: isPrivate }) {
@@ -43,22 +46,20 @@ function LibraryIcon({ type }) {
 }
 
 export default function ReadingLibrary({ username, isOwnProfile }) {
-  const [library, setLibrary] = useState(() => isOwnProfile ? emptyLibrary() : null)
+  const [library, setLibrary] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [reload, setReload] = useState(0)
   const [message, setMessage] = useState('')
   const [saveError, setSaveError] = useState('')
+  const [saving, setSaving] = useState(false)
   const saveRequest = useRef(null)
-  const visibilityChangedLocally = useRef(false)
 
   useEffect(() => {
     const controller = new AbortController()
     getLibrary(isOwnProfile ? undefined : username, { signal: controller.signal })
       .then((data) => {
         if (!controller.signal.aborted) {
-          setLibrary((current) => visibilityChangedLocally.current && current
-            ? { ...data, visibility: current.visibility }
-            : data)
+          setLibrary(data)
           setLoadError('')
         }
       })
@@ -73,17 +74,18 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
   }, [username, isOwnProfile, reload])
 
   async function changeVisibility(visibility) {
-    if (!library || library.visibility === visibility) return
-    visibilityChangedLocally.current = true
-    saveRequest.current?.abort()
+    if (!library || saveRequest.current || library.visibility === visibility) return
     const controller = new AbortController()
     saveRequest.current = controller
     setMessage('')
     setSaveError('')
-    setLibrary((previous) => ({ ...previous, visibility }))
+    setSaving(true)
     try {
       await setLibraryVisibility(visibility, { signal: controller.signal })
       if (!controller.signal.aborted) {
+        setLibrary((previous) => previous
+          ? { ...previous, visibility }
+          : previous)
         setMessage(`Your library is now ${visibility}.`)
       }
     } catch {
@@ -91,6 +93,7 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
     } finally {
       if (saveRequest.current === controller) {
         saveRequest.current = null
+        if (!controller.signal.aborted) setSaving(false)
       }
     }
   }
@@ -104,7 +107,9 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
               <LibraryIcon type="book" />
             </span>
             <div>
-              <h2 id="library-heading" className="text-xl font-semibold">My Library</h2>
+              <h2 id="library-heading" className="text-xl font-semibold">
+                {isOwnProfile ? 'My Library' : `${username}'s Library`}
+              </h2>
               <p className="mt-0.5 text-sm text-muted-foreground">Completed reads and milestones earned along the way.</p>
             </div>
           </div>
@@ -119,7 +124,7 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
                   key={visibility}
                   type="button"
                   aria-pressed={library?.visibility === visibility}
-                  disabled={!library}
+                  disabled={!library || saving}
                   onClick={() => changeVisibility(visibility)}
                   className={`inline-flex min-w-28 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                     library?.visibility === visibility
@@ -145,6 +150,11 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
           {message && <p role="status" aria-live="polite" className="font-medium">{message}</p>}
           {saveError && <p role="alert">{saveError}</p>}
         </div>
+      )}
+      {saving && (
+        <p className="mx-5 mb-5 text-sm text-muted-foreground sm:mx-6" role="status" aria-live="polite">
+          Saving library visibility…
+        </p>
       )}
 
       <div className="border-t border-border bg-background/45 p-5 sm:p-6">
@@ -183,14 +193,20 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
                 <ul className="mt-4 space-y-2">
                   {library.completedBooks.map((book, index) => {
                     const storyId = book.storyId ?? book.id
+                    const completedAt = formatCompletedAt(book.completedAt)
                     return (
                       <li key={storyId ?? index} className="rounded-lg bg-muted/70 px-3 py-2.5 text-sm">
-                        {storyId != null ? (
+                        {storyId != null && book.canOpen !== false ? (
                           <Link to={`/story/${encodeURIComponent(storyId)}`} className="font-medium text-foreground underline-offset-4 hover:underline">
                             {book.title}
                           </Link>
                         ) : <span className="font-medium">{book.title}</span>}
                         {book.author && <span className="mt-0.5 block text-xs text-muted-foreground">by {book.author}</span>}
+                        {completedAt && (
+                          <span className="mt-0.5 block text-xs text-muted-foreground">
+                            Completed {completedAt}
+                          </span>
+                        )}
                       </li>
                     )
                   })}

@@ -2,33 +2,6 @@
 
 declare(strict_types=1);
 
-function ensureLibraryTables(PDO $database): void
-{
-    $database->exec(
-        'CREATE TABLE IF NOT EXISTS libraryCompletions (
-            userUuid CHAR(36) NOT NULL,
-            storyId INT NOT NULL,
-            completedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY (userUuid, storyId),
-            INDEX library_completions_story_idx (storyId)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
-    );
-    $database->exec(
-        'CREATE TABLE IF NOT EXISTS libraryAchievements (
-            userUuid CHAR(36) NOT NULL,
-            achievementCode VARCHAR(64) NOT NULL,
-            awardedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY (userUuid, achievementCode)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
-    );
-    $database->exec(
-        "CREATE TABLE IF NOT EXISTS libraryVisibility (
-            userUuid CHAR(36) NOT NULL PRIMARY KEY,
-            visibility ENUM('public', 'private') NOT NULL DEFAULT 'public'
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
-    );
-}
-
 function libraryResponse(int $status, array $data): never
 {
     http_response_code($status);
@@ -80,8 +53,6 @@ function normalizeLibraryVisibility(string $visibility): string
 
 function recordLibraryCompletion(PDO $database, string $userUuid, int $storyId): array
 {
-    ensureLibraryTables($database);
-
     $statement = $database->prepare(
         "SELECT storyId FROM stories
          WHERE storyId = :storyId AND status = 'published'
@@ -95,11 +66,15 @@ function recordLibraryCompletion(PDO $database, string $userUuid, int $storyId):
         ]);
     }
 
-    $database->beginTransaction();
+    $ownsTransaction = !$database->inTransaction();
+    if ($ownsTransaction) {
+        $database->beginTransaction();
+    }
     try {
         $statement = $database->prepare(
-            'INSERT IGNORE INTO libraryCompletions (userUuid, storyId)
-             VALUES (:userUuid, :storyId)'
+            'INSERT INTO libraryCompletions (userUuid, storyId)
+             VALUES (:userUuid, :storyId)
+             ON DUPLICATE KEY UPDATE userUuid = VALUES(userUuid)'
         );
         $statement->execute([
             ':userUuid' => $userUuid,
@@ -108,8 +83,9 @@ function recordLibraryCompletion(PDO $database, string $userUuid, int $storyId):
         $wasAdded = $statement->rowCount() === 1;
 
         $statement = $database->prepare(
-            'INSERT IGNORE INTO libraryAchievements (userUuid, achievementCode)
-             VALUES (:userUuid, :achievementCode)'
+            'INSERT INTO libraryAchievements (userUuid, achievementCode)
+             VALUES (:userUuid, :achievementCode)
+             ON DUPLICATE KEY UPDATE userUuid = VALUES(userUuid)'
         );
         $statement->execute([
             ':userUuid' => $userUuid,
@@ -117,9 +93,11 @@ function recordLibraryCompletion(PDO $database, string $userUuid, int $storyId):
         ]);
         $achievementAwarded = $statement->rowCount() === 1;
 
-        $database->commit();
+        if ($ownsTransaction) {
+            $database->commit();
+        }
     } catch (Throwable $exception) {
-        if ($database->inTransaction()) {
+        if ($ownsTransaction && $database->inTransaction()) {
             $database->rollBack();
         }
         throw $exception;
@@ -138,7 +116,6 @@ function updateLibraryVisibility(
     string $userUuid,
     string $visibility
 ): array {
-    ensureLibraryTables($database);
     $visibility = normalizeLibraryVisibility($visibility);
 
     $statement = $database->prepare(
@@ -160,8 +137,6 @@ function updateLibraryVisibility(
 
 function getLibrary(PDO $database, string $viewerUuid, ?string $libraryUsername): array
 {
-    ensureLibraryTables($database);
-
     if ($libraryUsername === null) {
         $statement = $database->prepare(
             'SELECT uuid, username FROM users WHERE uuid = :uuid LIMIT 1'
@@ -198,14 +173,17 @@ function getLibrary(PDO $database, string $viewerUuid, ?string $libraryUsername)
         ];
     }
 
+    $publishedOnly = $isOwner ? '' : "AND stories.status = 'published'";
     $statement = $database->prepare(
         "SELECT stories.storyId, stories.storyTitle,
-                users.username AS author
+                stories.status,
+                users.username AS author,
+                libraryCompletions.completedAt
          FROM libraryCompletions
          INNER JOIN stories ON stories.storyId = libraryCompletions.storyId
          INNER JOIN users ON users.uuid = stories.createdBy
          WHERE libraryCompletions.userUuid = :userUuid
-           AND stories.status = 'published'
+           {$publishedOnly}
          ORDER BY libraryCompletions.completedAt DESC, stories.storyId DESC"
     );
     $statement->execute([':userUuid' => $libraryOwner['uuid']]);
@@ -214,6 +192,8 @@ function getLibrary(PDO $database, string $viewerUuid, ?string $libraryUsername)
             'storyId' => (int)$row['storyId'],
             'title' => $row['storyTitle'],
             'author' => $row['author'],
+            'completedAt' => $row['completedAt'],
+            'canOpen' => $row['status'] === 'published',
         ],
         $statement->fetchAll()
     );

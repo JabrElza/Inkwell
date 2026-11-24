@@ -16,7 +16,9 @@ export async function getLibrary(username, { signal } = {}) {
   if (!Array.isArray(data.completedBooks) || !Array.isArray(data.achievements)
     || !data.completedBooks.every((book) => book
       && typeof book.title === 'string'
-      && typeof book.author === 'string')
+      && typeof book.author === 'string'
+      && (book.completedAt === undefined || typeof book.completedAt === 'string')
+      && (book.canOpen === undefined || typeof book.canOpen === 'boolean'))
     || !data.achievements.every((achievement) => achievement && typeof achievement.name === 'string')) {
     throw new Error('Unable to load the library.')
   }

@@ -240,7 +240,30 @@ try {
             INDEX story_progress_story_idx (storyId)
         ) ENGINE=InnoDB'
     );
-    ensureLibraryTables($database);
+    $stage = 'creating library tables if they do not exist';
+    $database->exec(
+        'CREATE TABLE IF NOT EXISTS libraryCompletions (
+            userUuid CHAR(36) NOT NULL,
+            storyId INT NOT NULL,
+            completedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (userUuid, storyId),
+            INDEX library_completions_story_idx (storyId)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+    );
+    $database->exec(
+        'CREATE TABLE IF NOT EXISTS libraryAchievements (
+            userUuid CHAR(36) NOT NULL,
+            achievementCode VARCHAR(64) NOT NULL,
+            awardedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (userUuid, achievementCode)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+    );
+    $database->exec(
+        "CREATE TABLE IF NOT EXISTS libraryVisibility (
+            userUuid CHAR(36) NOT NULL PRIMARY KEY,
+            visibility ENUM('public', 'private') NOT NULL DEFAULT 'public'
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+    );
 
     $stage = 'starting the transaction';
     $database->beginTransaction();

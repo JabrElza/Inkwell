@@ -86,7 +86,10 @@ try {
         echo json_encode(['success' => false, 'error' => 'scrollPercentage must be between 0 and 100']);
         exit;
     }
-    $scrollPercentage = (int)round((float)$scrollPercentageInput);
+    $rawScrollPercentage = (float)$scrollPercentageInput;
+    $scrollPercentage = $rawScrollPercentage === 100.0
+        ? 100
+        : min(99, (int)round($rawScrollPercentage));
 
     // Check if the story exists
     $storyCheck = $database->prepare(
@@ -103,7 +106,14 @@ try {
     }
 
     // Check if the chapter exists and belongs to the story
-    $chapterCheck = $database->prepare('SELECT chapterId FROM chapters WHERE chapterId = :chapterId AND storyId = :storyId LIMIT 1');
+    $chapterCheck = $database->prepare(
+        "SELECT chapterId
+         FROM chapters
+         WHERE chapterId = :chapterId
+           AND storyId = :storyId
+           AND status = 'published'
+         LIMIT 1"
+    );
     $chapterCheck->bindValue(':chapterId', $chapterId, PDO::PARAM_INT);
     $chapterCheck->bindValue(':storyId', $storyId, PDO::PARAM_INT);
     $chapterCheck->execute();
@@ -114,21 +124,41 @@ try {
         exit;
     }
 
-    $statement = $database->prepare(
-        'INSERT INTO StoryProgress (uuid, storyId, chapterId, scrollPercentage)
-         VALUES (:uuid, :storyId, :chapterId, :scrollPercentage)
-         ON DUPLICATE KEY UPDATE
-             chapterId = VALUES(chapterId),
-             scrollPercentage = VALUES(scrollPercentage)'
-    );
-    $statement->bindValue(':uuid', $userUuid, PDO::PARAM_STR);
-    $statement->bindValue(':storyId', $storyId, PDO::PARAM_INT);
-    $statement->bindValue(':chapterId', $chapterId, PDO::PARAM_INT);
-    $statement->bindValue(':scrollPercentage', $scrollPercentage, PDO::PARAM_INT);
-    $statement->execute();
+    $database->beginTransaction();
+    try {
+        $statement = $database->prepare(
+            'INSERT INTO StoryProgress (uuid, storyId, chapterId, scrollPercentage)
+             VALUES (:uuid, :storyId, :chapterId, :scrollPercentage)
+             ON DUPLICATE KEY UPDATE
+                 chapterId = VALUES(chapterId),
+                 scrollPercentage = VALUES(scrollPercentage)'
+        );
+        $statement->bindValue(':uuid', $userUuid, PDO::PARAM_STR);
+        $statement->bindValue(':storyId', $storyId, PDO::PARAM_INT);
+        $statement->bindValue(':chapterId', $chapterId, PDO::PARAM_INT);
+        $statement->bindValue(':scrollPercentage', $scrollPercentage, PDO::PARAM_INT);
+        $statement->execute();
 
-    if ($scrollPercentage === 100 && $story['status'] === 'published') {
-        recordLibraryCompletion($database, $userUuid, $storyId);
+        if ($rawScrollPercentage === 100.0 && $story['status'] === 'published') {
+            $finalChapter = $database->prepare(
+                "SELECT chapterId
+                 FROM chapters
+                 WHERE storyId = :storyId AND status = 'published'
+                 ORDER BY chapterNum DESC, chapterId DESC
+                 LIMIT 1"
+            );
+            $finalChapter->execute([':storyId' => $storyId]);
+            if ((int)$finalChapter->fetchColumn() === $chapterId) {
+                recordLibraryCompletion($database, $userUuid, $storyId);
+            }
+        }
+
+        $database->commit();
+    } catch (Throwable $exception) {
+        if ($database->inTransaction()) {
+            $database->rollBack();
+        }
+        throw $exception;
     }
 
     echo json_encode(['success' => true]);

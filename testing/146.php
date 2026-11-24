@@ -24,8 +24,25 @@ final class LibraryTestRunner extends TestRunner
 {
     public function initialize(): array
     {
+        $response = json_decode(
+            $this->client->request('GET', $this->testing . 'Sprint4Init.php'),
+            true
+        );
+        if (!is_array($response) || ($response['success'] ?? false) !== true) {
+            throw new RuntimeException('Unable to initialize library fixtures');
+        }
+
         $database = getDatabaseConnection();
-        ensureLibraryTables($database);
+        $database->exec(
+            'CREATE TABLE IF NOT EXISTS StoryProgress (
+                uuid CHAR(36) NOT NULL,
+                storyId INT NOT NULL,
+                chapterId INT NULL,
+                scrollPercentage TINYINT UNSIGNED NULL,
+                PRIMARY KEY (uuid, storyId),
+                INDEX story_progress_story_idx (storyId)
+            ) ENGINE=InnoDB'
+        );
 
         $ownerUuid = $this->ensureUser(
             $database,
@@ -72,6 +89,43 @@ final class LibraryTestRunner extends TestRunner
             $statement->execute([':storyId' => (int)$storyId]);
         }
 
+        $chapterIds = [];
+        for ($chapterNum = 1; $chapterNum <= 2; $chapterNum++) {
+            $statement = $database->prepare(
+                'SELECT chapterId FROM chapters
+                 WHERE storyId = :storyId AND chapterNum = :chapterNum
+                 LIMIT 1'
+            );
+            $statement->execute([
+                ':storyId' => (int)$storyId,
+                ':chapterNum' => $chapterNum,
+            ]);
+            $chapterId = $statement->fetchColumn();
+            if ($chapterId === false) {
+                $statement = $database->prepare(
+                    "INSERT INTO chapters
+                        (storyId, chapterNum, chapterTitle, chapterBody, status)
+                     VALUES
+                        (:storyId, :chapterNum, :chapterTitle, :chapterBody, 'published')"
+                );
+                $statement->execute([
+                    ':storyId' => (int)$storyId,
+                    ':chapterNum' => $chapterNum,
+                    ':chapterTitle' => 'Chapter ' . $chapterNum,
+                    ':chapterBody' => 'Library completion test chapter ' . $chapterNum . '.',
+                ]);
+                $chapterId = $database->lastInsertId();
+            } else {
+                $statement = $database->prepare(
+                    "UPDATE chapters
+                     SET status = 'published'
+                     WHERE chapterId = :chapterId"
+                );
+                $statement->execute([':chapterId' => (int)$chapterId]);
+            }
+            $chapterIds[] = (int)$chapterId;
+        }
+
         foreach (
             ['libraryCompletions', 'libraryAchievements', 'libraryVisibility']
             as $table
@@ -86,6 +140,8 @@ final class LibraryTestRunner extends TestRunner
             'ownerUuid' => $ownerUuid,
             'viewerUuid' => $viewerUuid,
             'storyId' => (int)$storyId,
+            'firstChapterId' => $chapterIds[0],
+            'finalChapterId' => $chapterIds[1],
         ];
     }
 
@@ -145,6 +201,28 @@ final class LibraryTestRunner extends TestRunner
             : '?library=' . rawurlencode($username);
 
         return $this->jsonRequest('GET', 'GetLibrary.php' . $query);
+    }
+
+    public function saveProgress(
+        int $storyId,
+        int $chapterId,
+        float|string $percentage
+    ): array {
+        $raw = $this->client->request(
+            'POST',
+            $this->backend . 'SaveProgress.php',
+            [
+                'storyId' => $storyId,
+                'chapterId' => $chapterId,
+                'scrollPercentage' => $percentage,
+            ]
+        );
+        $response = json_decode($raw, true);
+        if (!is_array($response)) {
+            throw new RuntimeException('SaveProgress.php returned invalid JSON: ' . $raw);
+        }
+
+        return $response;
     }
 
     public function assertCompletion(
@@ -427,6 +505,178 @@ $results[] = runTest(
                 'databaseAchievements' => $achievementCount,
             ]
         );
+    },
+    new LibraryTestRunner($client, $backend, $testing),
+    $client
+);
+
+$results[] = runTest(
+    'Test 5: Frontend library facade matches dedicated endpoints',
+    static function (LibraryTestRunner $test): void {
+        $fixture = $test->initialize();
+        $test->loginOwner();
+        $test->recordCompletion($fixture['storyId']);
+
+        $test->check(
+            'POST UserLibrary.php action public',
+            ['success' => true, 'visibility' => 'public'],
+            $test->jsonRequest('POST', 'UserLibrary.php?action=public')
+        );
+        $library = $test->jsonRequest('GET', 'UserLibrary.php');
+        $test->check(
+            'GET UserLibrary.php owner shape',
+            [
+                'success' => true,
+                'visibility' => 'public',
+                'completedCount' => 1,
+            ],
+            [
+                'success' => $library['success'] ?? null,
+                'visibility' => $library['visibility'] ?? null,
+                'completedCount' => count($library['completedBooks'] ?? []),
+            ]
+        );
+
+        $test->loginViewer();
+        $private = $test->jsonRequest(
+            'GET',
+            'UserLibrary.php?library=' . rawurlencode(LIBRARY_OWNER_USERNAME)
+        );
+        $test->check(
+            'GET UserLibrary.php public viewer access',
+            ['visibility' => 'public', 'completedCount' => 1],
+            [
+                'visibility' => $private['visibility'] ?? null,
+                'completedCount' => count($private['completedBooks'] ?? []),
+            ]
+        );
+
+        $test->loginOwner();
+        $test->check(
+            'POST UserLibrary.php action private',
+            ['success' => true, 'visibility' => 'private'],
+            $test->jsonRequest('POST', 'UserLibrary.php?action=private')
+        );
+        $test->loginViewer();
+        $test->check(
+            'GET UserLibrary.php sanitizes private library',
+            [
+                'success' => true,
+                'visibility' => 'private',
+                'completedBooks' => [],
+                'achievements' => [],
+            ],
+            $test->jsonRequest(
+                'GET',
+                'UserLibrary.php?library=' . rawurlencode(LIBRARY_OWNER_USERNAME)
+            )
+        );
+    },
+    new LibraryTestRunner($client, $backend, $testing),
+    $client
+);
+
+$results[] = runTest(
+    'Test 6: Progress completion requires the final chapter at exactly 100%',
+    static function (LibraryTestRunner $test): void {
+        $fixture = $test->initialize();
+        $test->loginOwner();
+
+        $test->saveProgress(
+            $fixture['storyId'],
+            $fixture['firstChapterId'],
+            100
+        );
+        $library = $test->getLibrary();
+        $test->check(
+            'First chapter does not complete the story',
+            0,
+            count($library['completedBooks'] ?? [])
+        );
+
+        $test->saveProgress(
+            $fixture['storyId'],
+            $fixture['finalChapterId'],
+            '99.5'
+        );
+        $library = $test->getLibrary();
+        $test->check(
+            'Rounded 99.5 does not complete the story',
+            [
+                'completedCount' => 0,
+                'storedProgress' => 99,
+            ],
+            [
+                'completedCount' => count($library['completedBooks'] ?? []),
+                'storedProgress' => (function () use ($fixture): ?int {
+                    $statement = getDatabaseConnection()->prepare(
+                        'SELECT scrollPercentage FROM StoryProgress
+                         WHERE uuid = :uuid AND storyId = :storyId'
+                    );
+                    $statement->execute([
+                        ':uuid' => $fixture['ownerUuid'],
+                        ':storyId' => $fixture['storyId'],
+                    ]);
+                    $value = $statement->fetchColumn();
+                    return $value === false ? null : (int)$value;
+                })(),
+            ]
+        );
+
+        $test->saveProgress(
+            $fixture['storyId'],
+            $fixture['finalChapterId'],
+            100
+        );
+        $library = $test->getLibrary();
+        $test->check(
+            'Final chapter at exactly 100 completes the story',
+            1,
+            count($library['completedBooks'] ?? [])
+        );
+    },
+    new LibraryTestRunner($client, $backend, $testing),
+    $client
+);
+
+$results[] = runTest(
+    'Test 7: Unpublished completed stories remain owner history only',
+    static function (LibraryTestRunner $test): void {
+        $fixture = $test->initialize();
+        $test->loginOwner();
+        $test->recordCompletion($fixture['storyId']);
+
+        $database = getDatabaseConnection();
+        $statement = $database->prepare(
+            "UPDATE stories SET status = 'draft' WHERE storyId = :storyId"
+        );
+        $statement->execute([':storyId' => $fixture['storyId']]);
+
+        $ownerLibrary = $test->getLibrary();
+        $test->check(
+            'Owner retains unpublished completion history',
+            [
+                'completedCount' => 1,
+                'canOpen' => false,
+            ],
+            [
+                'completedCount' => count($ownerLibrary['completedBooks'] ?? []),
+                'canOpen' => $ownerLibrary['completedBooks'][0]['canOpen'] ?? null,
+            ]
+        );
+
+        $test->loginViewer();
+        $viewerLibrary = $test->getLibrary(LIBRARY_OWNER_USERNAME);
+        $test->check(
+            'Other viewers cannot see unpublished completion history',
+            0,
+            count($viewerLibrary['completedBooks'] ?? [])
+        );
+
+        $statement = $database->prepare(
+            "UPDATE stories SET status = 'published' WHERE storyId = :storyId"
+        );
+        $statement->execute([':storyId' => $fixture['storyId']]);
     },
     new LibraryTestRunner($client, $backend, $testing),
     $client
