@@ -6,6 +6,7 @@ require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Genre.php';
 require_once __DIR__ . '/Auth.php';
 require_once __DIR__ . '/ReportStorage.php';
+require_once __DIR__ . '/ChapterAudioStorage.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -61,11 +62,13 @@ try {
     );
     $statement->bindValue(':storyId', $storyId, PDO::PARAM_INT);
     $statement->execute();
+    $audioUrls = chapterAudioUrlsForStory($database, (int)$story['storyId']);
     $chapters = array_map(
         static fn(array $chapter): array => [
             'chapterId' => (int)$chapter['chapterId'],
             'chapterNum' => (int)$chapter['chapterNum'],
             'chapterTitle' => $chapter['chapterTitle'],
+            'hasAudio' => isset($audioUrls[(int)$chapter['chapterId']]),
         ],
         $statement->fetchAll()
     );

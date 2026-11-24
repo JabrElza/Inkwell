@@ -33,8 +33,8 @@ export default function Landing() {
         <span className="font-serif text-xl font-bold tracking-tight">inkwell</span>
         <div className="flex flex-wrap items-center justify-end gap-2.5">
           <Link to="/about" className="px-2 py-2.5 text-sm font-semibold text-foreground hover:underline">About</Link>
-          <Link to="/terms" className="px-2 py-2.5 text-sm font-semibold text-foreground hover:underline">Terms</Link>
-          <Link to="/privacy" className="px-2 py-2.5 text-sm font-semibold text-foreground hover:underline">Privacy</Link>
+          <Link to="/terms" state={{ from: '/' }} className="px-2 py-2.5 text-sm font-semibold text-foreground hover:underline">Terms</Link>
+          <Link to="/privacy" state={{ from: '/' }} className="px-2 py-2.5 text-sm font-semibold text-foreground hover:underline">Privacy</Link>
           <Link
             to="/sign-in"
             className="inline-flex items-center justify-center rounded-lg border border-border px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
