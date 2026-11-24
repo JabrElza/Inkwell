@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Auth.php';
+require_once __DIR__ . '/CityStorage.php';
 require_once __DIR__ . '/ProfilePictureStorage.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -47,8 +48,9 @@ try {
         }
     }
 
+    ensureCityColumn($database);
     $statement = $database->prepare(
-        'SELECT users.email, profiles.description, COALESCE(profiles.isHidden, 0) AS isHidden
+        'SELECT users.email, profiles.city, profiles.description, COALESCE(profiles.isHidden, 0) AS isHidden
          FROM users
          LEFT JOIN profiles ON profiles.uuid = users.uuid
          WHERE users.uuid = :uuid
@@ -150,6 +152,7 @@ try {
         'username' => $profileUser['username'],
         'email' => $profileDetails['email'],
         'description' => $profileDetails['description'] ?? '',
+        'city' => $isOwner ? ($profileDetails['city'] ?? '') : '',
         'hidden' => $isHidden,
         'isHidden' => $isHidden,
         'stories_authored' => $storiesAuthored,
