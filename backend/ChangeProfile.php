@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Auth.php';
+require_once __DIR__ . '/CityStorage.php';
 
 header('Content-Type: application/json');
 
@@ -33,7 +34,17 @@ try {
     $hasEmail = isset($_POST['email']) && is_string($_POST['email']);
     $hasPrivacy = array_key_exists('hidden', $_POST) || array_key_exists('isHidden', $_POST);
 
-    if (!$hasDescription && !$hasEmail && !$hasPrivacy) {
+    $hasCity = array_key_exists('city', $_POST);
+    $city = null;
+    if ($hasCity) {
+        if (!is_string($_POST['city']) || preg_match('/^.{0,100}$/us', trim($_POST['city'])) !== 1) {
+            fail(400, 'City must be 100 characters or fewer');
+        }
+        $city = trim($_POST['city']);
+        ensureCityColumn($database);
+    }
+
+    if (!$hasDescription && !$hasEmail && !$hasPrivacy && !$hasCity) {
         fail(400, 'Nothing to update');
     }
 
@@ -91,6 +102,14 @@ try {
             ':isHidden' => $isHidden,
             ':newIsHidden' => $isHidden,
         ]);
+    }
+
+    if ($hasCity) {
+        $statement = $database->prepare(
+            'INSERT INTO profiles (uuid, description, city) VALUES (:uuid, \'\', :city)
+             ON DUPLICATE KEY UPDATE city = :newCity'
+        );
+        $statement->execute([':uuid' => $user['uuid'], ':city' => $city, ':newCity' => $city]);
     }
 
     $database->commit();

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { listFeedStories } from '../lib/storyRepository.js'
+import { listFeedStories, listLocalStories } from '../lib/storyRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
 import { storyGenres } from '../lib/tagRepository.js'
 import BookmarkButton from '../components/BookmarkButton.jsx'
@@ -12,6 +12,20 @@ export default function Home() {
   const [stories, setStories] = useState([])
   const [status, setStatus] = useState('loading')
   const [selectedId, setSelectedId] = useState(null)
+  const [localOpen, setLocalOpen] = useState(false)
+  const [localStatus, setLocalStatus] = useState('loading')
+  const [localData, setLocalData] = useState({ city: '', stories: [] })
+
+  useEffect(() => {
+    if (!localOpen) return
+    let active = true
+    listLocalStories().then(data => {
+      if (active) { setLocalData(data); setLocalStatus('ready') }
+    }).catch(() => { if (active) setLocalStatus('error') })
+    const onKey = event => { if (event.key === 'Escape') setLocalOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => { active = false; window.removeEventListener('keydown', onKey) }
+  }, [localOpen])
   const saveScrollForStory = useFeedScrollRestoration('home', status === 'ready', location.key)
 
   useEffect(() => {
@@ -39,6 +53,31 @@ export default function Home() {
     <div className="mx-auto w-full max-w-3xl px-4 py-6 pb-20 md:px-6 md:pb-8 lg:max-w-6xl">
       <h1 className="text-2xl font-semibold">Recommended for You</h1>
       <p className="mt-1 text-sm text-muted-foreground">Choose a story to read.</p>
+
+      <button type="button" onClick={() => { setLocalStatus('loading'); setLocalOpen(true) }}
+        className="mt-4 rounded-xl border border-border bg-card px-4 py-2 font-semibold">Local</button>
+      {localOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setLocalOpen(false)}>
+          <section role="dialog" aria-modal="true" aria-labelledby="local-title" onClick={event => event.stopPropagation()}
+            className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-card p-5 text-card-foreground">
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="local-title" className="text-xl font-semibold">Local stories</h2>
+              <button type="button" autoFocus onClick={() => setLocalOpen(false)} className="rounded-md border border-border px-3 py-1">Close</button>
+            </div>
+            {localStatus === 'loading' && <p role="status" className="mt-4">Loading local stories…</p>}
+            {localStatus === 'error' && <p role="alert" className="mt-4">Local stories could not be loaded. Please try again.</p>}
+            {localStatus === 'ready' && !localData.city && <p className="mt-4">Add a city to your <Link to="/profile" className="underline" onClick={() => setLocalOpen(false)}>Profile</Link> to find local stories.</p>}
+            {localStatus === 'ready' && localData.city && localData.stories.length === 0 && <p className="mt-4">No local stories are available at the moment.</p>}
+            {localStatus === 'ready' && localData.stories.map(story => (
+              <Link key={story.storyId} to={`/story/${story.storyId}`} state={{ returnTo: '/home' }} onClick={() => setLocalOpen(false)}
+                className="mt-3 block rounded-xl border border-border p-3 [overflow-wrap:anywhere]">
+                <span className="block font-semibold">{story.storyTitle}</span>
+                <span className="text-sm text-muted-foreground">by {story.author}</span>
+              </Link>
+            ))}
+          </section>
+        </div>
+      )}
 
       {status === 'loading' && <p className="mt-7 text-sm text-muted-foreground" role="status">Loading stories…</p>}
       {status === 'error' && <p className="mt-7 text-sm text-destructive" role="alert">Stories could not be loaded. Please try again later.</p>}

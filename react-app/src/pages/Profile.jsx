@@ -390,8 +390,10 @@ export default function Profile() {
         </div>
       ) : (
         <div className="space-y-2">
-          <h2 className="text-sm font-semibold text-muted-foreground">City</h2>
-          <p className="text-sm">{profile.city || 'No city set.'}</p>
+          {isOwnProfile && <>
+            <h2 className="text-sm font-semibold text-muted-foreground">City</h2>
+            <p className="text-sm">{profile.city || 'No city set.'}</p>
+          </>}
           <h2 className="text-sm font-semibold text-muted-foreground">Description</h2>
           <p className="text-sm">
             {profile.description || (isOwnProfile ? 'No description yet. Click Edit Profile to add one.' : 'No description provided.')}
