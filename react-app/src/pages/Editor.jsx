@@ -757,7 +757,7 @@ function EditorSession({ initialStoryId }) {
       return;
     }
     if (file.size > maxAudioBytes) {
-      setAudioError({ chapterId, message: 'Audio file is too large. Choose a file that is 100 MB or smaller.' });
+      setAudioError({ chapterId, message: 'Audio file is too large. Choose a file that is 2 MB or smaller, or try compressing the audio.' });
       return;
     }
     setAudioError(null);
@@ -1309,7 +1309,7 @@ function EditorSession({ initialStoryId }) {
                     {audioUploading ? 'Uploading…' : activeChapter.audioUrl ? 'Replace audio' : 'Upload audio'}
                   </button>
                   {activeChapter.isTemporary && <span style={{ color: 'var(--muted-foreground)' }}>Save this chapter first to add audio.</span>}
-                  <span style={{ color: 'var(--muted-foreground)' }}>MP3 · 100 MB max</span>
+                  <span style={{ color: 'var(--muted-foreground)' }}>MP3 · 2 MB max</span>
                   {audioError?.chapterId === activeChapterId && <p role="alert" className="w-full" style={{ color: 'var(--danger)' }}>{audioError.message}</p>}
                 </div>
               )}
