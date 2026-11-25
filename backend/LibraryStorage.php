@@ -2,6 +2,33 @@
 
 declare(strict_types=1);
 
+function ensureLibraryTables(PDO $database): void
+{
+    $database->exec(
+        'CREATE TABLE IF NOT EXISTS libraryCompletions (
+            userUuid CHAR(36) NOT NULL,
+            storyId INT NOT NULL,
+            completedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (userUuid, storyId),
+            INDEX library_completions_story_idx (storyId)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+    );
+    $database->exec(
+        'CREATE TABLE IF NOT EXISTS libraryAchievements (
+            userUuid CHAR(36) NOT NULL,
+            achievementCode VARCHAR(64) NOT NULL,
+            awardedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (userUuid, achievementCode)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+    );
+    $database->exec(
+        "CREATE TABLE IF NOT EXISTS libraryVisibility (
+            userUuid CHAR(36) NOT NULL PRIMARY KEY,
+            visibility ENUM('public', 'private') NOT NULL DEFAULT 'public'
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+    );
+}
+
 function libraryResponse(int $status, array $data): never
 {
     http_response_code($status);
@@ -53,6 +80,10 @@ function normalizeLibraryVisibility(string $visibility): string
 
 function recordLibraryCompletion(PDO $database, string $userUuid, int $storyId): array
 {
+    if (!$database->inTransaction()) {
+        ensureLibraryTables($database);
+    }
+
     $statement = $database->prepare(
         "SELECT storyId FROM stories
          WHERE storyId = :storyId AND status = 'published'
@@ -116,6 +147,7 @@ function updateLibraryVisibility(
     string $userUuid,
     string $visibility
 ): array {
+    ensureLibraryTables($database);
     $visibility = normalizeLibraryVisibility($visibility);
 
     $statement = $database->prepare(
@@ -137,6 +169,7 @@ function updateLibraryVisibility(
 
 function getLibrary(PDO $database, string $viewerUuid, ?string $libraryUsername): array
 {
+    ensureLibraryTables($database);
     if ($libraryUsername === null) {
         $statement = $database->prepare(
             'SELECT uuid, username FROM users WHERE uuid = :uuid LIMIT 1'

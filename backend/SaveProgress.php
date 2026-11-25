@@ -124,6 +124,8 @@ try {
         exit;
     }
 
+    ensureLibraryTables($database);
+
     $database->beginTransaction();
     try {
         $statement = $database->prepare(
@@ -139,7 +141,7 @@ try {
         $statement->bindValue(':scrollPercentage', $scrollPercentage, PDO::PARAM_INT);
         $statement->execute();
 
-        if ($rawScrollPercentage === 100.0 && $story['status'] === 'published') {
+        if ($rawScrollPercentage >= 90.0 && $story['status'] === 'published') {
             $finalChapter = $database->prepare(
                 "SELECT chapterId
                  FROM chapters

@@ -128,6 +128,24 @@ async function copyTextToClipboard(text) {
   }
 }
 
+async function saveReadingProgress(snapshot, keepalive = false) {
+  const formData = new FormData()
+  formData.append('storyId', snapshot.storyId)
+  formData.append('chapterId', snapshot.chapterId)
+  formData.append('scrollPercentage', snapshot.scrollPercentage.toFixed(2))
+
+  const response = await fetch('backend/SaveProgress.php', {
+    method: 'POST',
+    credentials: 'include',
+    keepalive,
+    body: formData,
+  })
+  if (!response.ok) {
+    const data = await response.json().catch(() => null)
+    throw new Error(data?.error || 'Unable to save reading progress')
+  }
+}
+
 export default function StoryView() {
   const { storyId } = useParams()
   const location = useLocation()
@@ -194,6 +212,26 @@ export default function StoryView() {
   const pageIndex = pageSelection.chapterId === selectedChapterId
     ? Math.max(0, Math.min(pageSelection.index, pageCount - 1)) : 0
   const blocks = reading.pages[pageIndex]
+  const chapters = story?.chapters ?? []
+  const latestChapterId = chapters[chapters.length - 1]?.chapterId ?? null
+  const overallReadingPercentage = pageCount > 0
+    ? Math.max(0, Math.min(100, ((pageIndex + currentScrollPercentage / 100) / pageCount) * 100))
+    : 0
+  const progressSnapshotRef = useRef(null)
+  const completionSaveRef = useRef(null)
+
+  useEffect(() => {
+    progressSnapshotRef.current = {
+      storyId,
+      chapterId: selectedChapterId,
+      scrollPercentage: overallReadingPercentage,
+      canSave: selectedChapterId !== null
+        && chapter?.chapterId === selectedChapterId
+        && chapterStatus === 'ready'
+        && !isFirstStoryLoad,
+    }
+  }, [storyId, selectedChapterId, overallReadingPercentage, chapter?.chapterId,
+    chapterStatus, isFirstStoryLoad])
 
   function clearSearch() {
     searchRequestRef.current += 1
@@ -339,7 +377,10 @@ export default function StoryView() {
 
     async function loadProgress() {
       try {
-        const response = await fetch('backend/GetProgress.php', { credentials: 'include', cache: 'no-store' })
+        const response = await fetch(`backend/GetProgress.php?storyId=${encodeURIComponent(storyId)}`, {
+          credentials: 'include',
+          cache: 'no-store',
+        })
         if (!active) return
 
         const data = await response.json()
@@ -506,24 +547,44 @@ export default function StoryView() {
 
   useEffect(() => {
     const interval = setInterval(() => {
-      if (selectedChapterId !== null && chapter?.chapterId === selectedChapterId && chapterStatus === 'ready' && !isFirstStoryLoad) {
-        const formData = new FormData()
-        formData.append('storyId', storyId)
-        formData.append('chapterId', selectedChapterId)
-        formData.append('scrollPercentage', (((pageIndex + currentScrollPercentage / 100) / pageCount) * 100).toFixed(2))
+      const snapshot = progressSnapshotRef.current
+      if (!snapshot?.canSave) return
+      saveReadingProgress(snapshot).catch((error) => {
+        console.error('Failed to save progress:', error)
+      })
+    }, 5000)
 
-        fetch('backend/SaveProgress.php', {
-          method: 'POST',
-          credentials: 'include',
-          body: formData,
-        }).catch((error) => {
+    return () => {
+      clearInterval(interval)
+      const snapshot = progressSnapshotRef.current
+      if (snapshot?.canSave) {
+        saveReadingProgress(snapshot, true).catch((error) => {
           console.error('Failed to save progress:', error)
         })
       }
-    }, 5000)
+    }
+  }, [])
 
-    return () => clearInterval(interval)
-  }, [storyId, selectedChapterId, currentScrollPercentage, pageIndex, pageCount, chapterStatus, isFirstStoryLoad, chapter?.chapterId])
+  useEffect(() => {
+    const snapshot = progressSnapshotRef.current
+    const isLatestChapter = latestChapterId !== null
+      && Number(selectedChapterId) === Number(latestChapterId)
+    const completionKey = isLatestChapter && snapshot?.canSave
+      ? `${storyId}:${selectedChapterId}`
+      : null
+
+    if (!completionKey || overallReadingPercentage < 90
+      || completionSaveRef.current === completionKey) {
+      return
+    }
+
+    completionSaveRef.current = completionKey
+    saveReadingProgress(snapshot).catch((error) => {
+      completionSaveRef.current = null
+      console.error('Failed to record story completion:', error)
+    })
+  }, [latestChapterId, overallReadingPercentage, selectedChapterId, storyId,
+    chapterStatus, isFirstStoryLoad, chapter?.chapterId])
 
   useEffect(() => {
   let active = true
@@ -578,7 +639,6 @@ export default function StoryView() {
   }, [showContents, contents, storyId])
 
 
-  const chapters = story?.chapters ?? []
   const hasStoryAudio = chapters.some((item) => item.hasAudio) || Boolean(chapter?.audioUrl)
   const annotationsHidden = annotationVisibility.storyId === storyId
     ? annotationVisibility.hidden

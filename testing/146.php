@@ -337,7 +337,7 @@ $results[] = runTest(
             'POST RecordBookCompletion.php'
         );
 
-        $library = $test->getLibrary();
+        $library = $test->jsonRequest('GET', 'UserLibrary.php');
         $completedIds = array_map(
             static fn(array $book): int => (int)$book['storyId'],
             $library['completedBooks'] ?? []
@@ -441,7 +441,7 @@ $results[] = runTest(
         );
 
         $test->loginOwner();
-        $library = $test->getLibrary();
+        $library = $test->jsonRequest('GET', 'UserLibrary.php');
         $test->check(
             'GET private library as owner',
             [
@@ -577,7 +577,7 @@ $results[] = runTest(
 );
 
 $results[] = runTest(
-    'Test 6: Progress completion requires the final chapter at exactly 100%',
+    'Test 6: Progress completion requires 90% of the final chapter',
     static function (LibraryTestRunner $test): void {
         $fixture = $test->initialize();
         $test->loginOwner();
@@ -597,14 +597,14 @@ $results[] = runTest(
         $test->saveProgress(
             $fixture['storyId'],
             $fixture['finalChapterId'],
-            '99.5'
+            '89.99'
         );
-        $library = $test->getLibrary();
+        $library = $test->jsonRequest('GET', 'UserLibrary.php');
         $test->check(
-            'Rounded 99.5 does not complete the story',
+            'Final chapter below 90% does not complete the story',
             [
                 'completedCount' => 0,
-                'storedProgress' => 99,
+                'storedProgress' => 90,
             ],
             [
                 'completedCount' => count($library['completedBooks'] ?? []),
@@ -626,11 +626,11 @@ $results[] = runTest(
         $test->saveProgress(
             $fixture['storyId'],
             $fixture['finalChapterId'],
-            100
+            90
         );
-        $library = $test->getLibrary();
+        $library = $test->jsonRequest('GET', 'UserLibrary.php');
         $test->check(
-            'Final chapter at exactly 100 completes the story',
+            'Final chapter at 90% completes the story',
             1,
             count($library['completedBooks'] ?? [])
         );
