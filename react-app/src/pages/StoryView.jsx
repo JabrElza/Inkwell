@@ -10,6 +10,7 @@ import BookmarkButton from '../components/BookmarkButton.jsx'
 import ReportButton from '../components/ReportButton.jsx'
 import { getAnnotations } from '../lib/annotationRepository.js'
 import { searchInStory } from '../lib/storySearchRepository.js'
+import DefineMenu from '../components/DefineMenu.jsx'
 
 // Retain the original chapter-wide text coordinates used by annotations.
 // HR changes pages, but contributes no text or annotation offset of its own.
@@ -1074,6 +1075,7 @@ export default function StoryView() {
             </section>
           ) : (
             <div id="story-reading-page" className={`relative mt-4 rounded-xl border border-border bg-card p-5 sm:p-6 transition-all ${chapters.length > 1 || pageCount > 1 ? 'px-16 sm:px-20' : ''} ${highlightScrollPosition ? 'ring-2 ring-blue-400' : ''}`}>
+              <DefineMenu containerId="story-reading-page" />
             {hasPreviousChapter && (
               <button
                 type="button"
