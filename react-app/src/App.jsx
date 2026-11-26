@@ -13,6 +13,7 @@ import NotFound from './pages/NotFound.jsx'
 import Editor from './pages/Editor.jsx'
 import StoryView from './pages/StoryView.jsx'
 import Profile from './pages/Profile.jsx'
+import Statistics from './pages/Statistics.jsx'
 import ForgotPassword from './pages/ForgotPassword.jsx'
 import ResetPassword from './pages/ResetPassword.jsx'
 import MyStories from './pages/MyStories.jsx'
@@ -76,6 +77,7 @@ export default function App() {
               </AuthOnlyRoute>
             )}
           />
+          <Route path="/statistics/:storyId" element={<AuthOnlyRoute><Statistics /></AuthOnlyRoute>} />
           <Route
             path="/profile"
             element={(
