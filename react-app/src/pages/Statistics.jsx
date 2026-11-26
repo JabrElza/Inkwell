@@ -89,7 +89,7 @@ export default function Statistics() {
                   <th scope="row" className="max-w-72 whitespace-normal break-words p-3">{chapter.chapterTitle}</th>
                   {chapterMetrics(chapter.statistics).map(([label, value]) => <td key={label} className="p-3">{value}</td>)}
                   <td className="p-3"><button type="button"
-                    className="rounded-md border border-border px-3 py-2 font-semibold hover:bg-muted"
+                    className="relative rounded-md border border-border px-3 py-2 font-semibold hover:bg-muted"
                     aria-expanded={selected?.chapter.chapterId === chapter.chapterId}
                     aria-controls="chapter-statistics-detail" onClick={() => showDetails(chapter)}
                   >View Details<span className="sr-only"> for {chapter.chapterTitle}</span></button></td>
