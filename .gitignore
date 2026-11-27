@@ -10,3 +10,4 @@ backend/dbCredentials.php
 /local_testing/
 testing/134Init.php
 testing/134TextTest.php
+backend/dictionaryKey.local.php
