@@ -70,7 +70,8 @@ try {
         "SELECT LOWER(TABLE_NAME) AS tableName
          FROM information_schema.TABLES
          WHERE TABLE_SCHEMA = DATABASE()
-           AND LOWER(TABLE_NAME) IN ('storyprogress', 'reports')"
+           AND LOWER(TABLE_NAME) IN ('storyprogress', 'reports', 'readingvisitevents',
+               'statisticsstoryreaders', 'statisticschapterreaders')"
     )->fetchAll(PDO::FETCH_COLUMN);
     if (in_array('storyprogress', $optionalTables, true)) {
         $database->prepare('DELETE FROM StoryProgress WHERE storyId = :storyId')
@@ -79,6 +80,12 @@ try {
     if (in_array('reports', $optionalTables, true)) {
         $database->prepare('DELETE FROM reports WHERE storyId = :storyId')
             ->execute([':storyId' => $storyId]);
+    }
+    foreach (['readingVisitEvents', 'statisticsStoryReaders', 'statisticsChapterReaders'] as $table) {
+        if (in_array(strtolower($table), $optionalTables, true)) {
+            $database->prepare("DELETE FROM `{$table}` WHERE storyId = :storyId")
+                ->execute([':storyId' => $storyId]);
+        }
     }
 
     foreach (['bookmarks', 'comments', 'storyRatings', 'chapters'] as $table) {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Auth.php';
 require_once __DIR__ . '/LibraryStorage.php';
+require_once __DIR__ . '/StatisticsStorage.php';
 require_once __DIR__ . '/Response.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -125,6 +126,7 @@ try {
     }
 
     ensureLibraryTables($database);
+    ensureStatisticsTables($database);
 
     $database->beginTransaction();
     try {
@@ -140,6 +142,9 @@ try {
         $statement->bindValue(':chapterId', $chapterId, PDO::PARAM_INT);
         $statement->bindValue(':scrollPercentage', $scrollPercentage, PDO::PARAM_INT);
         $statement->execute();
+
+        // Retain the raw threshold: rounding 89.9 to 90 must not finish a chapter.
+        saveStatisticsChapterProgress($database, $userUuid, $storyId, $chapterId, $rawScrollPercentage);
 
         if ($rawScrollPercentage >= 90.0 && $story['status'] === 'published') {
             $finalChapter = $database->prepare(
