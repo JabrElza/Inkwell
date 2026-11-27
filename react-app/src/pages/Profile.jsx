@@ -521,6 +521,10 @@ export default function Profile() {
               >
                 {isOwnProfile ? 'Edit story' : 'Read story'}
               </Link>
+              {isOwnProfile && <Link
+                to={`/statistics/${encodeURIComponent(story.storyId)}`}
+                className="rounded-md border border-border px-3 py-2 text-sm font-semibold hover:bg-muted"
+              >View Statistics</Link>}
             </div>
           </article>
         )
