@@ -380,6 +380,7 @@ const HIGHLIGHT_COLORS = [['Yellow', '#fde047'], ['Green', '#bbf7d0'], ['Pink', 
 const FONT_OPTIONS = [['Arial', 'Arial'], ['Georgia', 'Georgia'], ['Courier', 'Courier New'], ['Times', 'Times New Roman']];
 const COVER_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
+const MAX_CHAPTER_IMAGE_BYTES = 2 * 1024 * 1024;
 
 async function hasSupportedCoverSignature(file) {
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
@@ -1040,7 +1041,7 @@ function EditorSession({ initialStoryId }) {
     setImageError('');
     try {
       if (!COVER_IMAGE_TYPES.has(file.type)) throw new Error('Unsupported file type. Choose a JPG, PNG, or WebP image.');
-      if (file.size > MAX_COVER_BYTES) throw new Error('Image is too large. Choose a file that is 5 MB or smaller.');
+      if (file.size > MAX_CHAPTER_IMAGE_BYTES) throw new Error('Image is too large. Choose a file that is 2 MB or smaller.');
       if (!(await hasSupportedCoverSignature(file))) throw new Error('This file is not a valid JPG, PNG, or WebP image.');
       ensureSession();
       const form = new FormData();
