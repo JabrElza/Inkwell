@@ -404,6 +404,8 @@ export default function Profile() {
         </div>
       )}
 
+      <AchievementBadges earnedBadges={profile.earned_badges} showCatalog={isOwnProfile} />
+
       {isOwnProfile && (
         <section aria-labelledby="profile-privacy-heading" className="space-y-3 rounded-xl border border-border p-4">
           <h2 id="profile-privacy-heading" className="text-sm font-semibold">Profile Privacy</h2>
@@ -471,8 +473,6 @@ export default function Profile() {
           )}
         </section>
       )}
-
-      <AchievementBadges earnedBadges={profile.earned_badges} showCatalog={isOwnProfile} />
 
       <ReadingLibrary key={isOwnProfile ? 'own' : profile.username} username={profile.username} isOwnProfile={isOwnProfile} />
 

@@ -5,7 +5,7 @@ function count(value) {
 function StatisticIcon({ label }) {
   const shapes = {
     'Published stories': <><path d="M12 6c-2.1-1.5-5.1-1.8-9-1v13c3.9-.8 6.9-.5 9 1 2.1-1.5 5.1-1.8 9-1V5c-3.9-.8-6.9-.5-9 1Z" /><path d="M12 6v13" /></>,
-    Achievements: <><circle cx="12" cy="9" r="5" /><path d="m8.5 13-2 8 5.5-2 5.5 2-2-8" /></>,
+    'Badges earned': <><circle cx="12" cy="9" r="5" /><path d="m8.5 13-2 8 5.5-2 5.5 2-2-8" /></>,
     'Published chapters': <><path d="M6 3h9l3 3v15H6V3Z" /><path d="M15 3v4h3M9 11h6M9 14h6M9 17h4" /></>,
     Followers: <><circle cx="9" cy="8" r="3" /><path d="M3 20v-2a6 6 0 0 1 12 0v2H3ZM17 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 4v2h-3" /></>,
   }
@@ -23,7 +23,7 @@ export default function PublicProfileStatistics({ profile }) {
   const earnedBadges = Array.isArray(profile.earned_badges) ? profile.earned_badges.length : 0
   const items = [
     ['Published stories', publishedStories],
-    ['Achievements', earnedBadges],
+    ['Badges earned', earnedBadges],
   ]
 
   const publishedChapters = count(statistics.publishedChapters)
