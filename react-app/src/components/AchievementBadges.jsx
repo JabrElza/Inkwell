@@ -11,17 +11,17 @@ const badges = [
   { id: 'five_chapters', name: 'Chapter Builder', detail: 'Publish five chapters', symbol: '▤' },
 ]
 
-export default function AchievementBadges({ earnedBadges = [] }) {
+export default function AchievementBadges({ earnedBadges = [], showCatalog = true }) {
   const [expanded, setExpanded] = useState(false)
-  const earned = new Set(earnedBadges)
+  const earned = new Set(Array.isArray(earnedBadges) ? earnedBadges : [])
   const earnedList = badges.filter((badge) => earned.has(badge.id))
-  const visibleBadges = expanded ? badges : earnedList
+  const visibleBadges = showCatalog && expanded ? badges : earnedList
 
   return (
     <section aria-labelledby="achievements-heading" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="achievements-heading" className="text-lg">Achievements</h2>
-        <button
+        {showCatalog && <button
           type="button"
           aria-expanded={expanded}
           aria-controls="achievement-list"
@@ -29,10 +29,10 @@ export default function AchievementBadges({ earnedBadges = [] }) {
           className="rounded-lg px-2 py-1 text-sm font-medium text-foreground underline underline-offset-4 hover:bg-muted"
         >
           {expanded ? 'Show earned only' : earnedList.length === 0 ? 'See badges you can earn' : 'See all badges'}
-        </button>
+        </button>}
       </div>
-      {earnedList.length === 0 && !expanded && (
-        <p className="text-sm text-muted-foreground">No badges earned yet.</p>
+      {earnedList.length === 0 && (!showCatalog || !expanded) && (
+        <p className="text-sm text-muted-foreground">No achievements earned yet.</p>
       )}
       <ul id="achievement-list" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {visibleBadges.map((badge) => {

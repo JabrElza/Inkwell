@@ -3,6 +3,7 @@ import { getFollowStatus, getProfile, setFollowing, setProfileHidden, updateProf
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
 import AchievementBadges from '../components/AchievementBadges.jsx'
+import PublicProfileStatistics from '../components/PublicProfileStatistics.jsx'
 import ReadingLibrary from '../components/ReadingLibrary.jsx'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
 import { listFeedStories } from '../lib/storyRepository.js'
@@ -275,7 +276,7 @@ export default function Profile() {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-5 py-10 space-y-6">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">
           {profile.profilePictureUrl ? (
             <img
@@ -293,7 +294,7 @@ export default function Profile() {
           )}
           <div>
             <h1 className="text-2xl font-semibold">{profile.username}</h1>
-            {!isEditing && <p className="text-sm text-muted-foreground">{profile.email}</p>}
+            {!isEditing && isOwnProfile && <p className="text-sm text-muted-foreground">{profile.email}</p>}
           </div>
         </div>
         {isOwnProfile && !isEditing && (
@@ -320,6 +321,8 @@ export default function Profile() {
           </button>
         )}
       </div>
+
+      <PublicProfileStatistics profile={profile} />
 
       {isEditing ? (
         <div className="space-y-4">
@@ -469,9 +472,9 @@ export default function Profile() {
         </section>
       )}
 
-      <ReadingLibrary key={isOwnProfile ? 'own' : profile.username} username={profile.username} isOwnProfile={isOwnProfile} />
+      <AchievementBadges earnedBadges={profile.earned_badges} showCatalog={isOwnProfile} />
 
-      <AchievementBadges earnedBadges={profile.earned_badges} />
+      <ReadingLibrary key={isOwnProfile ? 'own' : profile.username} username={profile.username} isOwnProfile={isOwnProfile} />
 
       
   <div className="space-y-2">
