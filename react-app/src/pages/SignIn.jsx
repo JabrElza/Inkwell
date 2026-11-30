@@ -31,6 +31,8 @@ export default function SignIn() {
       }
       await refresh()
       navigate('/home', { replace: true })
+    } catch {
+      setFormError('Unable to sign in. Please try again.')
     } finally {
       setSubmitting(false)
     }
