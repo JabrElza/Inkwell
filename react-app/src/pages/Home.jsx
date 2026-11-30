@@ -6,9 +6,11 @@ import { storyGenres } from '../lib/tagRepository.js'
 import BookmarkButton from '../components/BookmarkButton.jsx'
 import StoryPreview from '../components/StoryPreview.jsx'
 import { useFeedScrollRestoration } from '../lib/feedScroll.js'
+import { useTranslation } from 'react-i18next'
 
 export default function Home() {
   const location = useLocation()
+  const { t } = useTranslation()
   const [stories, setStories] = useState([])
   const [status, setStatus] = useState('loading')
   const [selectedId, setSelectedId] = useState(null)
@@ -51,11 +53,11 @@ export default function Home() {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 pb-20 md:px-6 md:pb-8 lg:max-w-6xl">
-      <h1 className="text-2xl font-semibold">Recommended for You</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Choose a story to read.</p>
+      <h1 className="text-2xl font-semibold">{t('home.title')}</h1>
+      <p className="mt-1 text-sm text-muted-foreground">{t('home.subtitle')}</p>
 
       <button type="button" onClick={() => { setLocalStatus('loading'); setLocalOpen(true) }}
-        className="mt-4 rounded-xl border border-border bg-card px-4 py-2 font-semibold">Local</button>
+        className="mt-4 rounded-xl border border-border bg-card px-4 py-2 font-semibold">{t('home.local')}</button>
       {localOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setLocalOpen(false)}>
           <section role="dialog" aria-modal="true" aria-labelledby="local-title" onClick={event => event.stopPropagation()}
@@ -99,7 +101,7 @@ export default function Home() {
               to={`/story/${story.storyId}`}
               state={{ returnTo: '/home', feedKey: 'home' }}
               onClick={() => saveScrollForStory(story.storyId)}
-              aria-label={`Read ${story.storyTitle}`}
+              aria-label={t('home.readStory', { title: story.storyTitle })}
               className="flex-none rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               <img
@@ -116,7 +118,9 @@ export default function Home() {
               </p>
               {story.description?.trim() && <p className="mt-2 text-sm text-muted-foreground">{story.description.trim()}</p>}
               <div className="mt-2 flex flex-wrap gap-1">{storyGenres(story).map(genre => (
-                <span key={genre} className="rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">{genre}</span>
+                <span key={genre} className="rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">
+                  {genre === 'Uncategorized' ? t('home.uncategorized') : genre}
+                </span>
               ))}</div>
               {(story.rating != null || story.chapterCount != null) && (
                 <div className="mt-2 flex flex-wrap gap-x-3 text-xs text-muted-foreground">

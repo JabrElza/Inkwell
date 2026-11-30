@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
 import { signIn } from '../lib/api.js'
+import { useTranslation } from 'react-i18next'
 
 export default function SignIn() {
   const navigate = useNavigate()
   const { refresh } = useAuth()
+  const { t } = useTranslation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
@@ -17,8 +19,8 @@ export default function SignIn() {
     setFormError('')
 
     const errors = {}
-    if (!email) errors.email = 'Email is required'
-    if (!password) errors.password = 'Password is required'
+    if (!email) errors.email = t('signIn.emailRequired')
+    if (!password) errors.password = t('signIn.passwordRequired')
     setFieldErrors(errors)
     if (Object.keys(errors).length > 0) return
 
@@ -26,13 +28,13 @@ export default function SignIn() {
     try {
       const result = await signIn(email, password)
       if (!result.success) {
-        setFormError(result.error || 'Incorrect email or password')
+        setFormError(result.error || t('signIn.incorrectCredentials'))
         return
       }
       await refresh()
       navigate('/home', { replace: true })
     } catch {
-      setFormError('Unable to sign in. Please try again.')
+      setFormError(t('signIn.failure'))
     } finally {
       setSubmitting(false)
     }
@@ -47,10 +49,10 @@ export default function SignIn() {
         </Link>
         <div className="relative z-10 space-y-6">
           <blockquote className="font-serif text-2xl font-semibold leading-tight text-foreground lg:text-3xl xl:text-4xl">
-            &ldquo;Every great story begins with a single word.&rdquo;
+            &ldquo;{t('signIn.quote')}&rdquo;
           </blockquote>
           <p className="text-base text-muted-foreground max-w-[32ch]">
-            Join thousands of authors sharing their worlds with readers who care.
+            {t('signIn.intro')}
           </p>
         </div>
         <div className="absolute -bottom-24 -right-24 w-80 h-80 rounded-full opacity-40 bg-primary" />
@@ -64,8 +66,8 @@ export default function SignIn() {
         </Link>
         <div className="w-full max-w-md space-y-7">
           <div className="space-y-2">
-            <h1 className="text-3xl font-semibold">Welcome back</h1>
-            <p className="text-muted-foreground">Sign in to continue your story</p>
+            <h1 className="text-3xl font-semibold">{t('signIn.title')}</h1>
+            <p className="text-muted-foreground">{t('signIn.subtitle')}</p>
           </div>
 
           <form className="space-y-5" noValidate onSubmit={handleSubmit}>
@@ -77,7 +79,7 @@ export default function SignIn() {
 
             <div className="space-y-1.5">
               <label htmlFor="signin-email" className="text-sm font-medium text-foreground">
-                Email
+                {t('signIn.email')}
               </label>
               <input
                 id="signin-email"
@@ -94,10 +96,10 @@ export default function SignIn() {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <label htmlFor="signin-password" className="text-sm font-medium text-foreground">
-                  Password
+                  {t('signIn.password')}
                 </label>
                 <Link to="/forgot-password" className="text-xs text-muted-foreground hover:underline">
-                  Forgot password?
+                  {t('signIn.forgotPassword')}
                 </Link>
               </div>
               <input
@@ -117,14 +119,14 @@ export default function SignIn() {
               disabled={submitting}
               className="w-full rounded-lg bg-primary py-3 text-sm font-semibold text-primary-foreground transition-colors hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {submitting ? 'Signing in…' : 'Sign In'}
+              {submitting ? t('signIn.signingIn') : t('landing.signIn')}
             </button>
           </form>
 
           <p className="text-center text-sm text-muted-foreground">
-            Don&apos;t have an account?{' '}
+            {t('signIn.noAccount')}{' '}
             <Link to="/sign-up" className="font-semibold text-foreground hover:underline">
-              Join inkwell
+              {t('signIn.join')}
             </Link>
           </p>
         </div>

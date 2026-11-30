@@ -25,6 +25,7 @@ export async function fetchSession() {
   return {
     guest: data.guest !== false,
     username: typeof data.username === 'string' ? data.username : null,
+    language: typeof data.language === 'string' ? data.language : null,
   }
 }
 
@@ -61,6 +62,30 @@ export async function logout() {
   return {
     success: response.ok && data.success === true,
   }
+}
+
+export async function setLanguage(language) {
+  const body = new FormData()
+  body.append('language', language)
+  const response = await fetch('backend/SetLanguage.php', {
+    method: 'POST',
+    credentials: 'include',
+    cache: 'no-store',
+    body,
+  })
+  const text = await response.text()
+  let data
+  try {
+    data = JSON.parse(text)
+  } catch {
+    data = parseTextResponse(text)
+  }
+
+  if (!response.ok || data.success !== true) {
+    throw new Error(typeof data.error === 'string' ? data.error : 'Unable to update language')
+  }
+
+  return data
 }
 
 // backend/SignUp.php expects a POST with the Sign Up form fields.

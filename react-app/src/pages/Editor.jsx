@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { requiredTagOptions, tagName } from '../lib/tagRepository.js';
 import { removeStoryCover, uploadStoryCover } from '../lib/coverRepository.js';
 import { audioFileTypes, maxAudioBytes, uploadChapterAudio } from '../lib/audioRepository.js';
+import { useTranslation } from 'react-i18next';
 
 // Caret offsets use DOM UTF-16 units, with explicit separators for block/BR
 // boundaries. Never compare raw HTML offsets: formatting is not chapter text.
@@ -400,8 +401,8 @@ async function request(url, options = {}) {
   return data;
 }
 
-const TEXT_COLORS = [['Black', '#111827'], ['Red', '#dc2626'], ['Blue', '#2563eb'], ['Green', '#15803d'], ['Purple', '#7e22ce']];
-const HIGHLIGHT_COLORS = [['Yellow', '#fde047'], ['Green', '#bbf7d0'], ['Pink', '#fbcfe8'], ['Blue', '#bfdbfe'], ['None', 'transparent']];
+const TEXT_COLORS = [['editor.black', '#111827'], ['editor.red', '#dc2626'], ['editor.blue', '#2563eb'], ['editor.green', '#15803d'], ['editor.purple', '#7e22ce']];
+const HIGHLIGHT_COLORS = [['editor.yellow', '#fde047'], ['editor.green', '#bbf7d0'], ['editor.pink', '#fbcfe8'], ['editor.blue', '#bfdbfe'], ['editor.none', 'transparent']];
 const FONT_OPTIONS = [['Arial', 'Arial'], ['Georgia', 'Georgia'], ['Courier', 'Courier New'], ['Times', 'Times New Roman']];
 const COVER_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
@@ -438,6 +439,7 @@ export default function Editor() {
 }
 
 function EditorSession({ initialStoryId }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   const [isOwner, setIsOwner] = useState(!initialStoryId);
@@ -1344,13 +1346,16 @@ function EditorSession({ initialStoryId }) {
                 <button type="button" disabled={accessRevoked || loading || !activeChapter || imageUploading} onMouseDown={event => event.preventDefault()} onClick={beginImageInsertion} className="px-2.5 py-1 rounded-lg text-xs disabled:opacity-50" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{imageUploading ? 'Uploading…' : 'Insert Image'}</button>
                 {selectedImage && editorRef.current?.contains(selectedImage) && <button type="button" disabled={accessRevoked || imageUploading} onMouseDown={event => event.preventDefault()} onClick={removeChapterImage} className="px-2.5 py-1 rounded-lg text-xs disabled:opacity-50" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>Remove Image</button>}
                 {TOOLBAR_ACTIONS.map(([label, type, arg]) => <button key={label} onMouseDown={event => { event.preventDefault(); if (type === 'pageBreak') { insertEditorPageBreak(editorRef.current); syncEditorContent(); } else if (type === 'block') toggleBlockFormat(arg); else applyFormat(arg); }} className="px-2.5 py-1 rounded-lg text-xs" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{label}</button>)}
-                {[["Text Color", "color"], ["Highlight", "highlight"], ["Font", "font"]].map(([label, menu]) => (
+                {[[t('editor.textColor'), "color"], ["Highlight", "highlight"], ["Font", "font"]].map(([label, menu]) => (
                   <div key={menu} className="relative">
                     <button type="button" aria-label={label} aria-expanded={formatMenu === menu} onMouseDown={event => event.preventDefault()} onClick={() => setFormatMenu(current => current === menu ? null : menu)} className="px-2.5 py-1 rounded-lg text-xs" style={{ background: 'var(--muted)', color: 'var(--foreground)' }}>{label} ▾</button>
                     {formatMenu === menu && <div className="absolute top-full left-0 z-30 mt-1 p-2 rounded-lg shadow-lg flex flex-wrap gap-1 min-w-36 max-w-56" style={{ background: 'var(--background)', border: '1px solid var(--border)' }}>
-                      {(menu === 'color' ? TEXT_COLORS : menu === 'highlight' ? HIGHLIGHT_COLORS : FONT_OPTIONS).map(([name, value]) => (
-                        <button key={name} type="button" title={name} aria-label={`${label}: ${name}`} onMouseDown={event => { event.preventDefault(); applyFormat(menu === 'color' ? 'foreColor' : menu === 'highlight' ? 'hiliteColor' : 'fontName', value); setFormatMenu(null); }} className="rounded px-2 py-1 text-xs border" style={{ borderColor: 'var(--border)', background: menu === 'highlight' && value !== 'transparent' ? value : 'var(--card)', color: menu === 'color' ? value : 'var(--foreground)', fontFamily: menu === 'font' ? value : undefined }}>{menu === 'font' ? name : menu === 'color' ? `● ${name}` : name}</button>
-                      ))}
+                      {(menu === 'color' ? TEXT_COLORS : menu === 'highlight' ? HIGHLIGHT_COLORS : FONT_OPTIONS).map(([name, value]) => {
+                        const displayName = menu === 'font' ? name : t(name)
+                        return (
+                        <button key={name} type="button" title={displayName} aria-label={`${label}: ${displayName}`} onMouseDown={event => { event.preventDefault(); applyFormat(menu === 'color' ? 'foreColor' : menu === 'highlight' ? 'hiliteColor' : 'fontName', value); setFormatMenu(null); }} className="rounded px-2 py-1 text-xs border" style={{ borderColor: 'var(--border)', background: menu === 'highlight' && value !== 'transparent' ? value : 'var(--card)', color: menu === 'color' ? value : 'var(--foreground)', fontFamily: menu === 'font' ? value : undefined }}>{menu === 'font' ? displayName : menu === 'color' ? `● ${displayName}` : displayName}</button>
+                        )
+                      })}
                     </div>}
                   </div>
                 ))}

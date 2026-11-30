@@ -1,0 +1,109 @@
+{
+  "common": {
+    "cancel": "Cancel",
+    "close": "Close",
+    "loading": "Loading…",
+    "save": "Save",
+    "saving": "Saving…",
+    "language": "Language"
+  },
+  "navigation": {
+    "feed": "Feed",
+    "following": "Following",
+    "search": "Search",
+    "messages": "Messages",
+    "write": "Write",
+    "profile": "Profile",
+    "home": "Inkwell home",
+    "main": "Main navigation",
+    "about": "About Us",
+    "terms": "Terms of Service",
+    "privacy": "Privacy Policy",
+    "logout": "Logout",
+    "loggingOut": "Logging you out",
+    "darkMode": "Switch to dark mode",
+    "lightMode": "Switch to light mode"
+  },
+  "landing": {
+    "about": "About",
+    "terms": "Terms",
+    "privacy": "Privacy",
+    "signIn": "Sign In",
+    "createAccount": "Create Account",
+    "tagline": "Authors helping authors — since 2024",
+    "heroTitle": "Your stories deserve to be read.",
+    "heroBody": "Inkwell is a platform where authors publish, collaborate, and grow — and where reading and reviewing your peers' work puts your own stories in front of more readers.",
+    "freeMessage": "Free forever for readers and authors. No credit card required.",
+    "stats": {
+      "stories": "Stories published",
+      "authors": "Active authors",
+      "reviews": "Reviews exchanged",
+      "improved": "Authors say reviews improved their craft"
+    },
+    "featuresTitle": "Everything authors need",
+    "features": {
+      "writeTitle": "Write & Publish",
+      "writeBody": "A full-featured editor lets you draft, format, and publish chapters at your own pace — with autosave and collaboration built in.",
+      "discoverTitle": "Discover Stories",
+      "discoverBody": "Browse thousands of stories across every genre. Curated recommendations improve the more you read and engage.",
+      "helpTitle": "Authors Helping Authors",
+      "helpBody": "Review another writer's work and your own stories rise in the discovery queue — giving back has a real, measurable payoff.",
+      "collaborateTitle": "Collaborate",
+      "collaborateBody": "Invite co-authors to your story, share inline suggestions, and build something bigger than either of you could alone."
+    },
+    "readyTitle": "Ready to write your first chapter?",
+    "readyBody": "Join a community of authors who read, review, and lift each other up.",
+    "createFreeAccount": "Create Your Free Account"
+  },
+  "signIn": {
+    "quote": "Every great story begins with a single word.",
+    "intro": "Join thousands of authors sharing their worlds with readers who care.",
+    "title": "Welcome back",
+    "subtitle": "Sign in to continue your story",
+    "email": "Email",
+    "password": "Password",
+    "forgotPassword": "Forgot password?",
+    "signingIn": "Signing in…",
+    "emailRequired": "Email is required",
+    "passwordRequired": "Password is required",
+    "incorrectCredentials": "Incorrect email or password",
+    "failure": "Unable to sign in. Please try again.",
+    "noAccount": "Don't have an account?",
+    "join": "Join inkwell"
+  },
+  "home": {
+    "title": "Recommended for You",
+    "subtitle": "Choose a story to read.",
+    "local": "Local",
+    "readStory": "Read {{title}}",
+    "uncategorized": "Uncategorized"
+  },
+  "profile": {
+    "language": "Language",
+    "languageDescription": "Choose the language used for the Inkwell interface.",
+    "englishUS": "English (United States)",
+    "englishGB": "English (United Kingdom)",
+    "languageSaved": "Language updated.",
+    "languageFailure": "Unable to update language. Please try again.",
+    "edit": "Edit Profile",
+    "email": "Email",
+    "description": "Description",
+    "city": "City",
+    "profilePicture": "Profile picture",
+    "uploadPicture": "Upload profile picture",
+    "noFile": "No file chosen",
+    "cityPlaceholder": "e.g. Buffalo",
+    "cityDescription": "Your city is used to find published stories from local authors."
+  },
+  "editor": {
+    "textColor": "Text Color",
+    "black": "Black",
+    "red": "Red",
+    "blue": "Blue",
+    "green": "Green",
+    "purple": "Purple",
+    "yellow": "Yellow",
+    "pink": "Pink",
+    "none": "None"
+  }
+}

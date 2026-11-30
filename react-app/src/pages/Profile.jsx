@@ -12,12 +12,16 @@ import {
 } from '../lib/bookmarkRepository.js'
 import BookmarkButton from '../components/BookmarkButton.jsx'
 import { getReviewPriority } from '../lib/reviewPriorityRepository.js'
+import { useTranslation } from 'react-i18next'
+import { useLocale } from '../i18n/useLocale.js'
 
 
 
 export default function Profile() {
   const { username: requestedUsername } = useParams()
   const { username: signedInUsername, refresh } = useAuth()
+  const { language: activeLanguage, setLanguage } = useLocale()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
   const [isFollowing, setIsFollowing] = useState(false)
@@ -29,6 +33,7 @@ export default function Profile() {
   const [description, setDescription] = useState('')
   const [email, setEmail] = useState('')
   const [city, setCity] = useState('')
+  const [selectedLanguage, setSelectedLanguage] = useState(activeLanguage)
   const [isEditing, setIsEditing] = useState(false)
   const [saveStatus, setSaveStatus] = useState('idle')
   const [saveError, setSaveError] = useState('')
@@ -189,6 +194,7 @@ export default function Profile() {
     setDescription(profile.description ?? '')
     setEmail(profile.email)
     setCity(profile.city ?? '')
+    setSelectedLanguage(activeLanguage)
     setPictureFile(null)
     setSaveError('')
     setIsEditing(true)
@@ -252,6 +258,9 @@ export default function Profile() {
       }
       await updateProfile({ description, email, city })
       setProfile((prev) => ({ ...prev, description, email: email.trim(), city: city.trim() }))
+      if (selectedLanguage !== activeLanguage) {
+        await setLanguage(selectedLanguage)
+      }
       if (pictureFile) {
         await uploadProfilePicture(pictureFile)
         const refreshed = await getProfile()
@@ -302,7 +311,7 @@ export default function Profile() {
             onClick={startEditing}
             className="rounded-xl border border-border px-4 py-2 text-sm font-semibold"
           >
-            Edit Profile
+            {t('profile.edit')}
           </button>
         )}
         {!isOwnProfile && (
@@ -324,7 +333,7 @@ export default function Profile() {
       {isEditing ? (
         <div className="space-y-4">
           <div className="space-y-1">
-            <span className="text-sm font-semibold text-muted-foreground">Profile picture</span>
+            <span className="text-sm font-semibold text-muted-foreground">{t('profile.profilePicture')}</span>
             <div className="flex flex-wrap items-center gap-3">
               <input
                 id="profile-picture"
@@ -336,13 +345,13 @@ export default function Profile() {
                 htmlFor="profile-picture"
                 className="cursor-pointer rounded-xl border border-border px-4 py-2 text-sm font-semibold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary"
               >
-                Upload profile picture
+                {t('profile.uploadPicture')}
               </label>
-              <span className="text-sm text-muted-foreground">{pictureFile ? pictureFile.name : 'No file chosen'}</span>
+              <span className="text-sm text-muted-foreground">{pictureFile ? pictureFile.name : t('profile.noFile')}</span>
             </div>
           </div>
           <div className="space-y-1">
-            <label htmlFor="profile-email" className="text-sm font-semibold text-muted-foreground">Email</label>
+            <label htmlFor="profile-email" className="text-sm font-semibold text-muted-foreground">{t('profile.email')}</label>
             <input
               id="profile-email"
               type="email"
@@ -352,7 +361,7 @@ export default function Profile() {
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="profile-description" className="text-sm font-semibold text-muted-foreground">Description</label>
+            <label htmlFor="profile-description" className="text-sm font-semibold text-muted-foreground">{t('profile.description')}</label>
             <textarea
               id="profile-description"
               value={description}
@@ -362,12 +371,27 @@ export default function Profile() {
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="profile-city" className="text-sm font-semibold text-muted-foreground">City</label>
+            <label htmlFor="profile-city" className="text-sm font-semibold text-muted-foreground">{t('profile.city')}</label>
             <input id="profile-city" type="text" maxLength={100} autoComplete="address-level2"
               value={city} onChange={(e) => setCity(e.target.value)}
-              placeholder="e.g. Buffalo"
+              placeholder={t('profile.cityPlaceholder')}
               className="w-full rounded-xl border border-border p-3 text-sm outline-none" />
-            <p className="text-xs text-muted-foreground">Your city is used to find published stories from local authors.</p>
+            <p className="text-xs text-muted-foreground">{t('profile.cityDescription')}</p>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="profile-language" className="text-sm font-semibold text-muted-foreground">
+              {t('profile.language')}
+            </label>
+            <select
+              id="profile-language"
+              value={selectedLanguage}
+              onChange={(event) => setSelectedLanguage(event.target.value)}
+              className="w-full rounded-xl border border-border bg-card p-3 text-sm text-foreground outline-none"
+            >
+              <option value="en-US">{t('profile.englishUS')}</option>
+              <option value="en-GB">{t('profile.englishGB')}</option>
+            </select>
+            <p className="text-xs text-muted-foreground">{t('profile.languageDescription')}</p>
           </div>
           {saveError && <p className="text-sm text-red-600" role="alert">{saveError}</p>}
           <div className="flex gap-2">
@@ -377,14 +401,14 @@ export default function Profile() {
               disabled={saveStatus === 'saving'}
               className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
             >
-              {saveStatus === 'saving' ? 'Saving…' : 'Save'}
+              {saveStatus === 'saving' ? t('common.saving') : t('common.save')}
             </button>
             <button
               type="button"
               onClick={() => setIsEditing(false)}
               className="rounded-xl border border-border px-4 py-2 text-sm"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
           </div>
         </div>
