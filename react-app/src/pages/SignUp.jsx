@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { signUp } from '../lib/api.js'
 
 const MAX_FIELD_LENGTH = 512
-const FIELD_LENGTH_ERROR = 'Must be shorter than 512 characters'
+const FIELD_LENGTH_ERROR = 'Must be 512 characters or fewer'
 
 export default function SignUp() {
   const navigate = useNavigate()
