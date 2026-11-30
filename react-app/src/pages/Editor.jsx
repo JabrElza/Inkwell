@@ -206,6 +206,14 @@ function replaceChapterHtml(editor, html, preserveSelection) {
 
 // HR is the existing saved page-break format. Keep it at chapter level so a
 // quote or list cannot swallow a page boundary when the HTML is reloaded.
+function pageBreakNeighbor(node, direction) {
+  let neighbor = node[direction];
+  while (neighbor?.nodeType === Node.TEXT_NODE && !neighbor.textContent.trim()) {
+    neighbor = neighbor[direction];
+  }
+  return neighbor;
+}
+
 function normalizePageBreaks(editor) {
   editor.querySelectorAll('hr').forEach(marker => {
     let top = marker;
@@ -224,6 +232,23 @@ function normalizePageBreaks(editor) {
     marker.setAttribute('aria-label', 'Page break');
     // Inline styles survive saving and do not depend on a global HR rule.
     marker.style.cssText = 'display:block;border:0;border-top:2px dashed #9ca3af;margin:24px 0;clear:both;break-after:page;';
+  });
+  editor.querySelectorAll('hr').forEach(marker => {
+    for (const direction of ['previousSibling', 'nextSibling']) {
+      const neighbor = pageBreakNeighbor(marker, direction);
+      if (!neighbor || neighbor.nodeName === 'HR' || neighbor.nodeName === 'IMG' ||
+          (neighbor.nodeType === Node.ELEMENT_NODE && neighbor.getAttribute('contenteditable') === 'false')) {
+        const paragraph = document.createElement('p');
+        paragraph.append(document.createElement('br'));
+        if (direction === 'previousSibling') marker.before(paragraph);
+        else marker.after(paragraph);
+      } else if (['P', 'DIV', 'H1', 'H2', 'BLOCKQUOTE'].includes(neighbor.nodeName) &&
+          !neighbor.textContent.trim() && !neighbor.querySelector('br,img,hr,ul,ol')) {
+        // Splitting an empty paragraph moves its BR into the extracted tail.
+        // Restore its caret line, including gaps between consecutive breaks.
+        neighbor.append(document.createElement('br'));
+      }
+    }
   });
 }
 
@@ -253,7 +278,7 @@ function insertEditorPageBreak(editor) {
     editor.append(paragraph);
   }
   normalizePageBreaks(editor);
-  const next = marker.nextSibling;
+  const next = pageBreakNeighbor(marker, 'nextSibling');
   range.selectNodeContents(next);
   range.collapse(true);
   selection.removeAllRanges();
