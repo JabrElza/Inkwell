@@ -39,7 +39,7 @@ function StoryCard({ story, selected, onSelect, onRead, feedKey }) {
         <h2 className="w-full min-w-0 break-words [overflow-wrap:anywhere] text-base leading-tight sm:text-lg md:text-xl">
           {story.storyTitle}
         </h2>
-        <p className="text-xs text-muted-foreground sm:text-sm">{t('collaboratingStories.by')}{story.author
+        <p className="text-xs text-muted-foreground sm:text-sm">{t('collaboratingStories.by')}{' '}{story.author
             ? <Link to={`/profile/${encodeURIComponent(story.author)}`} className="hover:text-foreground">{story.author}</Link>
             : t('common.unknownAuthor')}
         </p>

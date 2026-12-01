@@ -74,7 +74,7 @@ export default function Home() {
               <Link key={story.storyId} to={`/story/${story.storyId}`} state={{ returnTo: '/home' }} onClick={() => setLocalOpen(false)}
                 className="mt-3 block rounded-xl border border-border p-3 [overflow-wrap:anywhere]">
                 <span className="block font-semibold">{story.storyTitle}</span>
-                <span className="text-sm text-muted-foreground">{t('collaboratingStories.by')}{story.author}</span>
+                <span className="text-sm text-muted-foreground">{t('collaboratingStories.by')}{' '}{story.author}</span>
               </Link>
             ))}
           </section>
@@ -112,7 +112,7 @@ export default function Home() {
             </Link>
             <div className="flex min-w-0 flex-col items-start">
               <h2 className="w-full min-w-0 break-words [overflow-wrap:anywhere] text-xl leading-tight">{story.storyTitle}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">{t('collaboratingStories.by')}{story.author
+              <p className="mt-1 text-sm text-muted-foreground">{t('collaboratingStories.by')}{' '}{story.author
                 ? <Link to={`/profile/${encodeURIComponent(story.author)}`} className="hover:text-foreground">{story.author}</Link>
                 : t('common.unknownAuthor')}
               </p>

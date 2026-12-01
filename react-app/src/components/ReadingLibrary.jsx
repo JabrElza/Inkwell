@@ -95,7 +95,7 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
     } finally {
       if (saveRequest.current === controller) {
         saveRequest.current = null
-        if (!controller.signal.aborted) setSaving(false)
+        setSaving(false)
       }
     }
   }
@@ -197,7 +197,7 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
                             {book.title}
                           </Link>
                         ) : <span className="font-medium">{book.title}</span>}
-                        {book.author && <span className="mt-0.5 block text-xs text-muted-foreground">{t('collaboratingStories.by')}{book.author}</span>}
+                        {book.author && <span className="mt-0.5 block text-xs text-muted-foreground">{t('collaboratingStories.by')}{' '}{book.author}</span>}
                         {completedAt && (
                           <span className="mt-0.5 block text-xs text-muted-foreground">{t('readingLibrary.completed')}{completedAt}
                           </span>

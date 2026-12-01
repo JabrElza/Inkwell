@@ -299,7 +299,7 @@
     "collaboratingStories": "Histórias de Colaboração",
     "loadingCollaboratingStories": "A carregar histórias de colaboração...",
     "noStoriesHaveBeenSharedWithYouYet": "Nenhuma história foi compartilhada com você ainda.",
-    "by": "por ",
+    "by": "por",
     "openStory": "História aberta",
     "loadError": "Não foi possível recuperar histórias colaborativas",
     "invalidResponse": "Resposta de histórias colaborantes inválidas"

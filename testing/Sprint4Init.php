@@ -292,6 +292,7 @@ try {
         'profileviewtest' => ['profilepass', 'profileviewtest@gmail.com', 'Profile', 'Viewer'],
         'DrMagnus' => ['RisenFromSlumber', 'MagnusHirschfeld@necromancy.edu', 'Magnus', 'Hirschfeld'],
         'uncreativeusername' => ['YOUSHALLPASS', 'hburgher@cook.in', 'Hamm', 'Burgher'],
+        'Sprint3Burger' => ['Sprint3Pass', 'Sprint3Burger@piz.za', 'Sprint3', 'Burger'],
     ];
     $uuids = [];
     foreach ($users as $username => $data) {
@@ -314,6 +315,7 @@ try {
         'profileviewtest' => 'Profile viewing test account.',
         'DrMagnus' => 'Language feature test account.',
         'uncreativeusername' => 'Language feature test account.',
+        'Sprint3Burger' => 'Sprint 3 regression test account.',
     ];
     foreach ($users as $username => $_) {
         createProfile($database, $uuids[$username], $profiles[$username]);
@@ -420,6 +422,7 @@ try {
             'profileviewtest' => ['email' => 'profileviewtest@gmail.com', 'password' => 'profilepass', 'username' => 'profileviewtest'],
             'DrMagnus' => ['email' => 'MagnusHirschfeld@necromancy.edu', 'password' => 'RisenFromSlumber', 'username' => 'DrMagnus'],
             'uncreativeusername' => ['email' => 'hburgher@cook.in', 'password' => 'YOUSHALLPASS', 'username' => 'uncreativeusername'],
+            'Sprint3Burger' => ['email' => 'Sprint3Burger@piz.za', 'password' => 'Sprint3Pass', 'username' => 'Sprint3Burger'],
         ],
     ]);
 } catch (Throwable $exception) {

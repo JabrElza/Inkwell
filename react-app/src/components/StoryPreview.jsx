@@ -61,7 +61,7 @@ export default function StoryPreview({ story }) {
         />
         <div className="min-w-0">
           <h3 className="break-words [overflow-wrap:anywhere] text-xl leading-tight">{story.storyTitle}</h3>
-          <p className="mt-1 text-sm text-muted-foreground">{t('collaboratingStories.by')}{story.author || t('common.unknownAuthor')}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t('collaboratingStories.by')}{' '}{story.author || t('common.unknownAuthor')}</p>
           <div className="mt-2 flex flex-wrap gap-1">{storyGenres(story).map((genre) => (
             <span key={genre} className="rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">{genre}</span>
           ))}</div>
