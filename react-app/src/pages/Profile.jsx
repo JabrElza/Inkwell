@@ -387,8 +387,8 @@ export default function Profile() {
               onChange={(event) => setSelectedLanguage(event.target.value)}
               className="w-full rounded-xl border border-border bg-card p-3 text-sm text-foreground outline-none"
             >
-              {LANGUAGE_OPTIONS.map(({ value, label }) => (
-                <option key={value} value={value}>{label}</option>
+              {LANGUAGE_OPTIONS.map(({ value, label, flag }) => (
+                <option key={value} value={value}>{flag} {label}</option>
               ))}
             </select>
             <p className="text-xs text-muted-foreground">{t('profile.languageDescription')}</p>

@@ -186,6 +186,8 @@
     "collaboratingOnAStoryBy": "Collaborer sur une histoire de",
     "storyDetails": "Détails du récit",
     "storyTitle": "Titre de l'histoire",
+    "storyLanguage": "Langue de l'histoire",
+    "languageTaggingUnavailable": "La prise en charge de l'étiquetage linguistique n'est pas encore disponible.",
     "storyDescription": "Histoire",
     "tags": "Étiquettes :",
     "addTag": "+ Ajouter une étiquette",

@@ -186,6 +186,8 @@
     "collaboratingOnAStoryBy": "Colaborando em uma história de",
     "storyDetails": "Detalhes da história",
     "storyTitle": "título da história",
+    "storyLanguage": "Idioma da história",
+    "languageTaggingUnavailable": "O suporte para marcação de idioma ainda não está disponível.",
     "storyDescription": "Descrição da história",
     "tags": "Tags:",
     "addTag": "+ Adicionar Marca",

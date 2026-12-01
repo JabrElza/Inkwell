@@ -15,12 +15,12 @@ export const SUPPORTED_LOCALES = [
   'pt-PT',
 ]
 export const LANGUAGE_OPTIONS = [
-  { value: 'en-US', label: 'English (United States)' },
-  { value: 'en-GB', label: 'English (United Kingdom)' },
-  { value: 'de-DE', label: 'Deutsch (Deutschland)' },
-  { value: 'fr-FR', label: 'Français (France)' },
-  { value: 'pt-BR', label: 'Português (Brasil)' },
-  { value: 'pt-PT', label: 'Português (Portugal)' },
+  { value: 'en-US', label: 'English (United States)', flag: '🇺🇸' },
+  { value: 'en-GB', label: 'English (United Kingdom)', flag: '🇬🇧' },
+  { value: 'de-DE', label: 'Deutsch (Deutschland)', flag: '🇩🇪' },
+  { value: 'fr-FR', label: 'Français (France)', flag: '🇫🇷' },
+  { value: 'pt-BR', label: 'Português (Brasil)', flag: '🇧🇷' },
+  { value: 'pt-PT', label: 'Português (Portugal)', flag: '🇵🇹' },
 ]
 export const LOCALE_ALIASES = {
   en: 'en-US',
