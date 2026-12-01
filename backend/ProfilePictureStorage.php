@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-const PROFILE_PICTURE_MAX_BYTES = 5 * 1024 * 1024;
+const PROFILE_PICTURE_MAX_BYTES = 2 * 1024 * 1024;
 
 function profilePictureDirectory(): string
 {

@@ -38,7 +38,7 @@ requireCsrfToken();
 // PHP empties both form fields and files when the entire request exceeds post_max_size.
 if (empty($_POST) && empty($_FILES)
     && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > pictureIniBytes((string) ini_get('post_max_size'))) {
-    pictureResponse(400, ['success' => false, 'error' => 'Profile picture must be 5 MB or smaller']);
+    pictureResponse(400, ['success' => false, 'error' => 'Profile picture must be 2 MB or smaller']);
 }
 
 $newPath = null;
@@ -51,7 +51,7 @@ try {
 
     $file = $_FILES['picture'] ?? null;
     if (is_array($file) && in_array($file['error'] ?? null, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
-        pictureResponse(400, ['success' => false, 'error' => 'Profile picture must be 5 MB or smaller']);
+        pictureResponse(400, ['success' => false, 'error' => 'Profile picture must be 2 MB or smaller']);
     }
     if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
         pictureResponse(400, ['success' => false, 'error' => 'A profile picture file is required']);
@@ -61,7 +61,7 @@ try {
     $size = $file['size'] ?? null;
     if (!is_string($temporaryPath) || !is_uploaded_file($temporaryPath)
         || !is_int($size) || $size < 1 || $size > PROFILE_PICTURE_MAX_BYTES) {
-        pictureResponse(400, ['success' => false, 'error' => 'Profile picture must be 5 MB or smaller']);
+        pictureResponse(400, ['success' => false, 'error' => 'Profile picture must be 2 MB or smaller']);
     }
 
     $image = @getimagesize($temporaryPath);

@@ -90,9 +90,13 @@ export async function setProfileHidden(hidden, { signal } = {}) {
 }
 
 export const profilePictureTypes = ['image/png', 'image/jpeg']
+export const profilePictureMaxBytes = 2 * 1024 * 1024
 
 // Sends the chosen image to the server; the server decides where it is stored.
 export async function uploadProfilePicture(file) {
+  if (file.size > profilePictureMaxBytes) {
+    throw new Error('Profile picture must be 2 MB or smaller.')
+  }
   const body = new FormData()
   body.append('picture', file)
 
