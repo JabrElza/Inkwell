@@ -68,7 +68,8 @@ final class LanguageTestRunner extends TestRunner
             throw new RuntimeException('DrMagnus fixture initialization failed');
         }
 
-        $user = $response['user'] ?? null;
+        $users = $response['users'] ?? null;
+        $user = is_array($users) && isset($users[0]) ? $users[0] : null;
         foreach ([
             'username' => 'DrMagnus',
             'email' => 'MagnusHirschfeld@necromancy.edu',
