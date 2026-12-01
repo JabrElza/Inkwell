@@ -6,6 +6,7 @@ import { removeStoryCover, uploadStoryCover } from '../lib/coverRepository.js';
 import { audioFileTypes, maxAudioBytes, uploadChapterAudio } from '../lib/audioRepository.js';
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n/index.js';
+import { LANGUAGE_OPTIONS } from '../locales/index.js';
 
 // Caret offsets use DOM UTF-16 units, with explicit separators for block/BR
 // boundaries. Never compare raw HTML offsets: formatting is not chapter text.
@@ -1219,6 +1220,34 @@ function EditorSession({ initialStoryId }) {
             <section className="rounded-2xl p-4 space-y-3" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
               <p className="text-xs font-semibold" style={{ color: 'var(--muted-foreground)' }}>{t('editor.storyDetails')}</p>
               <input readOnly={!isOwner} value={title} onChange={event => { setTitle(event.target.value); markDirty(); }} placeholder={t('editor.storyTitle')} className="w-full px-3 py-2 rounded-xl text-sm outline-none font-medium" style={{ background: 'var(--background)', border: '1px solid var(--border)', color: 'var(--foreground)' }} />
+              <div className="space-y-1">
+                <label htmlFor="story-language" className="block text-xs font-semibold">{t('editor.storyLanguage')}</label>
+                <div
+                  className="group relative"
+                  title={t('editor.languageTaggingUnavailable')}
+                >
+                  <select
+                    id="story-language"
+                    value="en-US"
+                    disabled
+                    aria-describedby="story-language-tooltip"
+                    className="w-full cursor-not-allowed rounded-xl px-3 py-2 text-sm opacity-70"
+                    style={{ background: 'var(--background)', border: '1px solid var(--border)', color: 'var(--foreground)' }}
+                  >
+                    {LANGUAGE_OPTIONS.map(({ value, label, flag }) => (
+                      <option key={value} value={value}>{flag} {label}</option>
+                    ))}
+                  </select>
+                  <span
+                    id="story-language-tooltip"
+                    role="tooltip"
+                    className="pointer-events-none invisible absolute left-0 top-full z-10 mt-1 rounded-md px-2 py-1 text-xs opacity-0 transition-opacity group-hover:visible group-hover:opacity-100"
+                    style={{ background: 'var(--foreground)', color: 'var(--background)' }}
+                  >
+                    {t('editor.languageTaggingUnavailable')}
+                  </span>
+                </div>
+              </div>
               <label htmlFor="story-description" className="block text-xs font-semibold">{t('profile.description')}</label>
               <textarea id="story-description" readOnly={!isOwner} value={description} onChange={event => updateDescription(event.target.value)} aria-describedby="story-description-limit" placeholder={t('editor.storyDescription')} rows={5} className="w-full resize-y rounded-xl px-3 py-2 text-sm outline-none" style={{ background: 'var(--background)', border: `1px solid ${descriptionAtLimit ? 'var(--danger)' : 'var(--border)'}`, color: 'var(--foreground)' }} />
               <div id="story-description-limit" className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 text-xs" style={{ color: descriptionAtLimit ? 'var(--danger)' : 'var(--muted-foreground)' }}>
