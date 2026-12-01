@@ -4,7 +4,12 @@ import { AuthContext } from './auth-context.js'
 import { fetchSession } from '../lib/api.js'
 
 export function AuthProvider({ children }) {
-  const [status, setStatus] = useState({ loading: true, guest: true, username: null })
+  const [status, setStatus] = useState({
+    loading: true,
+    guest: true,
+    username: null,
+    language: null,
+  })
   const { pathname } = useLocation()
 
   const refresh = useCallback(() => {
@@ -12,7 +17,11 @@ export function AuthProvider({ children }) {
     return Promise.resolve()
       .then(() => setStatus((prev) => ({ ...prev, loading: true })))
       // treat a failed session check as guest rather than leaving stale/unknown state
-      .then(() => fetchSession().catch(() => ({ guest: true, username: null })))
+      .then(() => fetchSession().catch(() => ({
+        guest: true,
+        username: null,
+        language: null,
+      })))
       .then((session) => setStatus({ loading: false, ...session }))
   }, [])
 

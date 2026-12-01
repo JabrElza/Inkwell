@@ -5,8 +5,10 @@ import {
   getBookmarks,
   setBookmark,
 } from '../lib/bookmarkRepository.js'
+import { useTranslation } from 'react-i18next'
 
 export default function BookmarkButton({ storyId }) {
+  const { t } = useTranslation()
   const [bookmarked, setBookmarked] = useState(false)
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
@@ -27,7 +29,7 @@ export default function BookmarkButton({ storyId }) {
           setError('')
         }
       } catch {
-        if (active) setError('Unable to load bookmarks')
+        if (active) setError(t('bookmarkButton.loadError'))
       } finally {
         if (active) setBusy(false)
       }
@@ -40,7 +42,7 @@ export default function BookmarkButton({ storyId }) {
       active = false
       window.removeEventListener(bookmarksChangedEvent, refresh)
     }
-  }, [storyId])
+  }, [storyId, t])
 
   async function toggleBookmark() {
     if (busy || storyId == null) return
@@ -55,7 +57,7 @@ export default function BookmarkButton({ storyId }) {
       setError(
         caught instanceof Error
           ? caught.message
-          : 'Unable to update bookmark'
+          : t('bookmarkButton.updateError')
       )
     } finally {
       setBusy(false)
@@ -69,16 +71,16 @@ export default function BookmarkButton({ storyId }) {
         onClick={toggleBookmark}
         disabled={busy || storyId == null}
         aria-pressed={bookmarked}
-        aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark story'}
-        title={bookmarked ? 'Remove bookmark' : 'Bookmark story'}
+        aria-label={t(bookmarked ? 'bookmarkButton.remove' : 'bookmarkButton.add')}
+        title={t(bookmarked ? 'bookmarkButton.remove' : 'bookmarkButton.add')}
         className={`inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-colors disabled:opacity-60 ${
           bookmarked
             ? 'border-primary bg-primary text-primary-foreground'
             : 'border-border bg-card text-foreground hover:bg-muted'
         }`}
       >
-        <span aria-hidden="true">🔖</span>
-        {bookmarked ? 'Bookmarked' : 'Bookmark'}
+        <span aria-hidden="true">{t('bookmarkButton.text')}</span>
+        {t(bookmarked ? 'bookmarkButton.bookmarked' : 'bookmarkButton.bookmark')}
       </button>
 
       {error && (

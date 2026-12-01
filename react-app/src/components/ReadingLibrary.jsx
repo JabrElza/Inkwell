@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getLibrary, setLibraryVisibility } from '../lib/libraryRepository.js'
+import { useTranslation } from 'react-i18next'
 
 function formatCompletedAt(value) {
   if (typeof value !== 'string') return null
@@ -46,6 +47,7 @@ function LibraryIcon({ type }) {
 }
 
 export default function ReadingLibrary({ username, isOwnProfile }) {
+  const { t } = useTranslation()
   const [library, setLibrary] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [reload, setReload] = useState(0)
@@ -64,14 +66,14 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted) setLoadError('Unable to load the library. Please try again.')
+        if (!controller.signal.aborted) setLoadError(t('readingLibrary.loadError'))
       })
     return () => {
       controller.abort()
       saveRequest.current?.abort()
       saveRequest.current = null
     }
-  }, [username, isOwnProfile, reload])
+  }, [username, isOwnProfile, reload, t])
 
   async function changeVisibility(visibility) {
     if (!library || saveRequest.current || library.visibility === visibility) return
@@ -86,10 +88,10 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
         setLibrary((previous) => previous
           ? { ...previous, visibility }
           : previous)
-        setMessage(`Your library is now ${visibility}.`)
+        setMessage(t('readingLibrary.visibilityUpdated', { visibility: t(`readingLibrary.${visibility}`) }))
       }
     } catch {
-      if (!controller.signal.aborted) setSaveError('Unable to update library visibility. Please try again.')
+      if (!controller.signal.aborted) setSaveError(t('readingLibrary.saveError'))
     } finally {
       if (saveRequest.current === controller) {
         saveRequest.current = null
@@ -108,17 +110,17 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
             </span>
             <div>
               <h2 id="library-heading" className="text-xl font-semibold">
-                {isOwnProfile ? 'My Library' : `${username}'s Library`}
+                {isOwnProfile ? t('readingLibrary.myLibrary') : t('readingLibrary.userLibrary', { username })}
               </h2>
-              <p className="mt-0.5 text-sm text-muted-foreground">Completed reads and milestones earned along the way.</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">{t('readingLibrary.completedReadsAndMilestonesEarnedAlongTheWay')}</p>
             </div>
           </div>
         </div>
 
         {isOwnProfile && (
           <div className="shrink-0">
-            <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Visibility</p>
-            <div className="inline-flex rounded-xl border border-border bg-background p-1 shadow-sm" role="group" aria-label="Library visibility">
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">{t('editor.visibility')}</p>
+            <div className="inline-flex rounded-xl border border-border bg-background p-1 shadow-sm" role="group" aria-label={t('readingLibrary.libraryVisibility')}>
               {['public', 'private'].map((visibility) => (
                 <button
                   key={visibility}
@@ -133,7 +135,7 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
                   }`}
                 >
                   <VisibilityIcon private={visibility === 'private'} />
-                  {visibility === 'public' ? 'Public' : 'Private'}
+                  {t(`readingLibrary.${visibility}`)}
                 </button>
               ))}
             </div>
@@ -152,41 +154,35 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
         </div>
       )}
       {saving && (
-        <p className="mx-5 mb-5 text-sm text-muted-foreground sm:mx-6" role="status" aria-live="polite">
-          Saving library visibility…
-        </p>
+        <p className="mx-5 mb-5 text-sm text-muted-foreground sm:mx-6" role="status" aria-live="polite">{t('readingLibrary.savingLibraryVisibility')}</p>
       )}
 
       <div className="border-t border-border bg-background/45 p-5 sm:p-6">
         {loadError ? (
           <div className="flex flex-col items-start gap-3 rounded-xl border border-danger/25 bg-danger-bg px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="font-semibold text-danger">Library unavailable</p>
+              <p className="font-semibold text-danger">{t('readingLibrary.libraryUnavailable')}</p>
               <p role="alert" className="mt-0.5 text-sm text-danger">{loadError}</p>
             </div>
-            <button type="button" className="shrink-0 rounded-lg border border-danger/30 bg-background px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted" onClick={() => { setLoadError(''); setReload((value) => value + 1) }}>
-              Retry
-            </button>
+            <button type="button" className="shrink-0 rounded-lg border border-danger/30 bg-background px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted" onClick={() => { setLoadError(''); setReload((value) => value + 1) }}>{t('readingLibrary.retry')}</button>
           </div>
         ) : !library ? (
           <div className="flex min-h-24 items-center justify-center gap-3 text-sm text-muted-foreground" role="status">
-            <span className="aha-spinner h-4 w-4 rounded-full border-2 border-border border-t-primary" aria-hidden="true" />
-            Loading library…
-          </div>
+            <span className="aha-spinner h-4 w-4 rounded-full border-2 border-border border-t-primary" aria-hidden="true" />{t('readingLibrary.loadingLibrary')}</div>
         ) : !isOwnProfile && library.visibility === 'private' ? (
           <div className="flex flex-col items-center rounded-xl border border-dashed border-border bg-card/60 px-5 py-8 text-center">
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
               <VisibilityIcon private />
             </span>
-            <p className="mt-3 font-semibold">This user's Library is private</p>
-            <p className="mt-1 max-w-sm text-sm text-muted-foreground">Completed books and reading achievements are hidden.</p>
+            <p className="mt-3 font-semibold">{t('readingLibrary.thisUsersLibraryIsPrivate')}</p>
+            <p className="mt-1 max-w-sm text-sm text-muted-foreground">{t('readingLibrary.completedBooksAndReadingAchievementsAreHidden')}</p>
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             <div className="rounded-xl border border-border bg-background p-4">
               <div className="flex items-center gap-2">
                 <span className="text-foreground"><LibraryIcon type="book" /></span>
-                <h3 className="text-base font-semibold">Completed Books</h3>
+                <h3 className="text-base font-semibold">{t('readingLibrary.completedBooks')}</h3>
                 <span className="ml-auto rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">{library.completedBooks.length}</span>
               </div>
               {library.completedBooks.length ? (
@@ -201,10 +197,9 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
                             {book.title}
                           </Link>
                         ) : <span className="font-medium">{book.title}</span>}
-                        {book.author && <span className="mt-0.5 block text-xs text-muted-foreground">by {book.author}</span>}
+                        {book.author && <span className="mt-0.5 block text-xs text-muted-foreground">{t('collaboratingStories.by')}{book.author}</span>}
                         {completedAt && (
-                          <span className="mt-0.5 block text-xs text-muted-foreground">
-                            Completed {completedAt}
+                          <span className="mt-0.5 block text-xs text-muted-foreground">{t('readingLibrary.completed')}{completedAt}
                           </span>
                         )}
                       </li>
@@ -213,8 +208,8 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
                 </ul>
               ) : (
                 <div className="mt-4 rounded-lg border border-dashed border-border px-4 py-6 text-center">
-                  <p className="text-sm font-medium">No completed books yet</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Finished stories will appear here.</p>
+                  <p className="text-sm font-medium">{t('readingLibrary.noCompletedBooksYet')}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{t('readingLibrary.finishedStoriesWillAppearHere')}</p>
                 </div>
               )}
             </div>
@@ -222,7 +217,7 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
             <div className="rounded-xl border border-border bg-background p-4">
               <div className="flex items-center gap-2">
                 <span className="text-foreground"><LibraryIcon type="achievement" /></span>
-                <h3 className="text-base font-semibold">Reading Achievements</h3>
+                <h3 className="text-base font-semibold">{t('readingLibrary.readingAchievements')}</h3>
                 <span className="ml-auto rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">{library.achievements.length}</span>
               </div>
               {library.achievements.length ? (
@@ -235,8 +230,8 @@ export default function ReadingLibrary({ username, isOwnProfile }) {
                 </ul>
               ) : (
                 <div className="mt-4 rounded-lg border border-dashed border-border px-4 py-6 text-center">
-                  <p className="text-sm font-medium">No reading achievements yet</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Keep reading to unlock your milestones.</p>
+                  <p className="text-sm font-medium">{t('readingLibrary.noReadingAchievementsYet')}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{t('readingLibrary.keepReadingToUnlockYourMilestones')}</p>
                 </div>
               )}
             </div>

@@ -5,16 +5,18 @@ import AuthShell, { BackToSignIn, FieldError, Spinner } from '../components/Auth
 import useSettledError from '../components/useSettledError.js'
 import { sleep, withMinDelay } from '../lib/timing.js'
 import { inputClass, submitClass } from '../components/authFormStyles.js'
+import { useTranslation } from 'react-i18next'
 
-function validateEmail(email) {
+function validateEmail(email, t) {
   const value = email.trim()
-  if (!value) return { level: 'warning', message: 'Please enter an email address' }
-  if (value.length >= 255) return { level: 'danger', message: 'Please enter an email shorter than 255 characters' }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return { level: 'danger', message: 'Please enter a valid email address' }
+  if (!value) return { level: 'warning', message: t('forgotPassword.emailRequired') }
+  if (value.length >= 255) return { level: 'danger', message: t('forgotPassword.emailTooLong') }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return { level: 'danger', message: t('forgotPassword.emailInvalid') }
   return null
 }
 
 export default function ForgotPassword() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [submitted, setSubmitted] = useState(false)
@@ -26,7 +28,7 @@ export default function ForgotPassword() {
   const confirmationRef = useRef(null)
   const wasSubmitted = useRef(false)
 
-  const error = validateEmail(email)
+  const error = validateEmail(email, t)
   const shownError = useSettledError(error)
 
   // The swapped-out content takes keyboard focus with it, so move focus to the new view's start.
@@ -51,9 +53,9 @@ export default function ForgotPassword() {
         await sleep(200)
         setSubmitted(true)
         setLeaving(false)
-      } else setFormError('Something went wrong. Please try again.')
+      } else setFormError(t('forgotPassword.failure'))
     } catch {
-      setFormError('Something went wrong. Please try again.')
+      setFormError(t('forgotPassword.failure'))
     } finally {
       setSubmitting(false)
     }
@@ -63,24 +65,20 @@ export default function ForgotPassword() {
     <AuthShell
       accent="bg-surface-yellow"
       leaving={leaving}
-      quote="Every writer forgets a password eventually."
-      blurb="Don't worry — your stories are safe. We'll send you a link to get back in."
+      quote={t('forgotPassword.quote')}
+      blurb={t('forgotPassword.blurb')}
     >
-      <p className="sr-only" role="status" aria-live="polite">{submitting ? 'Sending reset link…' : ''}</p>
+      <p className="sr-only" role="status" aria-live="polite">{submitting ? t('forgotPassword.sendingResetLink') : ''}</p>
       {!submitted ? (
         <>
           <Link to="/sign-in" className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:underline">
             <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
               <polyline points="15 18 9 12 15 6" />
-            </svg>
-            Back to Sign In
-          </Link>
+            </svg>{t('forgotPassword.backToSignIn')}</Link>
 
           <div className="space-y-2.5">
-            <h1 className="text-3xl font-semibold">Forgot your password?</h1>
-            <p className="text-muted-foreground">
-              Enter the email address on your account and we&apos;ll send you a link to reset your password.
-            </p>
+            <h1 className="text-3xl font-semibold">{t('forgotPassword.forgotYourPassword')}</h1>
+            <p className="text-muted-foreground">{t('forgotPassword.enterTheEmailAddressOnYourAccountAnd')}</p>
           </div>
 
           <form className="space-y-5" noValidate onSubmit={handleSubmit}>
@@ -91,9 +89,7 @@ export default function ForgotPassword() {
             )}
 
             <div className="space-y-1.5">
-              <label htmlFor="forgot-email" className="text-sm font-medium text-foreground">
-                Email
-              </label>
+              <label htmlFor="forgot-email" className="text-sm font-medium text-foreground">{t('signIn.email')}</label>
               <input
                 id="forgot-email"
                 ref={emailRef}
@@ -111,7 +107,7 @@ export default function ForgotPassword() {
 
             <button type="submit" aria-disabled={Boolean(error) || submitting || leaving} className={submitClass}>
               {submitting && <Spinner />}
-              {submitting ? 'Sending…' : 'Send Reset Link'}
+              {submitting ? t('common.sending') : t('forgotPassword.sendResetLink')}
             </button>
           </form>
 
@@ -127,19 +123,17 @@ export default function ForgotPassword() {
           </div>
 
           <div className="space-y-2.5">
-            <h1 ref={confirmationRef} tabIndex={-1} className="text-3xl font-semibold outline-none">Check your inbox</h1>
-            <p className="text-muted-foreground">
-              If an account exists for the address below, we&apos;ve sent password reset instructions to:
-            </p>
+            <h1 ref={confirmationRef} tabIndex={-1} className="text-3xl font-semibold outline-none">{t('forgotPassword.checkYourInbox')}</h1>
+            <p className="text-muted-foreground">{t('forgotPassword.ifAnAccountExistsForTheAddressBelow')}</p>
             <p className="font-semibold text-base break-all">{email.trim()}</p>
           </div>
 
           <div className="rounded-2xl p-5 space-y-2 bg-surface-yellow border border-border">
-            <p className="text-sm font-medium">Didn&apos;t receive it?</p>
+            <p className="text-sm font-medium">{t('forgotPassword.didntReceiveIt')}</p>
             <ul className="text-sm space-y-1 text-muted-foreground">
-              <li>• Check your spam or junk folder</li>
-              <li>• Make sure you used the right email address</li>
-              <li>• Allow up to 5 minutes for the email to arrive</li>
+              <li>{t('forgotPassword.checkYourSpamOrJunkFolder')}</li>
+              <li>{t('forgotPassword.makeSureYouUsedTheRightEmailAddress')}</li>
+              <li>{t('forgotPassword.allowUpTo5MinutesForTheEmail')}</li>
             </ul>
           </div>
 
@@ -148,16 +142,12 @@ export default function ForgotPassword() {
               type="button"
               onClick={() => { setSubmitted(false); setEmail('') }}
               className="w-full py-3 rounded-xl font-medium text-sm transition-all duration-200 ease-out hover:opacity-80 bg-card border-[1.5px] border-border"
-            >
-              Try a different email
-            </button>
+            >{t('forgotPassword.tryADifferentEmail')}</button>
             <button
               type="button"
               onClick={() => navigate('/sign-in')}
               className="w-full py-3 rounded-xl font-semibold text-sm transition-all duration-200 ease-out hover:opacity-90 bg-primary text-primary-foreground"
-            >
-              Back to Sign In
-            </button>
+            >{t('forgotPassword.backToSignIn')}</button>
           </div>
         </div>
       )}

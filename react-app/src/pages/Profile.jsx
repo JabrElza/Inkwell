@@ -12,12 +12,17 @@ import {
 } from '../lib/bookmarkRepository.js'
 import BookmarkButton from '../components/BookmarkButton.jsx'
 import { getReviewPriority } from '../lib/reviewPriorityRepository.js'
+import { useTranslation } from 'react-i18next'
+import { useLocale } from '../i18n/useLocale.js'
+import { LANGUAGE_OPTIONS } from '../locales/index.js'
 
 
 
 export default function Profile() {
   const { username: requestedUsername } = useParams()
   const { username: signedInUsername, refresh } = useAuth()
+  const { language: activeLanguage, setLanguage } = useLocale()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
   const [isFollowing, setIsFollowing] = useState(false)
@@ -29,6 +34,7 @@ export default function Profile() {
   const [description, setDescription] = useState('')
   const [email, setEmail] = useState('')
   const [city, setCity] = useState('')
+  const [selectedLanguage, setSelectedLanguage] = useState(activeLanguage)
   const [isEditing, setIsEditing] = useState(false)
   const [saveStatus, setSaveStatus] = useState('idle')
   const [saveError, setSaveError] = useState('')
@@ -104,7 +110,7 @@ export default function Profile() {
         }
       } catch {
         if (active) {
-          setReadingError('Unable to load your reading list.')
+          setReadingError(t('profile.readingListError'))
         }
       }
     }
@@ -123,7 +129,7 @@ export default function Profile() {
         refreshReadingList
       )
     }
-  }, [isOwnProfile])
+  }, [isOwnProfile, t])
 
   useEffect(() => {
     let active = true
@@ -175,11 +181,9 @@ export default function Profile() {
     return (
       <section className="mx-auto w-full max-w-3xl px-5 py-16" aria-labelledby="user-not-found-heading">
         <div className="space-y-4 rounded-2xl border border-border bg-card p-8 text-center">
-          <h1 id="user-not-found-heading" className="text-2xl font-semibold">User Not Found</h1>
-          <p className="text-sm text-muted-foreground">This profile is unavailable.</p>
-          <Link to="/home" className="inline-block rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
-            Back to Home
-          </Link>
+          <h1 id="user-not-found-heading" className="text-2xl font-semibold">{t('profile.userNotFound')}</h1>
+          <p className="text-sm text-muted-foreground">{t('profile.thisProfileIsUnavailable')}</p>
+          <Link to="/home" className="inline-block rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">{t('profile.backToHome')}</Link>
         </div>
       </section>
     )
@@ -189,6 +193,7 @@ export default function Profile() {
     setDescription(profile.description ?? '')
     setEmail(profile.email)
     setCity(profile.city ?? '')
+    setSelectedLanguage(activeLanguage)
     setPictureFile(null)
     setSaveError('')
     setIsEditing(true)
@@ -209,7 +214,7 @@ export default function Profile() {
     } catch {
       navigate(location.pathname, {
         state: {
-          flash: `Could not ${wasFollowing ? 'unfollow' : 'follow'} this user, try again later`,
+          flash: t(wasFollowing ? 'profile.unfollowError' : 'profile.followError'),
           flashType: 'error',
         },
       })
@@ -230,10 +235,10 @@ export default function Profile() {
       const hidden = await setProfileHidden(!profile.hidden, { signal: controller.signal })
       if (controller.signal.aborted) return
       setProfile((previous) => ({ ...previous, hidden }))
-      setPrivacyMessage(hidden ? 'Your profile has been hidden.' : 'Your profile is now visible.')
+      setPrivacyMessage(t(hidden ? 'profile.privacyHiddenSuccess' : 'profile.privacyVisibleSuccess'))
     } catch {
       if (!controller.signal.aborted) {
-        setPrivacyError('Unable to update profile privacy. Please try again.')
+        setPrivacyError(t('profile.privacyError'))
       }
     } finally {
       if (privacyRequest.current === controller) {
@@ -248,10 +253,13 @@ export default function Profile() {
     setSaveError('')
     try {
       if (pictureFile && !profilePictureTypes.includes(pictureFile.type)) {
-        throw new Error('The profile picture must be an image file (.png or .jpg).')
+        throw new Error(t('profile.pictureTypeError'))
       }
       await updateProfile({ description, email, city })
       setProfile((prev) => ({ ...prev, description, email: email.trim(), city: city.trim() }))
+      if (selectedLanguage !== activeLanguage) {
+        await setLanguage(selectedLanguage)
+      }
       if (pictureFile) {
         await uploadProfilePicture(pictureFile)
         const refreshed = await getProfile()
@@ -259,18 +267,18 @@ export default function Profile() {
       }
       setIsEditing(false)
     } catch (error) {
-      setSaveError(error.message || 'Unable to update profile')
+      setSaveError(error.message || t('profile.updateError'))
     } finally {
       setSaveStatus('idle')
     }
   }
 
   if (status === 'loading') {
-    return <p className="mx-auto w-full max-w-3xl px-5 py-10 text-muted-foreground">Loading profile…</p>
+    return <p className="mx-auto w-full max-w-3xl px-5 py-10 text-muted-foreground">{t('profile.loadingProfile')}</p>
   }
 
   if (status === 'error') {
-    return <p className="mx-auto w-full max-w-3xl px-5 py-10" role="alert">Could not load profile. Please try again.</p>
+    return <p className="mx-auto w-full max-w-3xl px-5 py-10" role="alert">{t('profile.couldNotLoadProfilePleaseTryAgain')}</p>
   }
 
   return (
@@ -280,7 +288,7 @@ export default function Profile() {
           {profile.profilePictureUrl ? (
             <img
               src={profile.profilePictureUrl}
-              alt={`Profile picture of ${profile.username}`}
+              alt={t('profile.pictureAlt', { username: profile.username })}
               className="h-16 w-16 flex-none rounded-full object-cover"
             />
           ) : (
@@ -302,7 +310,7 @@ export default function Profile() {
             onClick={startEditing}
             className="rounded-xl border border-border px-4 py-2 text-sm font-semibold"
           >
-            Edit Profile
+            {t('profile.edit')}
           </button>
         )}
         {!isOwnProfile && (
@@ -316,7 +324,7 @@ export default function Profile() {
                 : 'hover:brightness-90 active:brightness-75'
             }`}
           >
-            {isFollowing ? 'Following' : 'Follow'}
+            {t(isFollowing ? 'navigation.following' : 'profile.follow')}
           </button>
         )}
       </div>
@@ -324,7 +332,7 @@ export default function Profile() {
       {isEditing ? (
         <div className="space-y-4">
           <div className="space-y-1">
-            <span className="text-sm font-semibold text-muted-foreground">Profile picture</span>
+            <span className="text-sm font-semibold text-muted-foreground">{t('profile.profilePicture')}</span>
             <div className="flex flex-wrap items-center gap-3">
               <input
                 id="profile-picture"
@@ -336,13 +344,13 @@ export default function Profile() {
                 htmlFor="profile-picture"
                 className="cursor-pointer rounded-xl border border-border px-4 py-2 text-sm font-semibold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary"
               >
-                Upload profile picture
+                {t('profile.uploadPicture')}
               </label>
-              <span className="text-sm text-muted-foreground">{pictureFile ? pictureFile.name : 'No file chosen'}</span>
+              <span className="text-sm text-muted-foreground">{pictureFile ? pictureFile.name : t('profile.noFile')}</span>
             </div>
           </div>
           <div className="space-y-1">
-            <label htmlFor="profile-email" className="text-sm font-semibold text-muted-foreground">Email</label>
+            <label htmlFor="profile-email" className="text-sm font-semibold text-muted-foreground">{t('profile.email')}</label>
             <input
               id="profile-email"
               type="email"
@@ -352,7 +360,7 @@ export default function Profile() {
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="profile-description" className="text-sm font-semibold text-muted-foreground">Description</label>
+            <label htmlFor="profile-description" className="text-sm font-semibold text-muted-foreground">{t('profile.description')}</label>
             <textarea
               id="profile-description"
               value={description}
@@ -362,12 +370,28 @@ export default function Profile() {
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="profile-city" className="text-sm font-semibold text-muted-foreground">City</label>
+            <label htmlFor="profile-city" className="text-sm font-semibold text-muted-foreground">{t('profile.city')}</label>
             <input id="profile-city" type="text" maxLength={100} autoComplete="address-level2"
               value={city} onChange={(e) => setCity(e.target.value)}
-              placeholder="e.g. Buffalo"
+              placeholder={t('profile.cityPlaceholder')}
               className="w-full rounded-xl border border-border p-3 text-sm outline-none" />
-            <p className="text-xs text-muted-foreground">Your city is used to find published stories from local authors.</p>
+            <p className="text-xs text-muted-foreground">{t('profile.cityDescription')}</p>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="profile-language" className="text-sm font-semibold text-muted-foreground">
+              {t('profile.language')}
+            </label>
+            <select
+              id="profile-language"
+              value={selectedLanguage}
+              onChange={(event) => setSelectedLanguage(event.target.value)}
+              className="w-full rounded-xl border border-border bg-card p-3 text-sm text-foreground outline-none"
+            >
+              {LANGUAGE_OPTIONS.map(({ value, label }) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+            <p className="text-xs text-muted-foreground">{t('profile.languageDescription')}</p>
           </div>
           {saveError && <p className="text-sm text-red-600" role="alert">{saveError}</p>}
           <div className="flex gap-2">
@@ -377,39 +401,39 @@ export default function Profile() {
               disabled={saveStatus === 'saving'}
               className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
             >
-              {saveStatus === 'saving' ? 'Saving…' : 'Save'}
+              {saveStatus === 'saving' ? t('common.saving') : t('common.save')}
             </button>
             <button
               type="button"
               onClick={() => setIsEditing(false)}
               className="rounded-xl border border-border px-4 py-2 text-sm"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
           </div>
         </div>
       ) : (
         <div className="space-y-2">
           {isOwnProfile && <>
-            <h2 className="text-sm font-semibold text-muted-foreground">City</h2>
-            <p className="text-sm">{profile.city || 'No city set.'}</p>
+            <h2 className="text-sm font-semibold text-muted-foreground">{t('profile.city')}</h2>
+            <p className="text-sm">{profile.city || t('profile.noCity')}</p>
           </>}
-          <h2 className="text-sm font-semibold text-muted-foreground">Description</h2>
+          <h2 className="text-sm font-semibold text-muted-foreground">{t('profile.description')}</h2>
           <p className="text-sm">
-            {profile.description || (isOwnProfile ? 'No description yet. Click Edit Profile to add one.' : 'No description provided.')}
+            {profile.description || t(isOwnProfile ? 'profile.noOwnDescription' : 'profile.noDescription')}
           </p>
         </div>
       )}
 
       {isOwnProfile && (
         <section aria-labelledby="profile-privacy-heading" className="space-y-3 rounded-xl border border-border p-4">
-          <h2 id="profile-privacy-heading" className="text-sm font-semibold">Profile Privacy</h2>
+          <h2 id="profile-privacy-heading" className="text-sm font-semibold">{t('profile.profilePrivacy')}</h2>
           {typeof profile.hidden === 'boolean' ? (
             <>
               <p id="profile-privacy-description" className="text-sm text-muted-foreground">
                 {profile.hidden
-                  ? 'Your profile is hidden from other users.'
-                  : 'Your profile is visible to other users.'}
+                  ? t('profile.hiddenDescription')
+                  : t('profile.visibleDescription')}
               </p>
               <button
                 type="button"
@@ -419,13 +443,11 @@ export default function Profile() {
                 aria-busy={privacyBusy}
                 className="rounded-xl border border-border px-4 py-2 text-sm font-semibold disabled:cursor-wait disabled:opacity-60"
               >
-                {privacyBusy ? 'Saving…' : profile.hidden ? 'Make Profile Visible' : 'Hide Profile'}
+                {privacyBusy ? t('common.saving') : t(profile.hidden ? 'profile.makeVisible' : 'profile.hideProfile')}
               </button>
             </>
           ) : (
-            <p role="alert" className="text-sm text-destructive">
-              Profile privacy setting is unavailable. Please try again later.
-            </p>
+            <p role="alert" className="text-sm text-destructive">{t('profile.profilePrivacySettingIsUnavailablePleaseTryAgain')}</p>
           )}
           <p role="status" aria-live="polite" className="text-sm">{privacyMessage}</p>
           {privacyError && <p role="alert" className="text-sm text-destructive">{privacyError}</p>}
@@ -436,33 +458,33 @@ export default function Profile() {
         <section aria-labelledby="review-priority-heading" className="rounded-xl border border-border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 id="review-priority-heading" className="text-sm font-semibold">★ Review Priority</h2>
+              <h2 id="review-priority-heading" className="text-sm font-semibold">{t('profile.reviewPriority')}</h2>
               {reviewPriorityStatus === 'ready' && reviewPriority ? (
                 <>
-                  <p className="mt-1 text-sm font-semibold">{reviewPriority.priority === 'high' ? 'High priority' : reviewPriority.priority === 'standard' ? 'Standard priority' : 'No boost yet'}</p>
+                  <p className="mt-1 text-sm font-semibold">{t(`profile.priority.${reviewPriority.priority}`)}</p>
                   <p className="mt-1 text-sm text-muted-foreground">{reviewPriority.message}</p>
                 </>
               ) : (
                 <p className="mt-1 text-sm text-muted-foreground" role="status">
-                  {reviewPriorityStatus === 'error' ? 'Review priority is unavailable. Please try again later.' : 'Loading review priority…'}
+                  {t(reviewPriorityStatus === 'error' ? 'profile.priorityError' : 'profile.loadingPriority')}
                 </p>
               )}
             </div>
             {reviewPriorityStatus === 'ready' && reviewPriority && (
-              <button type="button" onClick={() => setReviewPriorityOpen(true)} className="rounded-xl border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary">View details</button>
+              <button type="button" onClick={() => setReviewPriorityOpen(true)} className="rounded-xl border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary">{t('profile.viewDetails')}</button>
             )}
           </div>
           {reviewPriorityOpen && reviewPriority && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setReviewPriorityOpen(false)}>
               <div role="dialog" aria-modal="true" aria-labelledby="review-priority-dialog-title" className="w-full max-w-md rounded-2xl border border-border bg-background p-6 shadow-xl" onClick={(event) => event.stopPropagation()}>
                 <div className="flex items-center justify-between gap-3">
-                  <h2 id="review-priority-dialog-title" className="text-xl font-semibold">Review Priority</h2>
-                  <button type="button" aria-label="Close Review Priority" onClick={() => setReviewPriorityOpen(false)} className="rounded-md border border-border px-3 py-1">X</button>
+                  <h2 id="review-priority-dialog-title" className="text-xl font-semibold">{t('profile.reviewPriority2')}</h2>
+                  <button type="button" aria-label={t('profile.closeReviewPriority')} onClick={() => setReviewPriorityOpen(false)} className="rounded-md border border-border px-3 py-1">{t('profile.x')}</button>
                 </div>
-                <p className="mt-4 font-semibold">{reviewPriority.priority === 'high' ? 'High priority' : reviewPriority.priority === 'standard' ? 'Standard priority' : 'No boost yet'}</p>
+                <p className="mt-4 font-semibold">{t(`profile.priority.${reviewPriority.priority}`)}</p>
                 <p className="mt-2 text-sm">{reviewPriority.message}</p>
-                <p className="mt-3 text-sm text-muted-foreground">Distinct stories reviewed: {reviewPriority.reviewCount}</p>
-                <p className="mt-1 text-sm text-muted-foreground">Comments and annotations on another author's published story count once per story.</p>
+                <p className="mt-3 text-sm text-muted-foreground">{t('profile.distinctStoriesReviewed')}{reviewPriority.reviewCount}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{t('profile.commentsAndAnnotationsOnAnotherAuthorsPublishedStory')}</p>
               </div>
             </div>
           )}
@@ -475,15 +497,11 @@ export default function Profile() {
 
       
   <div className="space-y-2">
-    <h2 className="text-sm font-semibold text-muted-foreground">
-      Stories Authored
-    </h2>
+    <h2 className="text-sm font-semibold text-muted-foreground">{t('profile.storiesAuthored')}</h2>
 
     <div className="space-y-3">
       {profile.stories_authored.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          No published stories yet.
-        </p>
+        <p className="text-sm text-muted-foreground">{t('profile.noPublishedStoriesYet')}</p>
       )}
 
       {profile.stories_authored.map((story) => {
@@ -498,7 +516,7 @@ export default function Profile() {
           >
             <img
               src={details?.coverUrl || placeholderCover}
-              alt={`Cover of ${story.storyTitle}`}
+              alt={t('storyFeedPage.coverOf', { title: story.storyTitle })}
               className="h-28 w-20 flex-none rounded-md object-cover"
             />
 
@@ -507,8 +525,7 @@ export default function Profile() {
                 {story.storyTitle}
               </h3>
 
-              <p className="text-sm text-muted-foreground">
-                by {profile.username}
+              <p className="text-sm text-muted-foreground">{t('collaboratingStories.by')}{profile.username}
               </p>
 
               <Link
@@ -519,12 +536,12 @@ export default function Profile() {
                 }
                 className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground"
               >
-                {isOwnProfile ? 'Edit story' : 'Read story'}
+                {t(isOwnProfile ? 'profile.editStory' : 'profile.readStory')}
               </Link>
               {isOwnProfile && <Link
                 to={`/statistics/${encodeURIComponent(story.storyId)}`}
                 className="rounded-md border border-border px-3 py-2 text-sm font-semibold hover:bg-muted"
-              >View Statistics</Link>}
+              >{t('profile.viewStatistics')}</Link>}
             </div>
           </article>
         )
@@ -534,9 +551,7 @@ export default function Profile() {
       
   {isOwnProfile && (
     <div className="space-y-2">
-      <h2 className="text-sm font-semibold text-muted-foreground">
-        Reading List ({readingList.length})
-      </h2>
+      <h2 className="text-sm font-semibold text-muted-foreground">{t('profile.readingList')}{readingList.length}{t('profile.text')}</h2>
 
       {readingError && (
         <p role="alert" className="text-sm text-destructive">
@@ -545,9 +560,7 @@ export default function Profile() {
       )}
 
       {!readingError && readingList.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          No bookmarked stories yet.
-        </p>
+        <p className="text-sm text-muted-foreground">{t('profile.noBookmarkedStoriesYet')}</p>
       )}
 
       <div className="space-y-3">
@@ -558,7 +571,7 @@ export default function Profile() {
           >
             <img
               src={story.coverUrl || placeholderCover}
-              alt={`Cover of ${story.storyTitle}`}
+              alt={t('storyFeedPage.coverOf', { title: story.storyTitle })}
               className="h-28 w-20 flex-none rounded-md object-cover"
             />
 
@@ -567,17 +580,14 @@ export default function Profile() {
                 {story.storyTitle}
               </h3>
 
-              <p className="text-sm text-muted-foreground">
-                by {story.author}
+              <p className="text-sm text-muted-foreground">{t('collaboratingStories.by')}{story.author}
               </p>
 
               <div className="flex flex-wrap items-center gap-2">
                 <Link
                   to={`/story/${encodeURIComponent(story.storyId)}`}
                   className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground"
-                >
-                  Read story
-                </Link>
+                >{t('profile.readStory')}</Link>
 
                 <BookmarkButton storyId={story.storyId} />
               </div>

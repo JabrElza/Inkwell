@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { reportMaxLength, submitReport } from '../lib/reportRepository.js'
+import { useTranslation } from 'react-i18next'
 
 export default function ReportButton({ storyId, initiallyReported = false, onReported }) {
+  const { t } = useTranslation()
   const [reported, setReported] = useState(initiallyReported)
   const [open, setOpen] = useState(false)
   const [content, setContent] = useState('')
@@ -51,7 +53,7 @@ export default function ReportButton({ storyId, initiallyReported = false, onRep
       setOpen(false)
       onReported?.()
     } catch (caught) {
-      setSendError(caught instanceof Error ? caught.message : 'Unable to send report')
+      setSendError(caught instanceof Error ? caught.message : t('reportButton.sendError'))
     } finally {
       setSending(false)
     }
@@ -63,9 +65,7 @@ export default function ReportButton({ storyId, initiallyReported = false, onRep
         type="button"
         disabled
         className="ml-auto rounded-md border border-border bg-card px-3 py-2 font-medium text-muted-foreground disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        Reported
-      </button>
+      >{t('reportButton.reported')}</button>
     )
   }
 
@@ -75,9 +75,7 @@ export default function ReportButton({ storyId, initiallyReported = false, onRep
         type="button"
         onClick={openDialog}
         className="ml-auto rounded-md border border-border bg-card px-3 py-2 font-medium text-danger hover:bg-muted"
-      >
-        Report this Story
-      </button>
+      >{t('reportButton.reportThisStory')}</button>
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-5">
@@ -87,10 +85,8 @@ export default function ReportButton({ storyId, initiallyReported = false, onRep
             aria-labelledby="report-dialog-title"
             className="w-full max-w-md rounded-xl border border-border bg-card p-5 text-sm"
           >
-            <h2 id="report-dialog-title" className="text-lg">Report this Story</h2>
-            <p className="mt-2 leading-6 text-muted-foreground">
-              Stories can be reported if their contents violate our website policies. Tell us more about what the violation is
-            </p>
+            <h2 id="report-dialog-title" className="text-lg">{t('reportButton.reportThisStory')}</h2>
+            <p className="mt-2 leading-6 text-muted-foreground">{t('reportButton.storiesCanBeReportedIfTheirContentsViolate')}</p>
 
             <form onSubmit={handleSubmit} noValidate>
               <textarea
@@ -98,7 +94,7 @@ export default function ReportButton({ storyId, initiallyReported = false, onRep
                 value={content}
                 onChange={(event) => setContent(event.target.value)}
                 rows={5}
-                aria-label="Reason for report"
+                aria-label={t('reportButton.reasonForReport')}
                 aria-invalid={invalid}
                 aria-describedby="report-feedback"
                 className={`mt-3 w-full rounded-md border bg-background p-3 text-sm ${
@@ -108,17 +104,16 @@ export default function ReportButton({ storyId, initiallyReported = false, onRep
 
               <div id="report-feedback" className="mt-1 space-y-1 text-xs">
                 <p className={tooLong ? 'text-danger' : 'text-muted-foreground'}>
-                  {content.length} / {reportMaxLength} characters
-                </p>
+                  {t('reportButton.characterCount', { count: content.length, max: reportMaxLength })}</p>
                 {blankError && (
-                  <p role="alert" className="text-danger">
-                    Please specify a reason for your report.
-                  </p>
+                  <p role="alert" className="text-danger">{t('reportButton.pleaseSpecifyAReasonForYourReport')}</p>
                 )}
                 {tooLong && (
-                  <p role="alert" className="text-danger">
-                    Your report is too big (limit {reportMaxLength} characters). Remove {overBy} {overBy === 1 ? 'character' : 'characters'} to send it.
-                  </p>
+                  <p role="alert" className="text-danger">{t('reportButton.tooLong', {
+                    max: reportMaxLength,
+                    over: overBy,
+                    noun: t(overBy === 1 ? 'reportButton.character' : 'reportButton.characters'),
+                  })}</p>
                 )}
                 {sendError && (
                   <p role="alert" className="text-danger">{sendError}</p>
@@ -131,15 +126,13 @@ export default function ReportButton({ storyId, initiallyReported = false, onRep
                   onClick={() => setOpen(false)}
                   disabled={sending}
                   className="rounded-md border border-border px-4 py-2 font-medium hover:bg-muted disabled:opacity-60"
-                >
-                  Cancel
-                </button>
+                >{t('common.cancel')}</button>
                 <button
                   type="submit"
                   disabled={sending}
                   className="rounded-md bg-primary px-4 py-2 font-semibold text-primary-foreground disabled:opacity-60"
                 >
-                  {sending ? 'Sending…' : 'Submit Report'}
+                  {sending ? t('common.sending') : t('reportButton.submit')}
                 </button>
               </div>
             </form>
