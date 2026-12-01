@@ -2,7 +2,7 @@
   "common": {
     "cancel": "Cancelar",
     "close": "Fechar",
-    "loading": "Carregando...",
+    "loading": "A carregar...",
     "save": "Gravar",
     "saving": "A gravar...",
     "language": "Língua",
@@ -270,8 +270,8 @@
     "writingPlaceholder": "Comece a escrever o seu capítulo...",
     "chapterNumber": "Capítulo {{count}}",
     "wordCount_one": "{{count}} palavra",
-    "wordCount_other": "{{count}} words",
-    "characterCount_one": "{{count}} character",
+    "wordCount_other": "{{count}} palavras",
+    "characterCount_one": "{{count}} carater",
     "characterCount_other": "{{count}} carateres",
     "removeTag": "Remover a etiqueta {{name}}"
   },
@@ -294,7 +294,7 @@
     "collaboratingStories": "Histórias de Colaboração",
     "loadingCollaboratingStories": "A carregar histórias de colaboração...",
     "noStoriesHaveBeenSharedWithYouYet": "Nenhuma história foi compartilhada com você ainda.",
-    "by": "por",
+    "by": "por ",
     "openStory": "História aberta",
     "loadError": "Não foi possível recuperar histórias colaborativas",
     "invalidResponse": "Resposta de histórias colaborantes inválidas"
@@ -545,7 +545,7 @@
     "rate": "★ Taxa",
     "share": "Partilha",
     "couldNotCheckStoryAnnotations": "Não foi possível verificar anotações de histórias.",
-    "rateThisStory": "Rate esta história",
+    "rateThisStory": "Avaliar esta história",
     "chooseARatingFrom1To5Stars": "Escolha uma classificação de 1 a 5 estrelas",
     "savingRating": "A gravar a classificação...",
     "closeLargerCover": "Fechar a capa maior",
@@ -767,7 +767,7 @@
     "saveError": "Não foi possível atualizar a visibilidade da biblioteca. Por favor, tente novamente.",
     "visibilityUpdated": "A sua biblioteca agora é {{visibility}}.",
     "myLibrary": "Minha Biblioteca",
-    "userLibrary": "{{username}}'s Library",
+    "userLibrary": "Biblioteca de {{username}}",
     "public": "Público",
     "private": "Privado"
   },

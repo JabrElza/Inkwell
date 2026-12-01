@@ -16,6 +16,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     ]);
 }
 
+requireCsrfToken();
+
 $language = isset($_POST['language']) && is_string($_POST['language'])
     ? trim($_POST['language'])
     : '';

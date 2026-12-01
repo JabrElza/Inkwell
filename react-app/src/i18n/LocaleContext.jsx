@@ -16,23 +16,27 @@ function getGuestLocale() {
 }
 
 export function LocaleProvider({ children }) {
-  const { loading, guest, language: sessionLanguage } = useAuth()
+  const { loading, guest, language: sessionLanguage, updateSessionLanguage } = useAuth()
   const { i18n } = useTranslation()
   const [language, setCurrentLanguage] = useState(getGuestLocale)
 
   useEffect(() => {
     if (loading) return
+    let active = true
     const nextLanguage = guest ? getGuestLocale() : resolveLocale(sessionLanguage)
     Promise.resolve().then(() => {
+      if (!active) return
       setCurrentLanguage(nextLanguage)
       i18n.changeLanguage(nextLanguage)
       document.documentElement.lang = nextLanguage
     })
+    return () => { active = false }
   }, [guest, i18n, loading, sessionLanguage])
 
   async function setLanguage(nextLanguage) {
     const normalized = resolveLocale(nextLanguage)
     await persistLanguage(normalized)
+    updateSessionLanguage(normalized)
     setCurrentLanguage(normalized)
     await i18n.changeLanguage(normalized)
     document.documentElement.lang = normalized

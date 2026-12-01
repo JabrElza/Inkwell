@@ -294,7 +294,7 @@
     "collaboratingStories": "Collaborating Stories",
     "loadingCollaboratingStories": "Loading collaborating stories…",
     "noStoriesHaveBeenSharedWithYouYet": "No stories have been shared with you yet.",
-    "by": "by",
+    "by": "by ",
     "openStory": "Open story",
     "loadError": "Unable to retrieve collaborating stories",
     "invalidResponse": "Invalid collaborating stories response"

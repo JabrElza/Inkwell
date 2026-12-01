@@ -53,11 +53,10 @@ function resolveAcceptedLanguage(?string $acceptLanguage): string
         $quality = 1.0;
         foreach ($parts as $parameter) {
             if (str_starts_with(strtolower($parameter), 'q=')) {
-                $parsedQuality = filter_var(
-                    substr($parameter, 2),
-                    FILTER_VALIDATE_FLOAT
-                );
-                $quality = $parsedQuality === false ? 0.0 : (float)$parsedQuality;
+                $value = substr($parameter, 2);
+                $quality = preg_match('/^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/D', $value)
+                    ? (float)$value
+                    : 0.0;
             }
         }
 
