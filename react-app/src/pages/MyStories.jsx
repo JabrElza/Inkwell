@@ -1,7 +1,7 @@
 import CollaboratingStories from './CollaboratingStories.jsx';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { storyGenres } from '../lib/tagRepository.js';
+import { genreLabel, storyGenres } from '../lib/tagRepository.js';
 import { useTranslation } from 'react-i18next'
 
 function StoryStatus({ status }) {
@@ -141,7 +141,7 @@ export default function MyStories() {
                       {story.storyTitle}
                     </h2>
                     <p className="mt-1 text-xs" style={{ color: 'var(--muted-foreground)' }}>
-                      {storyGenres(story).join(', ')}
+                      {storyGenres(story).map(genre => genreLabel(genre, t)).join(', ')}
                     </p>
                   </div>
                   <StoryStatus status={story.status} />

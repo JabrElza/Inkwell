@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import { useTranslation } from 'react-i18next'
+import { genreLabel, storyGenres } from '../lib/tagRepository.js'
 export default function CollaboratingStories() {
   const { t } = useTranslation()
   const navigate = useNavigate();
@@ -42,7 +43,7 @@ export default function CollaboratingStories() {
               <h3 className="truncate text-lg font-semibold" style={{ fontFamily: 'Fraunces, serif' }}>{story.storyTitle}</h3>
               <p className="mt-1 text-xs" style={{ color: 'var(--muted-foreground)' }}>{t('collaboratingStories.by')}{' '}{story.creatorUsername}</p>
               <p className="mt-1 text-xs" style={{ color: 'var(--muted-foreground)' }}>
-                {Array.isArray(story.genres) && story.genres.length > 0 ? story.genres.join(', ') : story.genre}
+                {storyGenres(story).map(genre => genreLabel(genre, t)).join(', ')}
               </p>
             </div>
             <span className="shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-wide"

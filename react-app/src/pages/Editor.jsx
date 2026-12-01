@@ -1,7 +1,7 @@
 import CollaborationPanel from './CollaborationPanel.jsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { requiredTagOptions, tagName } from '../lib/tagRepository.js';
+import { genreLabel, localizedGenreOptions, tagName } from '../lib/tagRepository.js';
 import { removeStoryCover, uploadStoryCover } from '../lib/coverRepository.js';
 import { audioFileTypes, maxAudioBytes, uploadChapterAudio } from '../lib/audioRepository.js';
 import { useTranslation } from 'react-i18next';
@@ -1261,15 +1261,15 @@ function EditorSession({ initialStoryId }) {
                   <span className="font-semibold">{t('editor.tags')}</span>
                   {genres.map(name => (
                     <span key={name} className="inline-flex items-center gap-2 rounded-md bg-secondary px-2 py-1 font-medium text-secondary-foreground">
-                      {name}
-                      <button type="button" onClick={() => deleteTag(name)} aria-label={t('editor.removeTag', { name })} className="text-danger">×</button>
+                      {genreLabel(name, t)}
+                      <button type="button" onClick={() => deleteTag(name)} aria-label={t('editor.removeTag', { name: genreLabel(name, t) })} className="text-danger">×</button>
                     </span>
                   ))}
                   <button type="button" onClick={() => { setTagMenuOpen(open => !open); setTagError(''); }} aria-expanded={tagMenuOpen} className="rounded-md border border-border px-2 py-1">{t('editor.addTag')}</button>
                 </div>
                 {tagMenuOpen && <div className="absolute z-10 mt-2 max-h-48 w-48 overflow-y-auto rounded-md border border-border bg-card shadow-sm">
-                  {requiredTagOptions.map(option => (
-                    <button key={option.id} type="button" onClick={() => chooseTag(option.id)} className={`block w-full px-3 py-2 text-left text-xs hover:bg-muted ${genres.includes(option.name) ? 'opacity-50' : ''}`}>{option.name}</button>
+                  {localizedGenreOptions(t).map(option => (
+                    <button key={option.id} type="button" onClick={() => chooseTag(option.id)} className={`block w-full px-3 py-2 text-left text-xs hover:bg-muted ${genres.includes(option.name) ? 'opacity-50' : ''}`}>{option.label}</button>
                   ))}
                 </div>}
                 {tagError && <p role="alert" className="mt-2 text-xs text-danger">{tagError}</p>}

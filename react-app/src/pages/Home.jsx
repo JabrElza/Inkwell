@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { listFeedStories, listLocalStories } from '../lib/storyRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
-import { storyGenres } from '../lib/tagRepository.js'
+import { genreLabel, storyGenres } from '../lib/tagRepository.js'
 import BookmarkButton from '../components/BookmarkButton.jsx'
 import StoryPreview from '../components/StoryPreview.jsx'
 import { useFeedScrollRestoration } from '../lib/feedScroll.js'
@@ -131,7 +131,7 @@ export default function Home() {
               {story.description?.trim() && <p className="mt-2 text-sm text-muted-foreground">{story.description.trim()}</p>}
               <div className="mt-2 flex flex-wrap gap-1">{storyGenres(story).map(genre => (
                 <span key={genre} className="rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">
-                  {genre === 'Uncategorized' ? t('home.uncategorized') : genre}
+                  {genre === 'Uncategorized' ? t('home.uncategorized') : genreLabel(genre, t)}
                 </span>
               ))}</div>
               {(story.rating != null || story.chapterCount != null) && (

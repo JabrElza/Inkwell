@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getChapter, getTableOfContents } from '../lib/storyRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
-import { storyGenres } from '../lib/tagRepository.js'
+import { genreLabel, storyGenres } from '../lib/tagRepository.js'
 import { useTranslation } from 'react-i18next'
 
 const desktopQuery = '(min-width: 1024px)'
@@ -63,7 +63,7 @@ export default function StoryPreview({ story }) {
           <h3 className="break-words [overflow-wrap:anywhere] text-xl leading-tight">{story.storyTitle}</h3>
           <p className="mt-1 text-sm text-muted-foreground">{t('collaboratingStories.by')}{' '}{story.author || t('common.unknownAuthor')}</p>
           <div className="mt-2 flex flex-wrap gap-1">{storyGenres(story).map((genre) => (
-            <span key={genre} className="rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">{genre}</span>
+            <span key={genre} className="rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">{genreLabel(genre, t)}</span>
           ))}</div>
         </div>
       </div>
