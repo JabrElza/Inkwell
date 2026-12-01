@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getChapter, getTableOfContents } from '../lib/storyRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
 import { storyGenres } from '../lib/tagRepository.js'
+import { useTranslation } from 'react-i18next'
 
 const desktopQuery = '(min-width: 1024px)'
 const previewLength = 400
@@ -13,6 +14,7 @@ function previewText(body) {
 }
 
 export default function StoryPreview({ story }) {
+  const { t } = useTranslation()
   const [wide, setWide] = useState(() => window.matchMedia(desktopQuery).matches)
   const [loaded, setLoaded] = useState({ storyId: null, status: 'loading', text: '' })
   const storyId = story?.storyId
@@ -50,26 +52,26 @@ export default function StoryPreview({ story }) {
 
   return (
     <aside className="sticky top-24 w-96 flex-none self-start rounded-2xl border border-border bg-card p-5">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Story Preview</h2>
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{t('storyPreview.storyPreview')}</h2>
       <div className="mt-4 flex gap-4">
         <img
           src={story.coverUrl || placeholderCover}
-          alt={`Cover of ${story.storyTitle}`}
+          alt={t('storyFeedPage.coverOf', { title: story.storyTitle })}
           className="h-36 w-24 flex-none rounded-md object-cover"
         />
         <div className="min-w-0">
           <h3 className="break-words [overflow-wrap:anywhere] text-xl leading-tight">{story.storyTitle}</h3>
-          <p className="mt-1 text-sm text-muted-foreground">by {story.author || 'Unknown author'}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t('collaboratingStories.by')}{story.author || t('common.unknownAuthor')}</p>
           <div className="mt-2 flex flex-wrap gap-1">{storyGenres(story).map((genre) => (
             <span key={genre} className="rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">{genre}</span>
           ))}</div>
         </div>
       </div>
       {story.description?.trim() && <p className="mt-4 text-sm text-muted-foreground">{story.description.trim()}</p>}
-      <h3 className="mt-5 text-sm font-semibold">First lines of chapter 1</h3>
-      {current.status === 'loading' && <p className="mt-2 text-sm text-muted-foreground" role="status">Loading preview...</p>}
-      {current.status === 'error' && <p className="mt-2 text-sm text-destructive" role="alert">The preview could not be loaded.</p>}
-      {current.status === 'none' && <p className="mt-2 text-sm text-muted-foreground">No chapter text is available yet.</p>}
+      <h3 className="mt-5 text-sm font-semibold">{t('storyPreview.firstLinesOfChapter1')}</h3>
+      {current.status === 'loading' && <p className="mt-2 text-sm text-muted-foreground" role="status">{t('storyPreview.loadingPreview')}</p>}
+      {current.status === 'error' && <p className="mt-2 text-sm text-destructive" role="alert">{t('storyPreview.thePreviewCouldNotBeLoaded')}</p>}
+      {current.status === 'none' && <p className="mt-2 text-sm text-muted-foreground">{t('storyPreview.noChapterTextIsAvailableYet')}</p>}
       {current.status === 'ready' && <p className="mt-2 text-sm text-muted-foreground">{current.text}</p>}
     </aside>
   )

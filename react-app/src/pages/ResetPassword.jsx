@@ -5,23 +5,25 @@ import AuthShell, { BackToSignIn, FieldError, Spinner } from '../components/Auth
 import useSettledError from '../components/useSettledError.js'
 import { sleep, withMinDelay } from '../lib/timing.js'
 import { inputClass, submitClass } from '../components/authFormStyles.js'
+import { useTranslation } from 'react-i18next'
 
-function validatePassword(password) {
-  if (!password) return { level: 'warning', message: 'Please enter a password' }
+function validatePassword(password, t) {
+  if (!password) return { level: 'warning', message: t('resetPassword.passwordRequired') }
   // Spread counts code points, so emoji count as one character like they do for users.
   const length = [...password].length
-  if (length < 8) return { level: 'danger', message: 'Please enter a password at least 8 characters long' }
-  if (length >= 255) return { level: 'danger', message: 'Please enter a password shorter than 255 characters' }
+  if (length < 8) return { level: 'danger', message: t('resetPassword.passwordTooShort') }
+  if (length >= 255) return { level: 'danger', message: t('resetPassword.passwordTooLong') }
   return null
 }
 
-function validateConfirm(password, confirmPassword) {
-  if (!confirmPassword) return { level: 'warning', message: 'Please re-enter the password for confirmation' }
-  if (confirmPassword !== password) return { level: 'danger', message: 'Please enter a matching password' }
+function validateConfirm(password, confirmPassword, t) {
+  if (!confirmPassword) return { level: 'warning', message: t('resetPassword.confirmRequired') }
+  if (confirmPassword !== password) return { level: 'danger', message: t('resetPassword.confirmMismatch') }
   return null
 }
 
 export default function ResetPassword() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [tokenState, setTokenState] = useState('loading')
   const [password, setPassword] = useState('')
@@ -45,8 +47,8 @@ export default function ResetPassword() {
     if (tokenState === 'invalid') expiredHeadingRef.current?.focus()
   }, [tokenState])
 
-  const passwordError = validatePassword(password)
-  const confirmError = validateConfirm(password, confirmPassword)
+  const passwordError = validatePassword(password, t)
+  const confirmError = validateConfirm(password, confirmPassword, t)
   const shownPasswordError = useSettledError(passwordError)
   const shownConfirmError = useSettledError(confirmError)
 
@@ -62,15 +64,15 @@ export default function ResetPassword() {
         // Let the success state register before leaving the page.
         setDone(true)
         await sleep(600)
-        navigate('/sign-in', { replace: true, state: { flash: 'Password changed successfully' } })
+        navigate('/sign-in', { replace: true, state: { flash: t('resetPassword.changedSuccess') } })
       } else {
         // The token may have just been consumed or expired.
         const state = await fetchResetTokenState()
-        if (state === 'valid') setFormError(result.error || 'Unable to reset your password. Please try again.')
+        if (state === 'valid') setFormError(result.error || t('resetPassword.failure'))
         else setTokenState(state)
       }
     } catch {
-      setFormError('Unable to reset your password. Please try again.')
+      setFormError(t('resetPassword.failure'))
     } finally {
       setSubmitting(false)
     }
@@ -82,34 +84,28 @@ export default function ResetPassword() {
   return (
     <AuthShell
       leaving={done}
-      quote="A fresh chapter starts with a secure account."
-      blurb="Choose a new password and get back to the stories waiting for you."
+      quote={t('resetPassword.quote')}
+      blurb={t('resetPassword.blurb')}
     >
       <p className="sr-only" role="status" aria-live="polite">
-        {done ? 'Password updated. Redirecting to sign in.' : submitting ? 'Resetting password…' : ''}
+        {done ? t('resetPassword.redirecting') : submitting ? t('resetPassword.resetting') : ''}
       </p>
       {tokenState === 'invalid' ? (
         <div className="space-y-6">
-          <h1 ref={expiredHeadingRef} tabIndex={-1} className="text-3xl font-semibold outline-none">Link expired</h1>
-          <p className="text-muted-foreground">
-            This token has either expired or been used already. Try sending another request to reset your password.
-          </p>
-                      <p className="text-sm text-muted-foreground">
-                        Tip: open the emailed link in the same browser you used to request it, and use it within 15 minutes of opening it.
-                      </p>
+          <h1 ref={expiredHeadingRef} tabIndex={-1} className="text-3xl font-semibold outline-none">{t('resetPassword.linkExpired')}</h1>
+          <p className="text-muted-foreground">{t('resetPassword.thisTokenHasEitherExpiredOrBeenUsed')}</p>
+                      <p className="text-sm text-muted-foreground">{t('resetPassword.tipOpenTheEmailedLinkInTheSame')}</p>
           <button
             type="button"
             onClick={() => navigate('/forgot-password')}
             className="w-full py-3 rounded-xl font-semibold text-sm transition-all duration-200 ease-out hover:opacity-90 active:scale-[0.98] bg-primary text-primary-foreground"
-          >
-            Send another request
-          </button>
+          >{t('resetPassword.sendAnotherRequest')}</button>
         </div>
       ) : (
         <>
           <div className="space-y-2.5">
-            <h1 className="text-3xl font-semibold">Reset Password</h1>
-            <p className="text-muted-foreground">Enter and confirm your new password below.</p>
+            <h1 className="text-3xl font-semibold">{t('resetPassword.resetPassword')}</h1>
+            <p className="text-muted-foreground">{t('resetPassword.enterAndConfirmYourNewPasswordBelow')}</p>
           </div>
 
           <form className="space-y-5" noValidate onSubmit={handleSubmit}>
@@ -120,9 +116,7 @@ export default function ResetPassword() {
             )}
 
             <div className="space-y-1.5">
-              <label htmlFor="reset-password" className="text-sm font-medium text-foreground">
-                Password
-              </label>
+              <label htmlFor="reset-password" className="text-sm font-medium text-foreground">{t('signIn.password')}</label>
               <input
                 id="reset-password"
                 type="password"
@@ -138,9 +132,7 @@ export default function ResetPassword() {
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="confirm-password" className="text-sm font-medium text-foreground">
-                Confirm Password
-              </label>
+              <label htmlFor="confirm-password" className="text-sm font-medium text-foreground">{t('resetPassword.confirmPassword')}</label>
               <input
                 id="confirm-password"
                 type="password"
@@ -161,7 +153,7 @@ export default function ResetPassword() {
               className={submitClass}
             >
               {submitting && !done && <Spinner />}
-              {done ? 'Password updated ✓' : submitting ? 'Resetting…' : 'Reset Password'}
+              {done ? t('resetPassword.updated') : submitting ? t('resetPassword.resettingShort') : t('resetPassword.resetPassword')}
             </button>
           </form>
 
