@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../backend/dbCredentials.php';
 require_once __DIR__ . '/../backend/Response.php';
 require_once __DIR__ . '/../backend/LibraryStorage.php';
+require_once __DIR__ . '/../backend/Genre.php';
 
 // FUNCTIONS
 function sendJsonResponse(array $body): never {
@@ -363,6 +364,31 @@ try {
     createChapter($database, $b1Id, 3, 'Chapter 3: Rising Action', 'The plot thickens as tensions rise in this third chapter.');
     createChapter($database, $b2Id, 2, 'Chapter 2: Developments', 'Story B2 develops with new twists in this chapter.');
     createChapter($database, $d1Id, 2, 'Chapter 2: Climax', 'The story reaches its climax in this second chapter.');
+
+    $stage = 'creating revolutionary story fixtures';
+    $revolutionaryStories = require __DIR__ . '/Sprint4Stories.php';
+    foreach ($revolutionaryStories as $story) {
+        $chapters = [];
+        foreach ($story['chapters'] as [$chapterTitle, $chapterBody]) {
+            $paragraphs = explode("\n\n", str_replace("\r\n", "\n", trim($chapterBody)));
+            $html = implode('', array_map(
+                static fn(string $paragraph): string => '<p>' . htmlspecialchars($paragraph, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>',
+                $paragraphs
+            ));
+            $chapters[] = [$chapterTitle, $html];
+        }
+        $storyId = createStory(
+            $database,
+            $uuids[$story['author']],
+            $story['title'],
+            $chapters[0][1],
+            $story['genre']
+        );
+        replaceStoryGenres($database, $storyId, [$story['genre']]);
+        foreach ($chapters as $index => [$chapterTitle, $chapterBody]) {
+            createChapter($database, $storyId, $index + 1, $chapterTitle, $chapterBody);
+        }
+    }
 
     $stage = 'committing the transaction';
     $database->commit();
