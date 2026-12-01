@@ -119,7 +119,7 @@ export default function Landing() {
           <Link to="/sign-in" className="text-muted-foreground hover:underline">{t('landing.signIn')}</Link>
           <Link to="/sign-up" className="text-muted-foreground hover:underline">{t('landing.createAccount')}</Link>
         </nav>
-        <p className="text-xs text-muted-foreground">© 2026 Inkwell</p>
+        <p className="text-xs text-muted-foreground">{t('landing.2026Inkwell')}</p>
       </footer>
     </div>
   )

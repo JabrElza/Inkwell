@@ -63,27 +63,27 @@ export default function Home() {
           <section role="dialog" aria-modal="true" aria-labelledby="local-title" onClick={event => event.stopPropagation()}
             className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-card p-5 text-card-foreground">
             <div className="flex items-center justify-between gap-3">
-              <h2 id="local-title" className="text-xl font-semibold">Local stories</h2>
-              <button type="button" autoFocus onClick={() => setLocalOpen(false)} className="rounded-md border border-border px-3 py-1">Close</button>
+              <h2 id="local-title" className="text-xl font-semibold">{t('home.localStories')}</h2>
+              <button type="button" autoFocus onClick={() => setLocalOpen(false)} className="rounded-md border border-border px-3 py-1">{t('common.close')}</button>
             </div>
-            {localStatus === 'loading' && <p role="status" className="mt-4">Loading local stories…</p>}
-            {localStatus === 'error' && <p role="alert" className="mt-4">Local stories could not be loaded. Please try again.</p>}
-            {localStatus === 'ready' && !localData.city && <p className="mt-4">Add a city to your <Link to="/profile" className="underline" onClick={() => setLocalOpen(false)}>Profile</Link> to find local stories.</p>}
-            {localStatus === 'ready' && localData.city && localData.stories.length === 0 && <p className="mt-4">No local stories are available at the moment.</p>}
+            {localStatus === 'loading' && <p role="status" className="mt-4">{t('home.loadingLocalStories')}</p>}
+            {localStatus === 'error' && <p role="alert" className="mt-4">{t('home.localStoriesCouldNotBeLoadedPleaseTry')}</p>}
+            {localStatus === 'ready' && !localData.city && <p className="mt-4">{t('home.addACityToYour')}<Link to="/profile" className="underline" onClick={() => setLocalOpen(false)}>{t('navigation.profile')}</Link>{t('home.toFindLocalStories')}</p>}
+            {localStatus === 'ready' && localData.city && localData.stories.length === 0 && <p className="mt-4">{t('home.noLocalStoriesAreAvailableAtTheMoment')}</p>}
             {localStatus === 'ready' && localData.stories.map(story => (
               <Link key={story.storyId} to={`/story/${story.storyId}`} state={{ returnTo: '/home' }} onClick={() => setLocalOpen(false)}
                 className="mt-3 block rounded-xl border border-border p-3 [overflow-wrap:anywhere]">
                 <span className="block font-semibold">{story.storyTitle}</span>
-                <span className="text-sm text-muted-foreground">by {story.author}</span>
+                <span className="text-sm text-muted-foreground">{t('collaboratingStories.by')}{story.author}</span>
               </Link>
             ))}
           </section>
         </div>
       )}
 
-      {status === 'loading' && <p className="mt-7 text-sm text-muted-foreground" role="status">Loading stories…</p>}
-      {status === 'error' && <p className="mt-7 text-sm text-destructive" role="alert">Stories could not be loaded. Please try again later.</p>}
-      {status === 'ready' && stories.length === 0 && <p className="mt-7 text-sm text-muted-foreground">No published stories are available yet.</p>}
+      {status === 'loading' && <p className="mt-7 text-sm text-muted-foreground" role="status">{t('home.loadingStories')}</p>}
+      {status === 'error' && <p className="mt-7 text-sm text-destructive" role="alert">{t('home.storiesCouldNotBeLoadedPleaseTryAgain')}</p>}
+      {status === 'ready' && stories.length === 0 && <p className="mt-7 text-sm text-muted-foreground">{t('home.noPublishedStoriesAreAvailableYet')}</p>}
 
       {status === 'ready' && stories.length > 0 && <>
         <div className="mt-4 lg:flex lg:items-start lg:gap-8">
@@ -106,15 +106,15 @@ export default function Home() {
             >
               <img
                 src={story.coverUrl || placeholderCover}
-                alt={`Cover of ${story.storyTitle}`}
+                alt={t('storyFeedPage.coverOf', { title: story.storyTitle })}
                 className="h-36 w-24 rounded-md object-cover sm:h-40 sm:w-28"
               />
             </Link>
             <div className="flex min-w-0 flex-col items-start">
               <h2 className="w-full min-w-0 break-words [overflow-wrap:anywhere] text-xl leading-tight">{story.storyTitle}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">by {story.author
+              <p className="mt-1 text-sm text-muted-foreground">{t('collaboratingStories.by')}{story.author
                 ? <Link to={`/profile/${encodeURIComponent(story.author)}`} className="hover:text-foreground">{story.author}</Link>
-                : 'Unknown author'}
+                : t('common.unknownAuthor')}
               </p>
               {story.description?.trim() && <p className="mt-2 text-sm text-muted-foreground">{story.description.trim()}</p>}
               <div className="mt-2 flex flex-wrap gap-1">{storyGenres(story).map(genre => (
@@ -124,8 +124,8 @@ export default function Home() {
               ))}</div>
               {(story.rating != null || story.chapterCount != null) && (
                 <div className="mt-2 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-                  {story.rating != null && <span aria-label={`Rated ${story.rating} out of 5`}>★ {story.rating}</span>}
-                  {story.chapterCount != null && <span>{story.chapterCount} {story.chapterCount === 1 ? 'chapter' : 'chapters'}</span>}
+                  {story.rating != null && <span aria-label={t('storyFeedPage.rated', { rating: story.rating })}>★ {story.rating}</span>}
+                  {story.chapterCount != null && <span>{t('storyFeedPage.chapterCount', { count: story.chapterCount })}</span>}
                 </div>
               )}
               <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -134,9 +134,7 @@ export default function Home() {
     state={{ returnTo: '/home', feedKey: 'home' }}
     onClick={() => saveScrollForStory(story.storyId)}
     className="inline-flex rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-  >
-    Read
-  </Link>
+  >{t('home.read')}</Link>
   <BookmarkButton storyId={story.storyId} />
 </div>
             </div>

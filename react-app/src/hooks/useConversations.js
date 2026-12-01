@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/useAuth.js'
 import { getConversations } from '../lib/messageRepository.js'
+import { useTranslation } from 'react-i18next'
 
 const POLL_INTERVAL_MS = 5000
 
 export default function useConversations() {
+  const { t } = useTranslation()
   const { guest, username } = useAuth()
   const [conversationState, setConversationState] = useState({ username: null, conversations: [] })
   const [errorState, setErrorState] = useState({ username: null, message: '' })
@@ -43,10 +45,10 @@ export default function useConversations() {
       }))
       setErrorState({
         username,
-        message: error.message || 'Unable to load conversations',
+        message: error.message || t('messages.loadConversationsError'),
       })
     }
-  }, [username])
+  }, [username, t])
 
   useEffect(() => {
     if (guest) return undefined

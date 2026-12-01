@@ -48,9 +48,7 @@ export default function SignIn() {
           inkwell
         </Link>
         <div className="relative z-10 space-y-6">
-          <blockquote className="font-serif text-2xl font-semibold leading-tight text-foreground lg:text-3xl xl:text-4xl">
-            &ldquo;{t('signIn.quote')}&rdquo;
-          </blockquote>
+          <blockquote className="font-serif text-2xl font-semibold leading-tight text-foreground lg:text-3xl xl:text-4xl">{t('signIn.text')}{t('signIn.quote')}{t('signIn.text2')}</blockquote>
           <p className="text-base text-muted-foreground max-w-[32ch]">
             {t('signIn.intro')}
           </p>

@@ -12,6 +12,7 @@ import { getAnnotations } from '../lib/annotationRepository.js'
 import { searchInStory } from '../lib/storySearchRepository.js'
 import { createReadingVisitTracker } from '../lib/readingVisitTracker.js'
 import DefineMenu from '../components/DefineMenu.jsx'
+import { useTranslation } from 'react-i18next'
 
 // Retain the original chapter-wide text coordinates used by annotations.
 // HR changes pages, but contributes no text or annotation offset of its own.
@@ -152,11 +153,12 @@ async function saveReadingProgress(snapshot, keepalive = false) {
 }
 
 export default function StoryView() {
+  const { t } = useTranslation()
   const { storyId } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
   const returnTo = location.state?.returnTo === '/following' ? '/following' : '/home'
-  const returnLabel = returnTo === '/following' ? 'Following' : 'Feed'
+  const returnLabel = t(returnTo === '/following' ? 'navigation.following' : 'navigation.feed')
   const [story, setStory] = useState(null)
   const [storyStatus, setStoryStatus] = useState('loading')
   const [coverOpen, setCoverOpen] = useState(false)
@@ -284,7 +286,7 @@ export default function StoryView() {
     }
     if (query.length >= 1000) {
       setSearchStatus('error')
-      setSearchError('Enter a search term smaller than 1000 characters')
+      setSearchError(t('storyView.searchTooLong'))
       return undefined
     }
     setSearchStatus('loading')
@@ -299,11 +301,11 @@ export default function StoryView() {
       } catch (error) {
         if (request !== searchRequestRef.current) return
         setSearchStatus('error')
-        setSearchError(error.message || 'Unable to search this story')
+        setSearchError(error.message || t('storyView.searchError'))
       }
     }, 250)
     return () => window.clearTimeout(timer)
-  }, [searchQuery, storyId])
+  }, [searchQuery, storyId, t])
 
   function activateSearchMatch(index) {
     setActiveSearchIndex(index)
@@ -523,9 +525,7 @@ export default function StoryView() {
           setHighlightScrollPosition(false)
         }, 2000)
         
-        setScrollAnnouncementText(
-          `Scrolled to ${Math.round(clampedPercentage)}% through chapter`
-        )
+        setScrollAnnouncementText(t('storyView.scrolledThroughChapter', { percent: Math.round(clampedPercentage) }))
         setTimeout(() => setScrollAnnouncementText(''), 1000)
         
         setIsFirstStoryLoad(false)
@@ -538,7 +538,7 @@ export default function StoryView() {
       setIsFirstStoryLoad(false)
     }
   }, [chapter, savedProgress.scrollPercentage, isFirstStoryLoad, selectedChapterId,
-    savedProgress.chapterId, pageCount, progressLoadedFor, storyId, story])
+    savedProgress.chapterId, pageCount, progressLoadedFor, storyId, story, t])
 
   useEffect(() => {
     function handleOrientationChange() {
@@ -632,7 +632,7 @@ export default function StoryView() {
       setAverageRating(result.rating)
     } catch (error) {
       if (active) {
-        setRatingError(error.message || 'Unable to load rating')
+        setRatingError(error.message || t('storyView.loadRatingError'))
       }
     }
   }
@@ -642,7 +642,7 @@ export default function StoryView() {
   return () => {
     active = false
   }
-  }, [storyId])
+  }, [storyId, t])
 
   useEffect(() => {
     if (!showContents || contents !== null) return
@@ -715,12 +715,12 @@ export default function StoryView() {
       await copyTextToClipboard(window.location.href)
       navigate(`${location.pathname}${location.search}${location.hash}`, {
         replace: true,
-        state: { flash: 'Copied story link!', flashType: 'success' },
+        state: { flash: t('storyView.copiedLink'), flashType: 'success' },
       })
     } catch {
       navigate(`${location.pathname}${location.search}${location.hash}`, {
         replace: true,
-        state: { flash: 'Could not copy story link', flashType: 'error' },
+        state: { flash: t('storyView.copyLinkError'), flashType: 'error' },
       })
     }
   }
@@ -743,27 +743,27 @@ export default function StoryView() {
     setShowRatingSelector(false)
     setHoveredRating(0)
   } catch (error) {
-    setRatingError(error.message || 'Unable to save rating')
+    setRatingError(error.message || t('storyView.saveRatingError'))
   } finally {
     setRatingSubmitting(false)
   }
   }
 
   if (storyStatus === 'loading') {
-    return <p className="mx-auto w-full max-w-4xl px-5 py-10 text-muted-foreground">Loading story…</p>
+    return <p className="mx-auto w-full max-w-4xl px-5 py-10 text-muted-foreground">{t('storyView.loadingStory')}</p>
   }
 
   if (storyStatus === 'not-found') {
     return (
       <div className="mx-auto w-full max-w-4xl px-5 py-10">
-        <h1 className="text-2xl">Story not found</h1>
-        <Link to={returnTo} className="mt-4 inline-block text-sm font-semibold underline">Back to {returnLabel}</Link>
+        <h1 className="text-2xl">{t('storyView.storyNotFound')}</h1>
+        <Link to={returnTo} className="mt-4 inline-block text-sm font-semibold underline">{t('storyView.backTo')}{returnLabel}</Link>
       </div>
     )
   }
 
   if (storyStatus === 'error') {
-    return <p className="mx-auto w-full max-w-4xl px-5 py-10" role="alert">Could not load this story. Please try again.</p>
+    return <p className="mx-auto w-full max-w-4xl px-5 py-10" role="alert">{t('storyView.couldNotLoadThisStoryPleaseTryAgain')}</p>
   }
 
   return (
@@ -785,12 +785,12 @@ export default function StoryView() {
             <button
               type="button"
               onClick={() => setCoverOpen(true)}
-              aria-label={`View larger cover of ${story.storyTitle}`}
+              aria-label={t('storyView.largerCover', { title: story.storyTitle })}
               className="flex-none rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               <img
                 src={story.coverUrl || placeholderCover}
-                alt={`Cover of ${story.storyTitle}`}
+                alt={t('storyFeedPage.coverOf', { title: story.storyTitle })}
                 className="h-28 w-20 rounded-md object-cover"
               />
             </button>
@@ -799,28 +799,27 @@ export default function StoryView() {
               <p className="mt-1 text-sm text-muted-foreground">
                 {story.author
                   ? <Link to={`/profile/${encodeURIComponent(story.author)}`} className="hover:text-foreground">{story.author}</Link>
-                  : 'Unknown author'}
+                  : t('common.unknownAuthor')}
               </p>
               <div className="mt-2 flex flex-wrap gap-1">{storyGenres(story).map(genre => <span key={genre} className="rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">{genre}</span>)}</div>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">{story.description?.trim() || 'N/A'}</p>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">{story.description?.trim() || t('common.notAvailable')}</p>
               <p
   className="mt-2 text-sm"
   aria-label={
     averageRating == null
-      ? 'Not yet rated'
-      : `Rated ${averageRating} out of 5 stars`
+      ? t('storyView.notYetRated')
+      : t('storyView.ratedStars', { rating: averageRating })
   }
 >
   <span aria-hidden="true">
     {averageRating == null ? '☆' : '★'}
   </span>{' '}
   {averageRating == null
-    ? 'Not yet rated'
+    ? t('storyView.notYetRated')
     : `${Number(averageRating).toFixed(1)} / 5`}
 
   <span className="ml-3 text-xs text-muted-foreground">
-    {chapters.length}{' '}
-    {chapters.length === 1 ? 'chapter' : 'chapters'}
+    {t('storyFeedPage.chapterCount', { count: chapters.length })}
   </span>
 </p>
             </div>
@@ -838,9 +837,7 @@ export default function StoryView() {
               aria-expanded={showRatingSelector}
               aria-controls="story-rating-selector"
               className="rounded-md border border-border bg-card px-3 py-2 font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              ★ Rate
-            </button>
+            >{t('storyView.rate')}</button>
             <button
               type="button"
               onClick={handleShare}
@@ -849,14 +846,12 @@ export default function StoryView() {
               <svg aria-hidden="true" className="mr-1 inline-block h-4 w-4 align-[-3px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 16V4m0 0L7 9m5-5 5 5" />
                 <path d="M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6" />
-              </svg>
-              Share
-            </button>
+              </svg>{t('storyView.share')}</button>
             <button
               type="button"
               onClick={toggleAnnotations}
               disabled={currentAnnotationCheck.status !== 'ready' || !currentAnnotationCheck.hasAnnotations}
-              title={!currentAnnotationCheck.hasAnnotations && currentAnnotationCheck.status === 'ready' ? 'This story has no annotations' : undefined}
+              title={!currentAnnotationCheck.hasAnnotations && currentAnnotationCheck.status === 'ready' ? t('storyView.noAnnotations') : undefined}
               aria-pressed={!annotationsHidden}
               className="rounded-md border border-border bg-card px-3 py-2 font-medium transition-all [@media(hover:hover)]:hover:bg-muted active:bg-muted active:brightness-95 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-card"
             >
@@ -874,10 +869,10 @@ export default function StoryView() {
                   </>
                 )}
               </svg>
-              {annotationsHidden ? 'Show Annotations' : 'Hide Annotations'}
+              {t(annotationsHidden ? 'storyView.showAnnotations' : 'storyView.hideAnnotations')}
             </button>
             {currentAnnotationCheck.status === 'error' && (
-              <span role="status" className="text-xs text-muted-foreground">Could not check story annotations.</span>
+              <span role="status" className="text-xs text-muted-foreground">{t('storyView.couldNotCheckStoryAnnotations')}</span>
             )}
             <ReportButton
               key={storyId}
@@ -885,7 +880,7 @@ export default function StoryView() {
               initiallyReported={story.reported === true}
               onReported={() => navigate(`${location.pathname}${location.search}${location.hash}`, {
                 replace: true,
-                state: { flash: 'Thank you for your report. We will look at it as soon as we can!', flashType: 'success' },
+                state: { flash: t('storyView.reportThanks'), flashType: 'success' },
               })}
             />
           </div>
@@ -894,14 +889,12 @@ export default function StoryView() {
     id="story-rating-selector"
     className="mt-3 rounded-lg border border-border bg-card p-4"
   >
-    <p className="mb-2 text-sm font-medium">
-      Rate this story
-    </p>
+    <p className="mb-2 text-sm font-medium">{t('storyView.rateThisStory')}</p>
 
     <div
       className="flex items-center gap-2"
       role="group"
-      aria-label="Choose a rating from 1 to 5 stars"
+      aria-label={t('storyView.chooseARatingFrom1To5Stars')}
       onMouseLeave={() => setHoveredRating(0)}
     >
       {[1, 2, 3, 4, 5].map(star => (
@@ -909,7 +902,7 @@ export default function StoryView() {
           key={star}
           type="button"
           disabled={ratingSubmitting}
-          aria-label={`${star} ${star === 1 ? 'star' : 'stars'}`}
+          aria-label={t('storyView.ratingStars', { count: star })}
           aria-pressed={userRating === star}
           onMouseEnter={() => setHoveredRating(star)}
           onFocus={() => setHoveredRating(star)}
@@ -927,9 +920,7 @@ export default function StoryView() {
     </div>
 
     {ratingSubmitting && (
-      <p className="mt-2 text-xs text-muted-foreground">
-        Saving rating...
-      </p>
+      <p className="mt-2 text-xs text-muted-foreground">{t('storyView.savingRating')}</p>
     )}
   </div>
 )}
@@ -951,21 +942,21 @@ export default function StoryView() {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={`Cover of ${story.storyTitle}`}
+            aria-label={t('storyFeedPage.coverOf', { title: story.storyTitle })}
             onClick={(event) => event.stopPropagation()}
             className="relative max-h-full max-w-full"
           >
             <button
               type="button"
               onClick={() => setCoverOpen(false)}
-              aria-label="Close larger cover"
+              aria-label={t('storyView.closeLargerCover')}
               className="absolute right-2 top-2 rounded-full bg-background px-3 py-1 text-xl text-foreground shadow-sm hover:bg-muted"
             >
               ×
             </button>
             <img
               src={story.coverUrl || placeholderCover}
-              alt={`Cover of ${story.storyTitle}`}
+              alt={t('storyFeedPage.coverOf', { title: story.storyTitle })}
               className="max-h-[85vh] max-w-[90vw] rounded-lg object-contain"
             />
           </div>
@@ -973,7 +964,7 @@ export default function StoryView() {
       )}
 
       <div className="mx-auto w-full max-w-3xl px-4 py-5">
-        <section aria-label="Story chapter">
+        <section aria-label={t('storyView.storyChapter')}>
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
             <button
               type="button"
@@ -981,17 +972,18 @@ export default function StoryView() {
               aria-controls="story-contents"
               onClick={() => setShowContents((current) => !current)}
               className="justify-self-start rounded-md border border-border bg-surface-yellow px-3 py-2 text-xs font-medium hover:bg-muted"
-            >
-              Contents
-            </button>
+            >{t('storyView.contents')}</button>
             <span className="text-xs text-muted-foreground">
-              {chapterIndex >= 0 ? `Ch. ${chapters[chapterIndex].chapterNum}: ${chapters[chapterIndex].chapterTitle || `Chapter ${chapters[chapterIndex].chapterNum}`}` : 'No chapter selected'}
+              {chapterIndex >= 0 ? t('storyView.chapterSummary', {
+                number: chapters[chapterIndex].chapterNum,
+                title: chapters[chapterIndex].chapterTitle || t('editor.chapterNumber', { count: chapters[chapterIndex].chapterNum }),
+              }) : t('storyView.noChapterSelected')}
             </span>
             <div className="flex justify-self-end gap-2">
               {chapters.length > 0 && (
                 <button
                   type="button"
-                  aria-label={showStorySearch ? 'Close story search' : 'Search this story'}
+                  aria-label={t(showStorySearch ? 'storyView.closeStorySearch' : 'storyView.searchThisStory')}
                   aria-expanded={showStorySearch}
                   aria-controls="story-search-panel"
                   onClick={toggleStorySearch}
@@ -1008,16 +1000,14 @@ export default function StoryView() {
                 aria-expanded={showReadingSettings}
                 onClick={() => setShowReadingSettings((current) => !current)}
                 className="rounded-md border border-border bg-surface-yellow px-3 py-2 text-xs font-medium hover:bg-muted"
-              >
-                Reading
-              </button>
+              >{t('storyView.reading')}</button>
             </div>
           </div>
 
           {chapters.length > 0 && showStorySearch && (
             <div id="story-search-panel" className="mt-4">
-              <div role="search" aria-label="Search this story">
-                <label htmlFor="story-search" className="mb-1 block text-sm font-medium">Search this story</label>
+              <div role="search" aria-label={t('storyView.searchThisStory')}>
+                <label htmlFor="story-search" className="mb-1 block text-sm font-medium">{t('storyView.searchThisStory')}</label>
                 <div className="flex gap-2">
                   <input
                     id="story-search"
@@ -1034,36 +1024,34 @@ export default function StoryView() {
                     onKeyDown={(event) => {
                       if (event.key === 'Escape') clearSearch()
                     }}
-                    placeholder="Find a word or phrase"
+                    placeholder={t('storyView.findAWordOrPhrase')}
                     className="min-w-0 w-full flex-1 rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   />
                   {searchQuery && (
-                    <button type="button" onClick={clearSearch} className="min-h-10 rounded-md border border-border px-3 py-2 text-sm hover:bg-muted" aria-label="Clear story search">
-                      Clear
-                    </button>
+                    <button type="button" onClick={clearSearch} className="min-h-10 rounded-md border border-border px-3 py-2 text-sm hover:bg-muted" aria-label={t('storyView.clearStorySearch')}>{t('storyView.clear')}</button>
                   )}
                 </div>
               </div>
               <div className="mt-2 flex min-h-10 items-center justify-between gap-2 text-sm" aria-live="polite">
                 <span className={`min-w-0 ${searchStatus === 'error' ? 'text-red-700' : 'text-muted-foreground'}`} role={searchStatus === 'error' ? 'alert' : undefined}>
-                  {searchStatus === 'loading' && 'Searching…'}
+                  {searchStatus === 'loading' && t('common.searching')}
                   {searchStatus === 'error' && searchError}
-                  {searchStatus === 'ready' && (searchMatches.length === 0 ? 'Not Found' : `${searchMatches.length} ${searchMatches.length === 1 ? 'result' : 'results'} · ${activeSearchIndex + 1} of ${searchMatches.length}`)}
+                  {searchStatus === 'ready' && (searchMatches.length === 0 ? t('storyView.notFound') : t('storyView.searchResults', { count: searchMatches.length, current: activeSearchIndex + 1 }))}
                 </span>
                 <div className={`flex shrink-0 gap-2 ${searchMatches.length === 0 ? 'invisible' : ''}`} aria-hidden={searchMatches.length === 0}>
-                    <button type="button" disabled={searchMatches.length === 0} onClick={() => activateSearchMatch((activeSearchIndex - 1 + searchMatches.length) % searchMatches.length)} className="min-h-10 rounded-md border border-border px-3 py-2 hover:bg-muted" aria-label="Previous search result">Previous</button>
-                    <button type="button" disabled={searchMatches.length === 0} onClick={() => activateSearchMatch((activeSearchIndex + 1) % searchMatches.length)} className="min-h-10 rounded-md border border-border px-3 py-2 hover:bg-muted" aria-label="Next search result">Next</button>
+                    <button type="button" disabled={searchMatches.length === 0} onClick={() => activateSearchMatch((activeSearchIndex - 1 + searchMatches.length) % searchMatches.length)} className="min-h-10 rounded-md border border-border px-3 py-2 hover:bg-muted" aria-label={t('storyView.previousSearchResult')}>{t('storyView.previous')}</button>
+                    <button type="button" disabled={searchMatches.length === 0} onClick={() => activateSearchMatch((activeSearchIndex + 1) % searchMatches.length)} className="min-h-10 rounded-md border border-border px-3 py-2 hover:bg-muted" aria-label={t('storyView.nextSearchResult')}>{t('storyView.next')}</button>
                 </div>
               </div>
             </div>
           )}
 
           {showContents && (
-            <nav id="story-contents" className="mt-4 overflow-hidden rounded-xl border border-border bg-surface-yellow" aria-label="Table of contents">
-              <h2 className="border-b border-border px-4 py-3 text-sm font-semibold">Table of Contents</h2>
-              {contentsStatus === 'loading' && <p className="px-4 py-4 text-sm text-muted-foreground">Loading chapters…</p>}
-              {contentsStatus === 'error' && <p className="px-4 py-4 text-sm" role="alert">Could not load the table of contents. Close and reopen it to try again.</p>}
-              {contentsStatus === 'ready' && contents?.length === 0 && <p className="px-4 py-4 text-sm text-muted-foreground">No published chapters yet.</p>}
+            <nav id="story-contents" className="mt-4 overflow-hidden rounded-xl border border-border bg-surface-yellow" aria-label={t('storyView.tableOfContents')}>
+              <h2 className="border-b border-border px-4 py-3 text-sm font-semibold">{t('storyView.tableOfContents2')}</h2>
+              {contentsStatus === 'loading' && <p className="px-4 py-4 text-sm text-muted-foreground">{t('editor.loadingChapters')}</p>}
+              {contentsStatus === 'error' && <p className="px-4 py-4 text-sm" role="alert">{t('storyView.couldNotLoadTheTableOfContentsClose')}</p>}
+              {contentsStatus === 'ready' && contents?.length === 0 && <p className="px-4 py-4 text-sm text-muted-foreground">{t('statistics.noPublishedChaptersYet')}</p>}
               {contentsStatus === 'ready' && contents?.map((item) => (
                 <button
                   key={item.chapterId}
@@ -1074,8 +1062,7 @@ export default function StoryView() {
                     setShowContents(false)
                   }}
                   className="block w-full border-b border-border px-4 py-3 text-left text-sm last:border-b-0 hover:bg-muted aria-[current=true]:font-semibold"
-                >
-                  Ch. {item.chapterNum} <span className="ml-2">{item.chapterTitle || `Chapter ${item.chapterNum}`}</span>
+                >{t('storyView.ch')}{item.chapterNum} <span className="ml-2">{item.chapterTitle || t('editor.chapterNumber', { count: item.chapterNum })}</span>
                 </button>
               ))}
             </nav>
@@ -1084,11 +1071,11 @@ export default function StoryView() {
           {showReadingSettings && (
             <div className="mt-4 space-y-4 rounded-lg border border-border bg-card p-4">
               <label className="flex items-center gap-4 text-sm">
-                <span className="w-24 flex-none">Font size: {fontSize}px</span>
+                <span className="w-24 flex-none">{t('storyView.fontSize')}{fontSize}{t('storyView.px')}</span>
                 <input type="range" min="13" max="22" value={fontSize} onChange={(event) => setFontSize(Number(event.target.value))} className="min-w-0 flex-1" />
               </label>
               <label className="flex items-center gap-4 text-sm">
-                <span className="w-24 flex-none">Spacing: {lineSpacing.toFixed(1)}</span>
+                <span className="w-24 flex-none">{t('storyView.spacing')}{lineSpacing.toFixed(1)}</span>
                 <input type="range" min="1.4" max="2.2" step="0.1" value={lineSpacing} onChange={(event) => setLineSpacing(Number(event.target.value))} className="min-w-0 flex-1" />
               </label>
             </div>
@@ -1096,8 +1083,8 @@ export default function StoryView() {
 
           {chapters.length === 0 ? (
             <section className="mt-4 rounded-xl border border-border bg-card py-12 text-center">
-              <h2 className="text-xl">No chapters available yet</h2>
-              <p className="mt-2 text-sm text-muted-foreground">Check back when this author publishes a chapter.</p>
+              <h2 className="text-xl">{t('storyView.noChaptersAvailableYet')}</h2>
+              <p className="mt-2 text-sm text-muted-foreground">{t('storyView.checkBackWhenThisAuthorPublishesAChapter')}</p>
             </section>
           ) : (
             <div id="story-reading-page" className={`relative mt-4 rounded-xl border border-border bg-card p-5 sm:p-6 transition-all ${chapters.length > 1 || pageCount > 1 ? 'px-16 sm:px-20' : ''} ${highlightScrollPosition ? 'ring-2 ring-blue-400' : ''}`}>
@@ -1105,38 +1092,38 @@ export default function StoryView() {
             {hasPreviousChapter && (
               <button
                 type="button"
-                aria-label={pageIndex > 0 ? "Previous page" : "Previous chapter"}
-                title={pageIndex > 0 ? "Previous page" : "Previous chapter"}
+                aria-label={t(pageIndex > 0 ? 'storyView.previousPage' : 'storyView.previousChapter')}
+                title={t(pageIndex > 0 ? 'storyView.previousPage' : 'storyView.previousChapter')}
                 onClick={goToPreviousChapter}
                 disabled={chapterStatus !== 'ready'}
                 className="group absolute inset-y-0 left-0 flex w-12 items-center justify-center rounded-l-xl border-r border-transparent text-muted-foreground hover:border-border hover:bg-muted hover:text-foreground focus-visible:border-border focus-visible:bg-muted focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-14"
               >
-                <span aria-hidden="true" className="text-2xl opacity-50 group-hover:opacity-100 group-focus-visible:opacity-100">‹</span>
+                <span aria-hidden="true" className="text-2xl opacity-50 group-hover:opacity-100 group-focus-visible:opacity-100">{t('storyView.text')}</span>
               </button>
             )}
             {hasNextChapter && (
               <button
                 type="button"
-                aria-label={pageIndex < pageCount - 1 ? "Next page" : "Next chapter"}
-                title={pageIndex < pageCount - 1 ? "Next page" : "Next chapter"}
+                aria-label={t(pageIndex < pageCount - 1 ? 'storyView.nextPage' : 'storyView.nextChapter')}
+                title={t(pageIndex < pageCount - 1 ? 'storyView.nextPage' : 'storyView.nextChapter')}
                 onClick={goToNextChapter}
                 disabled={chapterStatus !== 'ready'}
                 className="group absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl border-l border-transparent text-muted-foreground hover:border-border hover:bg-muted hover:text-foreground focus-visible:border-border focus-visible:bg-muted focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-14"
               >
-                <span aria-hidden="true" className="text-2xl opacity-50 group-hover:opacity-100 group-focus-visible:opacity-100">›</span>
+                <span aria-hidden="true" className="text-2xl opacity-50 group-hover:opacity-100 group-focus-visible:opacity-100">{t('storyView.text2')}</span>
               </button>
             )}
             <div className="flex items-start justify-between gap-3">
-              <h2 className="min-w-0 text-lg">Chapter {chapters[chapterIndex]?.chapterNum}: {chapters[chapterIndex]?.chapterTitle}</h2>
+              <h2 className="min-w-0 text-lg">{t('storyView.chapter')}{chapters[chapterIndex]?.chapterNum}: {chapters[chapterIndex]?.chapterTitle}</h2>
               {chapterStatus === 'ready' && hasStoryAudio && (
                 <button
                   type="button"
-                  aria-label={chapter?.audioUrl ? (audioOpen ? 'Close chapter audio' : 'Listen to chapter audio') : 'Chapter audio unavailable'}
+                  aria-label={t(chapter?.audioUrl ? (audioOpen ? 'storyView.closeAudio' : 'storyView.listenAudio') : 'storyView.audioUnavailable')}
                   aria-expanded={chapter?.audioUrl ? audioOpen : undefined}
                   aria-controls={chapter?.audioUrl ? 'chapter-audio-player' : undefined}
                   onClick={() => {
                     if (!chapter?.audioUrl) {
-                      setAudioMessage('Audio version of this chapter is not available yet')
+                      setAudioMessage(t('storyView.audioNotAvailable'))
                     } else if (audioOpen) {
                       audioRef.current?.pause()
                       setAudioOpen(false)
@@ -1154,17 +1141,17 @@ export default function StoryView() {
                 </button>
               )}
             </div>
-            {pageCount > 1 && <p className="mt-1 text-xs text-muted-foreground" aria-live="polite">Page {pageIndex + 1} of {pageCount}</p>}
+            {pageCount > 1 && <p className="mt-1 text-xs text-muted-foreground" aria-live="polite">{t('storyView.page')}{pageIndex + 1}{t('storyView.of')}{pageCount}</p>}
             {audioMessage && <p className="mt-2 text-sm text-muted-foreground" role="status">{audioMessage}</p>}
             {audioOpen && chapterStatus === 'ready' && chapter?.audioUrl && (
-              <div id="chapter-audio-player" role="group" aria-label="Chapter audio controls" className="mt-3 max-w-full rounded-lg border border-border bg-surface-yellow p-3 sm:p-4">
+              <div id="chapter-audio-player" role="group" aria-label={t('storyView.chapterAudioControls')} className="mt-3 max-w-full rounded-lg border border-border bg-surface-yellow p-3 sm:p-4">
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
-                    aria-label={audioPlaying ? 'Pause chapter audio' : 'Play chapter audio'}
+                    aria-label={t(audioPlaying ? 'storyView.pauseAudio' : 'storyView.playAudio')}
                     onClick={() => {
                       if (audioPlaying) audioRef.current?.pause()
-                      else audioRef.current?.play().catch(() => setAudioMessage('Unable to play this chapter audio.'))
+                      else audioRef.current?.play().catch(() => setAudioMessage(t('storyView.audioPlayError')))
                     }}
                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
@@ -1177,7 +1164,7 @@ export default function StoryView() {
                   <div className="min-w-0 flex-1">
                     <input
                       type="range"
-                      aria-label="Audio position"
+                      aria-label={t('storyView.audioPosition')}
                       min="0"
                       max={audioDuration || 1}
                       step="0.1"
@@ -1204,16 +1191,16 @@ export default function StoryView() {
                   onPlay={() => setAudioPlaying(true)}
                   onPause={() => setAudioPlaying(false)}
                   onEnded={() => setAudioPlaying(false)}
-                  onError={() => setAudioMessage('Unable to play this chapter audio.')}
+                  onError={() => setAudioMessage(t('storyView.audioPlayError'))}
                 />
               </div>
             )}
             {chapterStatus === 'loading' ? (
-            <p className="mt-5 text-muted-foreground">Loading chapter…</p>
+            <p className="mt-5 text-muted-foreground">{t('storyView.loadingChapter')}</p>
           ) : chapterStatus === 'error' ? (
-            <p className="mt-5" role="alert">Could not load this chapter. Please try again.</p>
+            <p className="mt-5" role="alert">{t('storyView.couldNotLoadThisChapterPleaseTryAgain')}</p>
           ) : blocks.length === 0 ? (
-            <p className="mt-5 text-muted-foreground">No text on this page.</p>
+            <p className="mt-5 text-muted-foreground">{t('storyView.noTextOnThisPage')}</p>
           ) : (
           <AnnotatedChapter
             key={`${selectedChapterId}:${pageIndex}`}
@@ -1222,7 +1209,7 @@ export default function StoryView() {
             blocks={blocks}
             fontSize={fontSize}
             lineSpacing={lineSpacing}
-            label={chapter.chapterTitle || `Chapter ${chapter.chapterNum} text`}
+            label={chapter.chapterTitle || t('storyView.chapterTextLabel', { number: chapter.chapterNum })}
             showAnnotations={!annotationsHidden}
             onAnnotationCreated={handleAnnotationCreated}
             searchMatches={visibleSearchMatches}
@@ -1239,18 +1226,14 @@ export default function StoryView() {
                 disabled={!hasPreviousChapter || chapterStatus !== 'ready'}
                 onClick={goToPreviousChapter}
                 className="rounded-md border border-border px-4 py-2 text-sm font-medium disabled:opacity-40"
-              >
-                Previous
-              </button>
-              <span className="text-xs text-muted-foreground">Chapter {chapterIndex + 1} / {chapters.length} · Page {pageIndex + 1} / {pageCount}</span>
+              >{t('storyView.previous')}</button>
+              <span className="text-xs text-muted-foreground">{t('storyView.chapter')}{chapterIndex + 1}{t('storyView.text3')}{chapters.length}{t('storyView.page2')}{pageIndex + 1}{t('storyView.text3')}{pageCount}</span>
               <button
                 type="button"
                 disabled={!hasNextChapter || chapterStatus !== 'ready'}
                 onClick={goToNextChapter}
                 className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40"
-              >
-                Next
-              </button>
+              >{t('storyView.next')}</button>
             </div>
           )}
         </section>
@@ -1261,8 +1244,8 @@ export default function StoryView() {
         <button
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          title="Back to top"
-          aria-label="Scroll back to top of page"
+          title={t('storyView.backToTop')}
+          aria-label={t('storyView.scrollBackToTopOfPage')}
           className="fixed bottom-5 right-5 z-40 rounded-full bg-primary p-3 text-primary-foreground shadow-lg hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-opacity"
         >
           <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

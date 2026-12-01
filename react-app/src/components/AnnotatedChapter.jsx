@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { getAnnotations, postAnnotation } from '../lib/annotationRepository.js'
+import { useTranslation } from 'react-i18next'
 
 const MAX_ANNOTATION_LENGTH = 2000
 
@@ -74,6 +75,7 @@ export default function AnnotatedChapter({
   searchMatches = [],
   activeSearchMatchIndex = -1,
 }) {
+  const { t } = useTranslation()
   const articleRef = useRef(null)
 
   const [annotations, setAnnotations] = useState([])
@@ -178,11 +180,11 @@ export default function AnnotatedChapter({
 
     const comment = text.trim()
     if (comment === '') {
-      setFormError('Annotation cannot be empty. Please write something before posting.')
+      setFormError(t('annotatedChapter.emptyError'))
       return
     }
     if (comment.length > MAX_ANNOTATION_LENGTH) {
-      setFormError(`Annotation must be ${MAX_ANNOTATION_LENGTH} characters or fewer.`)
+      setFormError(t('annotatedChapter.tooLong', { count: MAX_ANNOTATION_LENGTH }))
       return
     }
 
@@ -202,7 +204,7 @@ export default function AnnotatedChapter({
       setComposing(null)
       setText('')
     } catch (error) {
-      setFormError(error.message || 'Unable to post annotation')
+      setFormError(error.message || t('annotatedChapter.postError'))
     } finally {
       setPostStatus('idle')
     }
@@ -259,7 +261,7 @@ export default function AnnotatedChapter({
             key={from}
             role="button"
             tabIndex={0}
-            title="View annotation"
+            title={t('annotatedChapter.viewAnnotation')}
             style={searchMatch ? { ...ANNOTATED_STYLE, ...searchStyle } : ANNOTATED_STYLE}
             data-search-active={isActiveSearch ? 'true' : undefined}
             onClick={() => openAnnotations(covering, index)}
@@ -308,16 +310,14 @@ export default function AnnotatedChapter({
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={startComposing}
                     className="rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground shadow-lg"
-                  >
-                    Add annotation
-                  </button>
+                  >{t('annotatedChapter.addAnnotation')}</button>
                 </div>
               )}
               {active && active.blockIndex === index && activeAnnotations.length > 0 && (
-                <div className="my-3 space-y-3 rounded-xl border border-border bg-card p-4 font-sans" role="region" aria-label="Annotations">
+                <div className="my-3 space-y-3 rounded-xl border border-border bg-card p-4 font-sans" role="region" aria-label={t('annotatedChapter.annotations')}>
                   {activeAnnotations.map((item) => (
                     <div key={item.annotationId} className="space-y-1">
-                      <div className="text-xs text-muted-foreground">On “{previewText(fullText.slice(item.startPosition, item.endPosition))}”</div>
+                      <div className="text-xs text-muted-foreground">{t('annotatedChapter.on')}{previewText(fullText.slice(item.startPosition, item.endPosition))}{t('signIn.text2')}</div>
                       {item.username && <div className="break-words text-sm font-semibold">{item.username}</div>}
                       <div className="break-words text-sm">{item.comment}</div>
                     </div>
@@ -326,31 +326,27 @@ export default function AnnotatedChapter({
                     type="button"
                     onClick={() => setActive(null)}
                     className="rounded-xl border border-border px-3 py-1 text-xs font-medium hover:bg-muted"
-                  >
-                    Close
-                  </button>
+                  >{t('common.close')}</button>
                 </div>
               )}
               {composing && composeBlock === index && (
-                <div className="my-3 space-y-2 rounded-xl border border-border bg-card p-4 font-sans" role="group" aria-label="Add annotation">
-                  <div className="text-xs text-muted-foreground">
-                    Annotating “{previewText(fullText.slice(composing.start, composing.end))}”
-                  </div>
-                  <label htmlFor="annotation-input" className="sr-only">Write an annotation</label>
+                <div className="my-3 space-y-2 rounded-xl border border-border bg-card p-4 font-sans" role="group" aria-label={t('annotatedChapter.addAnnotation')}>
+                  <div className="text-xs text-muted-foreground">{t('annotatedChapter.annotating')}{previewText(fullText.slice(composing.start, composing.end))}{t('signIn.text2')}</div>
+                  <label htmlFor="annotation-input" className="sr-only">{t('annotatedChapter.writeAnAnnotation')}</label>
                   <textarea
                     id="annotation-input"
                     autoFocus
                     value={text}
                     onChange={(event) => { setText(event.target.value); setFormError('') }}
                     rows={3}
-                    placeholder="Write an annotation…"
+                    placeholder={t('annotatedChapter.writeAnAnnotation2')}
                     className="w-full rounded-xl border border-border bg-background p-3 text-sm outline-none"
                   />
                   <div
                     className={`text-right text-xs ${text.length > MAX_ANNOTATION_LENGTH ? 'text-red-600' : 'text-muted-foreground'}`}
                     aria-live="polite"
                   >
-                    {text.length} / {MAX_ANNOTATION_LENGTH}
+                    {text.length}{t('storyView.text3')}{MAX_ANNOTATION_LENGTH}
                   </div>
                   {formError && <div className="text-sm text-red-600" role="alert">{formError}</div>}
                   <div className="flex gap-2">
@@ -360,16 +356,14 @@ export default function AnnotatedChapter({
                       disabled={postStatus === 'posting'}
                       className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                     >
-                      {postStatus === 'posting' ? 'Posting…' : 'Post'}
+                      {postStatus === 'posting' ? t('common.posting') : t('common.post')}
                     </button>
                     <button
                       type="button"
                       onClick={cancelComposing}
                       disabled={postStatus === 'posting'}
                       className="rounded-xl border border-border px-4 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50"
-                    >
-                      Cancel
-                    </button>
+                    >{t('common.cancel')}</button>
                   </div>
                 </div>
               )}
@@ -379,7 +373,7 @@ export default function AnnotatedChapter({
       </article>
 
       {listStatus === 'error' && (
-        <p className="mt-3 text-xs text-muted-foreground" role="status">Annotations could not be loaded.</p>
+        <p className="mt-3 text-xs text-muted-foreground" role="status">{t('annotatedChapter.annotationsCouldNotBeLoaded')}</p>
       )}
     </div>
   )

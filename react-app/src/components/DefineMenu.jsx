@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 // Right-click (or long-press on mobile) on selected text inside the container opens a small
 // menu with "Define". The selected text is trimmed and lowercased before it is sent to the backend.
@@ -7,6 +8,7 @@ const LONG_PRESS_MOVE_LIMIT = 10
 const IDLE_RESULT = { status: 'idle', definitions: [] }
 
 export default function DefineMenu({ containerId }) {
+  const { t } = useTranslation()
   const [menu, setMenu] = useState(null)
   const [result, setResult] = useState(IDLE_RESULT)
   const requestRef = useRef(0)
@@ -138,7 +140,7 @@ export default function DefineMenu({ containerId }) {
     <div
       ref={menuRef}
       role="menu"
-      aria-label="Selected text menu"
+      aria-label={t('defineMenu.selectedTextMenu')}
       onMouseDown={(event) => event.preventDefault()}
       style={{ left, top }}
       className="fixed z-50 w-64 rounded-md border border-border bg-card text-sm shadow-lg"
@@ -148,14 +150,12 @@ export default function DefineMenu({ containerId }) {
         role="menuitem"
         onClick={defineWord}
         className="block w-full rounded-md px-3 py-2 text-left font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-      >
-        Define
-      </button>
+      >{t('defineMenu.define')}</button>
       {result.status !== 'idle' && (
         <div role="status" className="max-h-56 overflow-y-auto border-t border-border px-3 py-2">
-          {result.status === 'loading' && <p className="text-muted-foreground">Looking up…</p>}
-          {result.status === 'not-found' && <p>Word not found</p>}
-          {result.status === 'error' && <p>Could not look up this word.</p>}
+          {result.status === 'loading' && <p className="text-muted-foreground">{t('defineMenu.lookingUp')}</p>}
+          {result.status === 'not-found' && <p>{t('defineMenu.wordNotFound')}</p>}
+          {result.status === 'error' && <p>{t('defineMenu.couldNotLookUpThisWord')}</p>}
           {result.status === 'ready' && (
             <ul className="list-disc space-y-1 pl-4">
               {result.definitions.map((definition, index) => <li key={index}>{definition}</li>)}

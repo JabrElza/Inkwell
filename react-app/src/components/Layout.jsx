@@ -57,7 +57,7 @@ export default function Layout() {
       return
     }
 
-    navigate(location.pathname, { state: { flash: 'Error: could not log you out', flashType: 'error' } })
+    navigate(location.pathname, { state: { flash: t('navigation.logoutError'), flashType: 'error' } })
   }
 
   return (
@@ -119,7 +119,7 @@ export default function Layout() {
       </main>
       {!loading && !guest && !['/terms', '/privacy'].includes(location.pathname) && (
         <footer className="border-t border-border px-5 py-5 text-sm text-muted-foreground md:px-8">
-          <nav aria-label="Site information" className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-5 gap-y-2">
+          <nav aria-label={t('layout.siteInformation')} className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-5 gap-y-2">
             <Link to="/about" className="hover:text-foreground hover:underline">{t('navigation.about')}</Link>
             <Link to="/terms" state={{ from: `${location.pathname}${location.search}${location.hash}` }} className="hover:text-foreground hover:underline">{t('navigation.terms')}</Link>
             <Link to="/privacy" state={{ from: `${location.pathname}${location.search}${location.hash}` }} className="hover:text-foreground hover:underline">{t('navigation.privacy')}</Link>

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 const MAX_COUNT = 999
 const EXIT_MS = 150
 
 // `decorative` hides the badge from screen readers when a parent already announces the count.
 export default function UnreadBadge({ count, decorative = false, className = '' }) {
+  const { t } = useTranslation()
   const [display, setDisplay] = useState(count > 0 ? count : 0)
   const [leaving, setLeaving] = useState(false)
   const [bumps, setBumps] = useState(0)
@@ -33,7 +35,7 @@ export default function UnreadBadge({ count, decorative = false, className = '' 
   const text = display > MAX_COUNT ? `${MAX_COUNT}+` : String(display)
   const accessibility = decorative || leaving
     ? { 'aria-hidden': 'true' }
-    : { role: 'img', 'aria-label': `${text} unread messages` }
+    : { role: 'img', 'aria-label': t('navigation.unreadMessages', { count: text }) }
   const animation = leaving ? 'aha-badge-out' : bumps > 0 ? 'aha-badge-bump' : 'aha-badge-in'
 
   return (

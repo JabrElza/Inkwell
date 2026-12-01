@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
+import { useTranslation } from 'react-i18next'
 
 export function LegalSection({ title, children }) {
   return (
@@ -11,34 +12,35 @@ export function LegalSection({ title, children }) {
   )
 }
 
-function returnPageLabel(to) {
+function returnPageLabel(to, t) {
   const path = to.split(/[?#]/, 1)[0]
   const labels = {
-    '/': 'Home',
-    '/home': 'Feed',
-    '/following': 'Following',
-    '/search': 'Search',
-    '/messages': 'Messages',
-    '/write': 'Write',
-    '/profile': 'Profile',
-    '/sign-up': 'Create Account',
-    '/about': 'About Us',
+    '/': t('common.home'),
+    '/home': t('navigation.feed'),
+    '/following': t('navigation.following'),
+    '/search': t('navigation.search'),
+    '/messages': t('navigation.messages'),
+    '/write': t('navigation.write'),
+    '/profile': t('navigation.profile'),
+    '/sign-up': t('landing.createAccount'),
+    '/about': t('navigation.about'),
   }
   if (labels[path]) return labels[path]
-  if (path.startsWith('/profile/')) return 'Profile'
-  if (path.startsWith('/story/')) return 'Story'
-  if (path.startsWith('/editor')) return 'Story Editor'
-  return 'Previous Page'
+  if (path.startsWith('/profile/')) return t('navigation.profile')
+  if (path.startsWith('/story/')) return t('legalPage.story')
+  if (path.startsWith('/editor')) return t('editor.storyEditor')
+  return t('legalPage.previousPage')
 }
 
 export default function LegalPage({ title, subtitle, heroClassName, intro, otherPage, children }) {
+  const { t } = useTranslation()
   const { loading, guest } = useAuth()
   const { pathname, state } = useLocation()
   const homeTo = guest ? '/' : '/home'
   const from = state?.from
   const validFrom = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !/^\/(terms|privacy)(\/|$|\?)/.test(from)
   const backTo = validFrom ? from : homeTo
-  const backLabel = returnPageLabel(backTo)
+  const backLabel = returnPageLabel(backTo, t)
 
   useLayoutEffect(() => {
     // HashRouter keeps the document mounted between legal pages.
@@ -49,22 +51,18 @@ export default function LegalPage({ title, subtitle, heroClassName, intro, other
     <div className="flex-1 bg-background">
       {!loading && guest && (
         <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background/95 px-6 py-4 backdrop-blur-sm md:px-12">
-          <Link to="/" className="font-serif text-xl font-bold tracking-tight text-foreground" aria-label="Inkwell home">
+          <Link to="/" className="font-serif text-xl font-bold tracking-tight text-foreground" aria-label={t('navigation.home')}>
             inkwell
           </Link>
-          <nav aria-label="Account" className="flex items-center gap-2">
+          <nav aria-label={t('legalPage.account')} className="flex items-center gap-2">
             <Link
               to="/sign-in"
               className="rounded-xl border-[1.5px] border-border px-4 py-2 text-sm font-medium text-foreground hover:opacity-80"
-            >
-              Sign In
-            </Link>
+            >{t('landing.signIn')}</Link>
             <Link
               to="/sign-up"
               className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
-            >
-              Create Account
-            </Link>
+            >{t('landing.createAccount')}</Link>
           </nav>
         </header>
       )}
@@ -87,8 +85,7 @@ export default function LegalPage({ title, subtitle, heroClassName, intro, other
                 aria-hidden="true"
               >
                 <polyline points="15 18 9 12 15 6" />
-              </svg>
-              Back to {backLabel}
+              </svg>{t('storyView.backTo')}{backLabel}
             </Link>
           )}
           <h1 className="font-serif text-4xl font-semibold text-foreground">{title}</h1>
@@ -106,8 +103,7 @@ export default function LegalPage({ title, subtitle, heroClassName, intro, other
           <Link
             to={backTo}
             className="rounded-xl border-[1.5px] border-border px-6 py-2.5 text-sm font-medium text-foreground hover:opacity-80"
-          >
-            &larr; Back to {backLabel}
+          >{t('legalPage.backTo')}{backLabel}
           </Link>
           <Link
             to={otherPage.to}
@@ -121,11 +117,11 @@ export default function LegalPage({ title, subtitle, heroClassName, intro, other
 
       <footer className="border-t border-border px-6 py-8 md:px-12">
         <nav
-          aria-label="Footer"
+          aria-label={t('legalPage.footer')}
           className="mx-auto flex max-w-2xl flex-wrap items-center justify-center gap-5 text-sm text-muted-foreground"
         >
-          <Link to={homeTo} className="hover:underline">{guest ? 'Home' : 'Feed'}</Link>
-          <Link to="/about" className="hover:underline">About Us</Link>
+          <Link to={homeTo} className="hover:underline">{guest ? t('common.home') : t('navigation.feed')}</Link>
+          <Link to="/about" className="hover:underline">{t('navigation.about')}</Link>
           <Link to={otherPage.to} state={{ from: backTo }} className="hover:underline">{otherPage.label}</Link>
         </nav>
       </footer>
