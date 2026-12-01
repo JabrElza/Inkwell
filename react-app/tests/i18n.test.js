@@ -17,13 +17,22 @@ describe('locale resolution', () => {
   it('uses English (US) as the fallback', () => {
     expect(resolveLocale()).toBe(DEFAULT_LOCALE)
     expect(resolveLocale('')).toBe(DEFAULT_LOCALE)
-    expect(resolveLocale('de')).toBe(DEFAULT_LOCALE)
   })
 
   it('normalizes legacy and supported English locale codes', () => {
     expect(resolveLocale('en-UK')).toBe('en-GB')
     expect(resolveLocale('en-GB')).toBe('en-GB')
     expect(resolveLocale('en-US')).toBe('en-US')
+  })
+
+  it('resolves German, French, and Portuguese locales', () => {
+    expect(resolveLocale('de')).toBe('de-DE')
+    expect(resolveLocale('de-DE')).toBe('de-DE')
+    expect(resolveLocale('fr')).toBe('fr-FR')
+    expect(resolveLocale('fr-CA')).toBe('fr-FR')
+    expect(resolveLocale('pt')).toBe('pt-BR')
+    expect(resolveLocale('pt-BR')).toBe('pt-BR')
+    expect(resolveLocale('pt-PT')).toBe('pt-PT')
   })
 
   it('honors Accept-Language quality values', () => {
@@ -50,6 +59,49 @@ describe('locale catalogs', () => {
     await i18n.changeLanguage('en-GB')
     expect(i18n.t('home.uncategorized')).toBe('Uncategorised')
     expect(i18n.t('editor.textColor')).toBe('Text Colour')
+  })
+
+  it.each([
+    ['de-DE', 'Sprache'],
+    ['fr-FR', 'Langue'],
+    ['pt-BR', 'Língua'],
+    ['pt-PT', 'Língua'],
+  ])('loads the %s catalog', async (locale, languageLabel) => {
+    await i18n.changeLanguage(locale)
+    expect(i18n.t('common.language')).toBe(languageLabel)
+  })
+
+  it('keeps interpolation variables in every catalog', () => {
+    const variables = (value) => (value.match(/{{\s*[^}]+\s*}}/g) || []).sort()
+    const visit = (reference, translated, path = '') => {
+      for (const [key, value] of Object.entries(reference)) {
+        const nextPath = path ? `${path}.${key}` : key
+        if (typeof value === 'object' && value !== null) {
+          visit(value, translated[key], nextPath)
+        } else {
+          expect(
+            variables(translated[key]),
+            `Interpolation mismatch at ${nextPath}`,
+          ).toEqual(variables(value))
+        }
+      }
+    }
+
+    for (const locale of SUPPORTED_LOCALES) {
+      visit(resources[DEFAULT_LOCALE].translation, resources[locale].translation)
+    }
+  })
+
+  it('contains no damaged translation placeholders', () => {
+    const damaged = /(?:placeholder|placehelder|protected|proted|protégé)\d*/i
+    const values = (translation) => Object.values(translation).flatMap((value) => (
+      typeof value === 'object' && value !== null ? values(value) : [String(value)]
+    ))
+    for (const locale of SUPPORTED_LOCALES) {
+      expect(values(resources[locale].translation)).not.toContainEqual(
+        expect.stringMatching(damaged),
+      )
+    }
   })
 })
 

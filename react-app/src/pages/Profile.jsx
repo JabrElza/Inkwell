@@ -14,6 +14,7 @@ import BookmarkButton from '../components/BookmarkButton.jsx'
 import { getReviewPriority } from '../lib/reviewPriorityRepository.js'
 import { useTranslation } from 'react-i18next'
 import { useLocale } from '../i18n/useLocale.js'
+import { LANGUAGE_OPTIONS } from '../locales/index.js'
 
 
 
@@ -386,8 +387,9 @@ export default function Profile() {
               onChange={(event) => setSelectedLanguage(event.target.value)}
               className="w-full rounded-xl border border-border bg-card p-3 text-sm text-foreground outline-none"
             >
-              <option value="en-US">{t('profile.englishUS')}</option>
-              <option value="en-GB">{t('profile.englishGB')}</option>
+              {LANGUAGE_OPTIONS.map(({ value, label }) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
             </select>
             <p className="text-xs text-muted-foreground">{t('profile.languageDescription')}</p>
           </div>
