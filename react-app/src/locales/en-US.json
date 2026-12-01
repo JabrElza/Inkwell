@@ -708,7 +708,10 @@
     "annotationsCouldNotBeLoaded": "Annotations could not be loaded.",
     "emptyError": "Annotation cannot be empty. Please write something before posting.",
     "tooLong": "Annotation must be {{count}} characters or fewer.",
-    "postError": "Unable to post annotation"
+    "postError": "Unable to post annotation",
+    "confirmDelete": "Delete this annotation?",
+    "deleteError": "Unable to delete annotation",
+    "deleteBy": "Delete annotation by {{username}}"
   },
   "authShell": {
     "rememberYourPassword": "Remember your password?"

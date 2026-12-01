@@ -708,7 +708,10 @@
     "annotationsCouldNotBeLoaded": "As anotações não puderam ser carregadas.",
     "emptyError": "A anotação não pode estar vazia. Por favor, escreva algo antes de postar.",
     "tooLong": "A anotação deve ser composta por caracteres {{count}} ou menos.",
-    "postError": "Não é possível postar a anotação"
+    "postError": "Não é possível postar a anotação",
+    "confirmDelete": "Excluir esta anotação?",
+    "deleteError": "Não foi possível excluir a anotação",
+    "deleteBy": "Excluir anotação de {{username}}"
   },
   "authShell": {
     "rememberYourPassword": "Lembra-se da sua senha?"

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { getAnnotations, postAnnotation } from '../lib/annotationRepository.js'
+import { getAnnotations, postAnnotation, deleteAnnotation } from '../lib/annotationRepository.js'
 import { useTranslation } from 'react-i18next'
 
 const MAX_ANNOTATION_LENGTH = 2000
@@ -59,6 +59,7 @@ function normalizeAnnotation(raw, textLength) {
     startPosition: from,
     endPosition: to,
     comment: String(raw.comment ?? ''),
+    canDelete: raw.canDelete === true,
     username: raw.username ? String(raw.username) : '',
   }
 }
@@ -86,6 +87,8 @@ export default function AnnotatedChapter({
   const [postStatus, setPostStatus] = useState('idle')
   const [formError, setFormError] = useState('')
   const [active, setActive] = useState(null)
+  const [deletingId, setDeletingId] = useState(null)
+  const [deleteError, setDeleteError] = useState('')
 
   const { blockStarts, fullText } = useMemo(() => {
     const starts = []
@@ -210,6 +213,20 @@ export default function AnnotatedChapter({
     }
   }
 
+  async function handleDelete(annotationId) {
+    if (deletingId !== null || !window.confirm(t('annotatedChapter.confirmDelete'))) return
+    setDeletingId(annotationId)
+    setDeleteError('')
+    try {
+      await deleteAnnotation(annotationId)
+      setAnnotations((current) => current.filter((item) => item.annotationId !== annotationId))
+    } catch (error) {
+      setDeleteError(error.message || t('annotatedChapter.deleteError'))
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
   function openAnnotations(covering, blockIndex) {
     if (!window.getSelection()?.isCollapsed) return
 
@@ -320,6 +337,17 @@ export default function AnnotatedChapter({
                       <div className="text-xs text-muted-foreground">{t('annotatedChapter.on')}{previewText(fullText.slice(item.startPosition, item.endPosition))}{t('signIn.text2')}</div>
                       {item.username && <div className="break-words text-sm font-semibold">{item.username}</div>}
                       <div className="break-words text-sm">{item.comment}</div>
+                      {item.canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(item.annotationId)}
+                          disabled={deletingId !== null}
+                          className="rounded-lg border border-border px-3 py-1 text-sm text-red-600 disabled:opacity-50"
+                          aria-label={t('annotatedChapter.deleteBy', { username: item.username })}
+                        >
+                          {deletingId === item.annotationId ? t('common.deleting') : t('common.delete')}
+                        </button>
+                      )}
                     </div>
                   ))}
                   <button
@@ -372,6 +400,7 @@ export default function AnnotatedChapter({
         })}
       </article>
 
+      {deleteError && <p className="mt-3 text-sm text-red-600" role="alert">{deleteError}</p>}
       {listStatus === 'error' && (
         <p className="mt-3 text-xs text-muted-foreground" role="status">{t('annotatedChapter.annotationsCouldNotBeLoaded')}</p>
       )}
