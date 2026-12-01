@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { signUp } from '../lib/api.js'
 import { useTranslation } from 'react-i18next'
+import { useAuth } from '../context/useAuth.js'
 
 const MAX_FIELD_LENGTH = 512
 
@@ -9,6 +10,7 @@ export default function SignUp() {
   const { t } = useTranslation()
   const fieldLengthError = t('signUp.fieldLengthError')
   const navigate = useNavigate()
+  const { refresh } = useAuth()
 
   const [role, setRole] = useState('author')
   const [firstName, setFirstName] = useState('')
@@ -147,6 +149,7 @@ export default function SignUp() {
       return
     }
 
+    await refresh()
     navigate('/home', { replace: true })
   } catch {
     setFormError(t('signUp.createFailure'))

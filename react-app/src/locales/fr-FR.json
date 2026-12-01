@@ -17,7 +17,9 @@
     "notAvailable": "N/A",
     "home": "Sommaire",
     "draft": "Projet",
-    "published": "Publié"
+    "published": "Publié",
+    "yes": "Oui",
+    "no": "Non"
   },
   "navigation": {
     "feed": "Aliments pour animaux",
@@ -44,6 +46,7 @@
     "privacy": "Confidentialité",
     "signIn": "Connectez-vous",
     "createAccount": "Créer un compte",
+    "languageSuggestion": "Cette page est dans une autre langue. Passer en {{language}} ?",
     "tagline": "Auteurs aidant les auteurs — depuis 2024",
     "heroTitle": "Vos histoires méritent d'être lues.",
     "heroBody": "Inkwell est une plateforme où les auteurs publient, collaborent et grandissent — et où la lecture et la révision du travail de vos pairs mettent vos propres histoires devant plus de lecteurs.",
@@ -273,8 +276,8 @@
     "chapterNumber": "Chapitre {{count}}",
     "wordCount_one": "{{count}} mot",
     "wordCount_other": "{{count}} mots",
-    "characterCount_one": "CARACTÈRE {{count}}",
-    "characterCount_other": "Caractères {{count}}",
+    "characterCount_one": "{{count}} caractère",
+    "characterCount_other": "{{count}} caractères",
     "removeTag": "Supprimer l'étiquette {{name}}"
   },
   "about": {
@@ -296,7 +299,7 @@
     "collaboratingStories": "Histoires de collaboration",
     "loadingCollaboratingStories": "Chargement des histoires de collaboration...",
     "noStoriesHaveBeenSharedWithYouYet": "Aucune histoire n'a encore été partagée avec vous.",
-    "by": "par",
+    "by": "par ",
     "openStory": "Une histoire ouverte",
     "loadError": "Impossible de récupérer des histoires de collaboration",
     "invalidResponse": "Réponse non valide aux histoires de collaboration"
