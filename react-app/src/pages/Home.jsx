@@ -56,30 +56,42 @@ export default function Home() {
       <h1 className="text-2xl font-semibold">{t('home.title')}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{t('home.subtitle')}</p>
 
-      <button type="button" onClick={() => { setLocalStatus('loading'); setLocalOpen(true) }}
-        className="mt-4 rounded-xl border border-border bg-card px-4 py-2 font-semibold">{t('home.local')}</button>
-      {localOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setLocalOpen(false)}>
-          <section role="dialog" aria-modal="true" aria-labelledby="local-title" onClick={event => event.stopPropagation()}
-            className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-card p-5 text-card-foreground">
-            <div className="flex items-center justify-between gap-3">
-              <h2 id="local-title" className="text-xl font-semibold">{t('home.localStories')}</h2>
-              <button type="button" autoFocus onClick={() => setLocalOpen(false)} className="rounded-md border border-border px-3 py-1">{t('common.close')}</button>
-            </div>
-            {localStatus === 'loading' && <p role="status" className="mt-4">{t('home.loadingLocalStories')}</p>}
-            {localStatus === 'error' && <p role="alert" className="mt-4">{t('home.localStoriesCouldNotBeLoadedPleaseTry')}</p>}
-            {localStatus === 'ready' && !localData.city && <p className="mt-4">{t('home.addACityToYour')}<Link to="/profile" className="underline" onClick={() => setLocalOpen(false)}>{t('navigation.profile')}</Link>{t('home.toFindLocalStories')}</p>}
-            {localStatus === 'ready' && localData.city && localData.stories.length === 0 && <p className="mt-4">{t('home.noLocalStoriesAreAvailableAtTheMoment')}</p>}
+      <button id="local-toggle" type="button" aria-expanded={localOpen} aria-controls="local-stories" onClick={() => { if (!localOpen) setLocalStatus('loading'); setLocalOpen(!localOpen) }}
+        className="mt-4 inline-flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-2 font-semibold">
+        {t('home.local')} <span aria-hidden="true">{localOpen ? '▴' : '▾'}</span>
+      </button>
+      <section id="local-stories" hidden={!localOpen} aria-labelledby="local-title" className="mt-4 rounded-2xl border border-border bg-muted p-4 sm:p-5">
+        {localOpen && <>
+          <h2 id="local-title" className="text-xl font-semibold">{t('home.localStories')}</h2>
+          {localStatus === 'loading' && <p role="status" className="mt-4">{t('home.loadingLocalStories')}</p>}
+          {localStatus === 'error' && <p role="alert" className="mt-4">{t('home.localStoriesCouldNotBeLoadedPleaseTry')}</p>}
+          {localStatus === 'ready' && !localData.city && <p className="mt-4">{t('home.addACityToYour')}<Link to="/profile" className="underline">{t('navigation.profile')}</Link>{t('home.toFindLocalStories')}</p>}
+          {localStatus === 'ready' && localData.city && localData.stories.length === 0 && <p className="mt-4">{t('home.noLocalStoriesAreAvailableAtTheMoment')}</p>}
+          <div className="mt-3 space-y-3">
             {localStatus === 'ready' && localData.stories.map(story => (
-              <Link key={story.storyId} to={`/story/${story.storyId}`} state={{ returnTo: '/home' }} onClick={() => setLocalOpen(false)}
-                className="mt-3 block rounded-xl border border-border p-3 [overflow-wrap:anywhere]">
-                <span className="block font-semibold">{story.storyTitle}</span>
-                <span className="text-sm text-muted-foreground">{t('collaboratingStories.by')}{story.author}</span>
-              </Link>
+              <article key={story.storyId} className="flex gap-3 rounded-2xl border border-border bg-card p-3 sm:gap-4 sm:p-4">
+                <Link to={`/story/${story.storyId}`} state={{ returnTo: '/home' }} className="shrink-0">
+                  <img src={story.coverUrl || placeholderCover} alt={t('storyFeedPage.coverOf', { title: story.storyTitle })} className="h-36 w-24 rounded-md object-cover sm:h-40 sm:w-28" />
+                </Link>
+                <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  <h3 className="text-xl leading-tight">{story.storyTitle}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">{t('collaboratingStories.by')}{story.author ? <Link to={`/profile/${encodeURIComponent(story.author)}`} className="hover:underline">{story.author}</Link> : t('common.unknownAuthor')}</p>
+                  {story.description?.trim() && <p className="mt-2 text-sm text-muted-foreground">{story.description.trim()}</p>}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Link to={`/story/${story.storyId}`} state={{ returnTo: '/home' }} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">{t('home.read')}</Link>
+                    <BookmarkButton storyId={story.storyId} />
+                  </div>
+                </div>
+              </article>
             ))}
-          </section>
-        </div>
-      )}
+          </div>
+          <div className="mt-5 flex items-center gap-3 border-t-2 border-border pt-4 text-sm font-semibold text-muted-foreground">
+            <span>End of local stories</span>
+            <button type="button" onClick={() => { setLocalOpen(false); document.getElementById('local-toggle')?.focus() }} className="ml-auto rounded-md border border-border px-3 py-1">{t('common.close')}</button>
+          </div>
+        </>}
+      </section>
+      {localOpen && <h2 className="mt-6 border-t-2 border-border pt-4 text-xl font-semibold">{t('home.title')}</h2>}
 
       {status === 'loading' && <p className="mt-7 text-sm text-muted-foreground" role="status">{t('home.loadingStories')}</p>}
       {status === 'error' && <p className="mt-7 text-sm text-destructive" role="alert">{t('home.storiesCouldNotBeLoadedPleaseTryAgain')}</p>}

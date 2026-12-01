@@ -1,3 +1,4 @@
+import WebsiteThemeSetting from '../components/WebsiteThemeSetting.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { getFollowStatus, getProfile, setFollowing, setProfileHidden, updateProfile, uploadProfilePicture, profilePictureTypes, profilePictureMaxBytes } from '../lib/profileRepository.js'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -444,6 +445,8 @@ export default function Profile() {
           </p>
         </div>
       )}
+
+      {isOwnProfile && <WebsiteThemeSetting />}
 
       <AchievementBadges earnedBadges={profile.earned_badges} showCatalog={isOwnProfile} />
 

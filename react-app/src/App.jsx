@@ -1,3 +1,4 @@
+import { HolidayThemeProvider } from './context/HolidayThemeContext.jsx'
 import { Route, Routes, Navigate } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext.jsx'
 import { GuestOnlyRoute, AuthOnlyRoute } from './components/RouteGuards.jsx'
@@ -26,6 +27,7 @@ export default function App() {
   return (
     <AuthProvider>
       <LocaleProvider>
+      <HolidayThemeProvider>
         <Routes>
         <Route element={<Layout />}>
           <Route path="/about" element={<About />} />
@@ -143,6 +145,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/404" replace />} />
         </Route>
         </Routes>
+      </HolidayThemeProvider>
       </LocaleProvider>
     </AuthProvider>
   )
