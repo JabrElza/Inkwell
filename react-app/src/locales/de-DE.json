@@ -299,7 +299,7 @@
     "collaboratingStories": "Kollaborierende Geschichten",
     "loadingCollaboratingStories": "Kollaborierende Geschichten laden...",
     "noStoriesHaveBeenSharedWithYouYet": "Es wurden noch keine Geschichten mit euch geteilt.",
-    "by": "von",
+    "by": "von ",
     "openStory": "Offene Geschichte",
     "loadError": "Unfähig, kollaborierende Geschichten abzurufen",
     "invalidResponse": "Invalid Collaboration Stories Antwort"

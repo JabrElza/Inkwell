@@ -295,7 +295,12 @@ $results[] = runTest('Language endpoint rejects invalid access', static function
 $results[] = runTest('Translation catalogs and bylines', static function (TestRunner $test): void {
     $catalogDirectory = __DIR__ . '/../react-app/src/locales/';
     foreach (SUPPORTED_LANGUAGES as $locale) {
-        $catalog = json_decode(file_get_contents($catalogDirectory . $locale . '.json'), true, 512, JSON_THROW_ON_ERROR);
+        $filePath = $catalogDirectory . $locale . '.json';
+        $contents = file_get_contents($filePath);
+        if ($contents === false) {
+            throw new RuntimeException('Unable to read catalog file: ' . $filePath);
+        }
+        $catalog = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
         $byline = $catalog['collaboratingStories']['by'] ?? null;
         $test->check($locale . ' byline ends in whitespace', true, is_string($byline) && preg_match('/\s$/u', $byline) === 1);
     }
