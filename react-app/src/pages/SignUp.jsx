@@ -1,12 +1,16 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { signUp } from '../lib/api.js'
+import { useTranslation } from 'react-i18next'
+import { useAuth } from '../context/useAuth.js'
 
 const MAX_FIELD_LENGTH = 512
-const FIELD_LENGTH_ERROR = 'Must be shorter than 512 characters'
 
 export default function SignUp() {
+  const { t } = useTranslation()
+  const fieldLengthError = t('signUp.fieldLengthError')
   const navigate = useNavigate()
+  const { refresh } = useAuth()
 
   const [role, setRole] = useState('author')
   const [firstName, setFirstName] = useState('')
@@ -29,7 +33,7 @@ export default function SignUp() {
     setValue(value.slice(0, MAX_FIELD_LENGTH))
     setFieldErrors((current) => ({
       ...current,
-      [field]: overLimit ? FIELD_LENGTH_ERROR : '',
+      [field]: overLimit ? fieldLengthError : '',
     }))
   }
 
@@ -58,42 +62,42 @@ export default function SignUp() {
   function validateForm() {
     const errors = {}
 
-    if (fieldErrors.firstName === FIELD_LENGTH_ERROR || firstName.length > MAX_FIELD_LENGTH) {
-      errors.firstName = FIELD_LENGTH_ERROR
+    if (fieldErrors.firstName === fieldLengthError || firstName.length > MAX_FIELD_LENGTH) {
+      errors.firstName = fieldLengthError
     } else if (!firstName.trim()) {
-      errors.firstName = 'First name is required'
+      errors.firstName = t('signUp.firstNameRequired')
     }
 
-    if (fieldErrors.lastName === FIELD_LENGTH_ERROR || lastName.length > MAX_FIELD_LENGTH) {
-      errors.lastName = FIELD_LENGTH_ERROR
+    if (fieldErrors.lastName === fieldLengthError || lastName.length > MAX_FIELD_LENGTH) {
+      errors.lastName = fieldLengthError
     } else if (!lastName.trim()) {
-      errors.lastName = 'Last name is required'
+      errors.lastName = t('signUp.lastNameRequired')
     }
 
-    if (fieldErrors.username === FIELD_LENGTH_ERROR || username.length > MAX_FIELD_LENGTH) {
-      errors.username = FIELD_LENGTH_ERROR
+    if (fieldErrors.username === fieldLengthError || username.length > MAX_FIELD_LENGTH) {
+      errors.username = fieldLengthError
     } else if (!username.trim()) {
-      errors.username = 'Username is required'
+      errors.username = t('signUp.usernameRequired')
     }
 
-    if (fieldErrors.email === FIELD_LENGTH_ERROR || email.length > MAX_FIELD_LENGTH) {
-      errors.email = FIELD_LENGTH_ERROR
+    if (fieldErrors.email === fieldLengthError || email.length > MAX_FIELD_LENGTH) {
+      errors.email = fieldLengthError
     } else if (!email.trim()) {
-      errors.email = 'Email is required'
+      errors.email = t('signIn.emailRequired')
     } else {
       const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
       if (!emailPattern.test(email.trim())) {
-        errors.email = 'A valid email address is required'
+        errors.email = t('signUp.validEmailRequired')
       }
     }
 
-    if (fieldErrors.password === FIELD_LENGTH_ERROR || password.length > MAX_FIELD_LENGTH) {
-      errors.password = FIELD_LENGTH_ERROR
+    if (fieldErrors.password === fieldLengthError || password.length > MAX_FIELD_LENGTH) {
+      errors.password = fieldLengthError
     } else if (!password) {
-      errors.password = 'Password is required'
+      errors.password = t('signIn.passwordRequired')
     } else if (password.length < 8) {
-      errors.password = 'Password must be at least 8 characters long'
+      errors.password = t('signUp.passwordLength')
     }
 
     setFieldErrors(errors)
@@ -126,7 +130,7 @@ export default function SignUp() {
     )
 
     if (!result.success) {
-      const errorMessage = result.error || 'Unable to create account'
+      const errorMessage = result.error || t('signUp.createError')
 
       if (errorMessage.toLowerCase().includes('email')) {
         setFieldErrors((current) => ({
@@ -145,9 +149,10 @@ export default function SignUp() {
       return
     }
 
+    await refresh()
     navigate('/home', { replace: true })
   } catch {
-    setFormError('Unable to create account. Please try again.')
+    setFormError(t('signUp.createFailure'))
   } finally {
     setSubmitting(false)
   }
@@ -165,13 +170,9 @@ export default function SignUp() {
               inkwell
             </span>
 
-            <h1 className="text-3xl font-semibold text-foreground">
-              Start your journey
-            </h1>
+            <h1 className="text-3xl font-semibold text-foreground">{t('signUp.startYourJourney')}</h1>
 
-            <p className="text-muted-foreground">
-              Create your account and begin writing today
-            </p>
+            <p className="text-muted-foreground">{t('signUp.createYourAccountAndBeginWritingToday')}</p>
           </div>
 
           <form
@@ -195,9 +196,7 @@ export default function SignUp() {
                 <label
                   htmlFor="signup-first-name"
                   className="text-sm font-medium text-foreground"
-                >
-                  First name
-                </label>
+                >{t('signUp.firstName')}</label>
 
                 <input
                   id="signup-first-name"
@@ -223,9 +222,7 @@ export default function SignUp() {
                 <label
                   htmlFor="signup-last-name"
                   className="text-sm font-medium text-foreground"
-                >
-                  Last name
-                </label>
+                >{t('signUp.lastName')}</label>
 
                 <input
                   id="signup-last-name"
@@ -254,9 +251,7 @@ export default function SignUp() {
               <label
                 htmlFor="signup-username"
                 className="text-sm font-medium text-foreground"
-              >
-                Username
-              </label>
+              >{t('search.username')}</label>
 
               <input
                 id="signup-username"
@@ -283,9 +278,7 @@ export default function SignUp() {
               <label
                 htmlFor="signup-email"
                 className="text-sm font-medium text-foreground"
-              >
-                Email
-              </label>
+              >{t('signIn.email')}</label>
 
               <input
                 id="signup-email"
@@ -313,13 +306,9 @@ export default function SignUp() {
                 <label
                   htmlFor="signup-password"
                   className="text-sm font-medium text-foreground"
-                >
-                  Password
-                </label>
+                >{t('signIn.password')}</label>
 
-                <span className="text-xs text-muted-foreground">
-                  Min. 8 characters
-                </span>
+                <span className="text-xs text-muted-foreground">{t('signUp.min8Characters')}</span>
               </div>
 
               <input
@@ -346,10 +335,7 @@ export default function SignUp() {
             {role === 'author' && (
               <div className="rounded-xl p-4 bg-surface-purple border border-border">
 
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Publish your stories, receive thoughtful reviews, connect
-                  with readers, and grow alongside other authors.
-                </p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t('signUp.publishYourStoriesReceiveThoughtfulReviewsConnectWith')}</p>
               </div>
             )}
 
@@ -359,39 +345,30 @@ export default function SignUp() {
   disabled={submitting}
   className="w-full mt-2 py-3 rounded-xl font-semibold text-sm transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed bg-primary text-primary-foreground"
 >
-  {submitting ? 'Creating Account…' : 'Create Account'}
+  {submitting ? t('signUp.creating') : t('landing.createAccount')}
 </button>
 
             {/* Terms */}
-            <p className="text-center text-xs leading-relaxed text-muted-foreground">
-              By creating an account, you agree to our{' '}
+            <p className="text-center text-xs leading-relaxed text-muted-foreground">{t('signUp.byCreatingAnAccountYouAgreeToOur')}{' '}
               <Link
                 to="/terms"
                 state={{ from: '/sign-up' }}
                 className="font-medium text-foreground hover:underline"
-              >
-                Terms of Service
-              </Link>{' '}
-              and{' '}
+              >{t('navigation.terms')}</Link>{' '}{t('signUp.and')}{' '}
               <Link
                 to="/privacy"
                 state={{ from: '/sign-up' }}
                 className="font-medium text-foreground hover:underline"
-              >
-                Privacy Policy
-              </Link>
+              >{t('navigation.privacy')}</Link>
               .
             </p>
           </form>
 
-          <p className="text-center text-sm text-muted-foreground">
-            Already have an account?{' '}
+          <p className="text-center text-sm text-muted-foreground">{t('signUp.alreadyHaveAnAccount')}{' '}
             <Link
               to="/sign-in"
               className="font-semibold text-foreground hover:underline"
-            >
-              Sign in
-            </Link>
+            >{t('signUp.signIn')}</Link>
           </p>
 
         </div>
@@ -404,43 +381,25 @@ export default function SignUp() {
 
           <div className="grid grid-cols-3 gap-6 text-center">
             <div>
-              <p className="font-serif text-3xl font-bold text-foreground">
-                122K+
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Stories published
-              </p>
+              <p className="font-serif text-3xl font-bold text-foreground">{t('signUp.122k')}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t('landing.stats.stories')}</p>
             </div>
 
             <div>
-              <p className="font-serif text-3xl font-bold text-foreground">
-                38K
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Active authors
-              </p>
+              <p className="font-serif text-3xl font-bold text-foreground">{t('signUp.38k')}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t('landing.stats.authors')}</p>
             </div>
 
             <div>
-              <p className="font-serif text-3xl font-bold text-foreground">
-                890K+
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Reviews exchanged
-              </p>
+              <p className="font-serif text-3xl font-bold text-foreground">{t('signUp.890k')}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t('landing.stats.reviews')}</p>
             </div>
           </div>
 
           <div className="max-w-md space-y-4">
-            <blockquote className="font-serif text-3xl font-semibold leading-tight text-foreground">
-              &ldquo;Inkwell changed how I think about feedback. I&apos;ve
-              become a stronger writer and found a community that genuinely
-              cares about my work.&rdquo;
-            </blockquote>
+            <blockquote className="font-serif text-3xl font-semibold leading-tight text-foreground">{t('signUp.inkwellChangedHowIThinkAboutFeedbackIve')}</blockquote>
 
-            <p className="text-sm text-muted-foreground">
-              — Ava Sinclair, Author
-            </p>
+            <p className="text-sm text-muted-foreground">{t('signUp.avaSinclairAuthor')}</p>
           </div>
 
         </div>

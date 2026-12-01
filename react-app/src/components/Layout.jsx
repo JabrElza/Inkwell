@@ -5,14 +5,15 @@ import { logout } from '../lib/api.js'
 import useConversations from '../hooks/useConversations.js'
 import FlashMessage from './FlashMessage.jsx'
 import UnreadBadge from './UnreadBadge.jsx'
+import { useTranslation } from 'react-i18next'
 
 const NAV_LINKS = [
-  { to: '/home', label: 'Feed' },
-  { to: '/following', label: 'Following' },
-  { to: '/search', label: 'Search' },
-  { to: '/messages', label: 'Messages' },
-  { to: '/write', label: 'Write' },
-  { to: '/profile', label: 'Profile' },
+  { to: '/home', labelKey: 'navigation.feed' },
+  { to: '/following', labelKey: 'navigation.following' },
+  { to: '/search', labelKey: 'navigation.search' },
+  { to: '/messages', labelKey: 'navigation.messages' },
+  { to: '/write', labelKey: 'navigation.write' },
+  { to: '/profile', labelKey: 'navigation.profile' },
 ]
 
 export default function Layout() {
@@ -20,6 +21,7 @@ export default function Layout() {
   const { conversations, unreadTotal, refreshConversations, conversationError } = useConversations()
   const location = useLocation()
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [loggingOut, setLoggingOut] = useState(false)
   const [theme, setTheme] = useState(() => {
     try {
@@ -55,7 +57,7 @@ export default function Layout() {
       return
     }
 
-    navigate(location.pathname, { state: { flash: 'Error: could not log you out', flashType: 'error' } })
+    navigate(location.pathname, { state: { flash: t('navigation.logoutError'), flashType: 'error' } })
   }
 
   return (
@@ -63,11 +65,11 @@ export default function Layout() {
       <FlashMessage />
       {!loading && !guest && (
         <header className="sticky top-0 z-20 flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-border bg-background px-5 py-4 md:px-8">
-          <NavLink to="/home" className="font-serif text-xl font-bold" aria-label="Inkwell home">
+          <NavLink to="/home" className="font-serif text-xl font-bold" aria-label={t('navigation.home')}>
             inkwell
           </NavLink>
-          <nav className="order-3 flex w-full items-center gap-5 overflow-x-auto md:order-none md:w-auto" aria-label="Main navigation">
-            {NAV_LINKS.map(({ to, label }) => (
+          <nav className="order-3 flex w-full items-center gap-5 overflow-x-auto md:order-none md:w-auto" aria-label={t('navigation.main')}>
+            {NAV_LINKS.map(({ to, labelKey }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -78,8 +80,8 @@ export default function Layout() {
                 }
               >
                 <span className="inline-flex items-center gap-1.5">
-                  {label}
-                  {label === 'Messages' && <UnreadBadge count={unreadTotal} />}
+                  {t(labelKey)}
+                  {to === '/messages' && <UnreadBadge count={unreadTotal} />}
                 </span>
               </NavLink>
             ))}
@@ -88,7 +90,7 @@ export default function Layout() {
             <button
               type="button"
               onClick={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
-              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              aria-label={t(theme === 'light' ? 'navigation.darkMode' : 'navigation.lightMode')}
               className="rounded-md border border-border p-2 text-foreground hover:bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               {theme === 'light' ? (
@@ -107,7 +109,7 @@ export default function Layout() {
               disabled={loggingOut}
               className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:brightness-95 active:brightness-75 disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              Logout
+              {t('navigation.logout')}
             </button>
           </div>
         </header>
@@ -117,10 +119,10 @@ export default function Layout() {
       </main>
       {!loading && !guest && !['/terms', '/privacy'].includes(location.pathname) && (
         <footer className="border-t border-border px-5 py-5 text-sm text-muted-foreground md:px-8">
-          <nav aria-label="Site information" className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-5 gap-y-2">
-            <Link to="/about" className="hover:text-foreground hover:underline">About Us</Link>
-            <Link to="/terms" state={{ from: `${location.pathname}${location.search}${location.hash}` }} className="hover:text-foreground hover:underline">Terms of Service</Link>
-            <Link to="/privacy" state={{ from: `${location.pathname}${location.search}${location.hash}` }} className="hover:text-foreground hover:underline">Privacy Policy</Link>
+          <nav aria-label={t('layout.siteInformation')} className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-5 gap-y-2">
+            <Link to="/about" className="hover:text-foreground hover:underline">{t('navigation.about')}</Link>
+            <Link to="/terms" state={{ from: `${location.pathname}${location.search}${location.hash}` }} className="hover:text-foreground hover:underline">{t('navigation.terms')}</Link>
+            <Link to="/privacy" state={{ from: `${location.pathname}${location.search}${location.hash}` }} className="hover:text-foreground hover:underline">{t('navigation.privacy')}</Link>
           </nav>
         </footer>
       )}
@@ -131,9 +133,9 @@ export default function Layout() {
             aria-live="polite"
             className="flex min-w-64 flex-col items-center gap-4 rounded-xl bg-background px-8 py-6 text-center shadow-xl"
           >
-            <span className="font-medium">Logging you out</span>
+            <span className="font-medium">{t('navigation.loggingOut')}</span>
             <span
-              aria-label="Loading"
+              aria-label={t('common.loading')}
               className="aha-spinner h-8 w-8 rounded-full border-4 border-border border-t-primary"
             />
           </div>

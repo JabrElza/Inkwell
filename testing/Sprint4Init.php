@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../backend/dbCredentials.php';
 require_once __DIR__ . '/../backend/Response.php';
 require_once __DIR__ . '/../backend/LibraryStorage.php';
+require_once __DIR__ . '/../backend/Genre.php';
 
 // FUNCTIONS
 function sendJsonResponse(array $body): never {
@@ -33,7 +34,7 @@ function createTestUser(PDO $database,
         $database->prepare(
             'UPDATE users
              SET email = :email, username = :username, password = :password,
-                 firstName = :firstName, lastName = :lastName
+                 firstName = :firstName, lastName = :lastName, language = \'en-US\'
              WHERE uuid = :uuid'
         )->execute([
             ':uuid' => $existingUuid,
@@ -54,8 +55,8 @@ function createTestUser(PDO $database,
 
     // inserts user into DB
     $database->prepare(
-        'INSERT INTO users (uuid, email, username, password, firstName, lastName)
-         VALUES (:uuid, :email, :username, :password, :firstName, :lastName)'
+        'INSERT INTO users (uuid, email, username, password, firstName, lastName, language)
+         VALUES (:uuid, :email, :username, :password, :firstName, :lastName, \'en-US\')'
     )->execute([
         ':uuid' => $uuid,
         ':email' => $email,
@@ -265,6 +266,15 @@ try {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
     );
 
+    $stage = 'adding the users language column if it does not exist';
+    $languageColumn = $database->query("SHOW COLUMNS FROM users LIKE 'language'")->fetch();
+    if ($languageColumn === false) {
+        $database->exec(
+            "ALTER TABLE users
+             ADD COLUMN language VARCHAR(35) NOT NULL DEFAULT 'en-US'"
+        );
+    }
+
     $stage = 'starting the transaction';
     $database->beginTransaction();
 
@@ -280,6 +290,8 @@ try {
         'D' => ['papasoso', 'd@d.d', 'Dara', 'Durga Devi'],
         'librarytest' => ['librarypass', 'librarytest@gmail.com', 'Library', 'Tester'],
         'profileviewtest' => ['profilepass', 'profileviewtest@gmail.com', 'Profile', 'Viewer'],
+        'DrMagnus' => ['RisenFromSlumber', 'MagnusHirschfeld@necromancy.edu', 'Magnus', 'Hirschfeld'],
+        'uncreativeusername' => ['YOUSHALLPASS', 'hburgher@cook.in', 'Hamm', 'Burgher'],
     ];
     $uuids = [];
     foreach ($users as $username => $data) {
@@ -300,6 +312,8 @@ try {
         'D' => 'User D - published story D1 and unpublished story D2.',
         'librarytest' => 'Library feature test account.',
         'profileviewtest' => 'Profile viewing test account.',
+        'DrMagnus' => 'Language feature test account.',
+        'uncreativeusername' => 'Language feature test account.',
     ];
     foreach ($users as $username => $_) {
         createProfile($database, $uuids[$username], $profiles[$username]);
@@ -351,6 +365,31 @@ try {
     createChapter($database, $b2Id, 2, 'Chapter 2: Developments', 'Story B2 develops with new twists in this chapter.');
     createChapter($database, $d1Id, 2, 'Chapter 2: Climax', 'The story reaches its climax in this second chapter.');
 
+    $stage = 'creating revolutionary story fixtures';
+    $revolutionaryStories = require __DIR__ . '/Sprint4Stories.php';
+    foreach ($revolutionaryStories as $story) {
+        $chapters = [];
+        foreach ($story['chapters'] as [$chapterTitle, $chapterBody]) {
+            $paragraphs = explode("\n\n", str_replace("\r\n", "\n", trim($chapterBody)));
+            $html = implode('', array_map(
+                static fn(string $paragraph): string => '<p>' . htmlspecialchars($paragraph, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>',
+                $paragraphs
+            ));
+            $chapters[] = [$chapterTitle, $html];
+        }
+        $storyId = createStory(
+            $database,
+            $uuids[$story['author']],
+            $story['title'],
+            $chapters[0][1],
+            $story['genre']
+        );
+        replaceStoryGenres($database, $storyId, [$story['genre']]);
+        foreach ($chapters as $index => [$chapterTitle, $chapterBody]) {
+            createChapter($database, $storyId, $index + 1, $chapterTitle, $chapterBody);
+        }
+    }
+
     $stage = 'committing the transaction';
     $database->commit();
 
@@ -379,6 +418,8 @@ try {
             'D' => ['email' => 'd@d.d', 'password' => 'papasoso', 'username' => 'D', 'stories' => 'D1 published, D2 unpublished'],
             'librarytest' => ['email' => 'librarytest@gmail.com', 'password' => 'librarypass', 'username' => 'librarytest'],
             'profileviewtest' => ['email' => 'profileviewtest@gmail.com', 'password' => 'profilepass', 'username' => 'profileviewtest'],
+            'DrMagnus' => ['email' => 'MagnusHirschfeld@necromancy.edu', 'password' => 'RisenFromSlumber', 'username' => 'DrMagnus'],
+            'uncreativeusername' => ['email' => 'hburgher@cook.in', 'password' => 'YOUSHALLPASS', 'username' => 'uncreativeusername'],
         ],
     ]);
 } catch (Throwable $exception) {

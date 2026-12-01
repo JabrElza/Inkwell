@@ -109,7 +109,8 @@ class TestClient
         string $url,
         array $form = [],
         ?array $json = null,
-        array $extraHeaders = []
+        array $extraHeaders = [],
+        bool $multipart = false
     ): string {
         $headers = ['Accept: application/json'];
         if ($this->needsCsrfToken($method, $url) && !$this->hasHeader($extraHeaders, 'X-CSRF-Token')) {
@@ -134,8 +135,24 @@ class TestClient
             $headers[] = 'Content-Type: application/json';
             $options['content'] = json_encode($json, JSON_THROW_ON_ERROR);
         } elseif ($form !== []) {
-            $headers[] = 'Content-Type: application/x-www-form-urlencoded';
-            $options['content'] = http_build_query($form);
+            if ($multipart) {
+                $boundary = 'test-' . bin2hex(random_bytes(16));
+                $parts = [];
+                foreach ($form as $name => $value) {
+                    if (!is_string($name) || !is_scalar($value) || preg_match('/[\r\n]/', $name)) {
+                        throw new InvalidArgumentException('Invalid multipart form field');
+                    }
+                    $escapedName = str_replace(['\\', '"'], ['\\\\', '\\"'], $name);
+                    $parts[] = '--' . $boundary . "\r\n"
+                        . 'Content-Disposition: form-data; name="' . $escapedName . '"' . "\r\n\r\n"
+                        . (string)$value . "\r\n";
+                }
+                $headers[] = 'Content-Type: multipart/form-data; boundary=' . $boundary;
+                $options['content'] = implode('', $parts) . '--' . $boundary . "--\r\n";
+            } else {
+                $headers[] = 'Content-Type: application/x-www-form-urlencoded';
+                $options['content'] = http_build_query($form);
+            }
         }
         $options['header'] = implode("\r\n", $headers);
 

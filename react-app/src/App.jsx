@@ -20,11 +20,13 @@ import MyStories from './pages/MyStories.jsx'
 import About from './pages/About.jsx'
 import Terms from './pages/Terms.jsx'
 import Privacy from './pages/Privacy.jsx'
+import { LocaleProvider } from './i18n/LocaleContext.jsx'
 
 export default function App() {
   return (
     <AuthProvider>
-      <Routes>
+      <LocaleProvider>
+        <Routes>
         <Route element={<Layout />}>
           <Route path="/about" element={<About />} />
           <Route path="/terms" element={<Terms />} />
@@ -140,7 +142,8 @@ export default function App() {
           <Route path="/404" element={<NotFound />} />
           <Route path="*" element={<Navigate to="/404" replace />} />
         </Route>
-      </Routes>
+        </Routes>
+      </LocaleProvider>
     </AuthProvider>
   )
 }

@@ -27,7 +27,7 @@ function findSessionUser(PDO $database, ?string $token): ?array
     }
 
     $statement = $database->prepare(
-        'SELECT users.uuid, users.username
+        'SELECT users.uuid, users.username, users.language
          FROM sessions
          INNER JOIN users ON users.uuid = sessions.uuid
          WHERE sessions.token_hash = :token_hash AND sessions.expires_at > CURRENT_TIMESTAMP'

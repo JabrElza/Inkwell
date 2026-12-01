@@ -1,15 +1,15 @@
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 
 // Shared two-panel layout used by the password recovery pages.
 export default function AuthShell({ accent = 'bg-surface-purple', quote, blurb, leaving = false, children }) {
+  const { t } = useTranslation()
   return (
     <div className="flex flex-1 min-h-full bg-background">
       <div className={`hidden lg:flex flex-col justify-between w-1/2 p-12 relative overflow-hidden ${accent}`}>
         <span className="relative z-10 font-serif text-2xl font-bold tracking-tight text-foreground">inkwell</span>
         <div className="relative z-10 space-y-6">
-          <blockquote className="font-serif text-4xl font-semibold leading-tight text-foreground">
-            &ldquo;{quote}&rdquo;
-          </blockquote>
+          <blockquote className="font-serif text-4xl font-semibold leading-tight text-foreground">{t('signIn.text')}{quote}{t('signIn.text2')}</blockquote>
           <p className="text-base text-muted-foreground max-w-[36ch]">{blurb}</p>
         </div>
         <div className="absolute -bottom-24 -right-24 w-80 h-80 rounded-full opacity-40 bg-primary pointer-events-none" />
@@ -44,12 +44,10 @@ export function Spinner() {
 }
 
 export function BackToSignIn() {
+  const { t } = useTranslation()
   return (
-    <p className="text-center text-sm text-muted-foreground">
-      Remember your password?{' '}
-      <Link to="/sign-in" className="font-semibold text-foreground hover:underline">
-        Sign in
-      </Link>
+    <p className="text-center text-sm text-muted-foreground">{t('authShell.rememberYourPassword')}{' '}
+      <Link to="/sign-in" className="font-semibold text-foreground hover:underline">{t('signUp.signIn')}</Link>
     </p>
   )
 }

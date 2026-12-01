@@ -2,8 +2,10 @@ import CollaboratingStories from './CollaboratingStories.jsx';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { storyGenres } from '../lib/tagRepository.js';
+import { useTranslation } from 'react-i18next'
 
 function StoryStatus({ status }) {
+  const { t } = useTranslation();
   const isPublished = status === 'published';
 
   return (
@@ -14,12 +16,13 @@ function StoryStatus({ status }) {
         color: isPublished ? '#166534' : 'var(--foreground)',
       }}
     >
-      {isPublished ? 'Published' : 'Draft'}
+      {t(isPublished ? 'common.published' : 'common.draft')}
     </span>
   );
 }
 
 export default function MyStories() {
+  const { t } = useTranslation()
   const navigate = useNavigate();
   const [stories, setStories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -37,7 +40,7 @@ export default function MyStories() {
         const data = await response.json().catch(() => null);
 
         if (!response.ok || !data?.success) {
-          throw new Error(data?.error || 'Unable to load your stories.');
+          throw new Error(data?.error || t('myStories.loadError'));
         }
 
         if (!cancelled) setStories(data.stories ?? []);
@@ -46,7 +49,7 @@ export default function MyStories() {
           setError(
             requestError instanceof Error
               ? requestError.message
-              : 'Unable to load your stories.'
+              : t('myStories.loadError')
           );
         }
       } finally {
@@ -58,7 +61,7 @@ export default function MyStories() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t]);
 
   const openStory = storyId => {
     navigate(`/editor?storyId=${encodeURIComponent(storyId)}`);
@@ -72,12 +75,8 @@ export default function MyStories() {
             <h1
               className="text-2xl font-semibold"
               style={{ fontFamily: 'Fraunces, serif', color: 'var(--foreground)' }}
-            >
-              My Stories
-            </h1>
-            <p className="mt-1 text-sm" style={{ color: 'var(--muted-foreground)' }}>
-              Continue writing a saved story or begin a new one.
-            </p>
+            >{t('myStories.myStories')}</h1>
+            <p className="mt-1 text-sm" style={{ color: 'var(--muted-foreground)' }}>{t('myStories.continueWritingASavedStoryOrBeginA')}</p>
           </div>
 
           <button
@@ -88,20 +87,16 @@ export default function MyStories() {
               background: 'var(--primary)',
               color: 'var(--primary-foreground)',
             }}
-          >
-            + New Story
-          </button>
+          >{t('myStories.newStory')}</button>
         </div>
 
         <CollaboratingStories />
-        <h2 className="text-lg font-semibold">Owned Stories</h2>
+        <h2 className="text-lg font-semibold">{t('myStories.ownedStories')}</h2>
         {loading && (
           <div
             className="rounded-2xl p-5 text-sm"
             style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--muted-foreground)' }}
-          >
-            Loading your stories…
-          </div>
+          >{t('myStories.loadingYourStories')}</div>
         )}
 
         {!loading && error && (
@@ -118,20 +113,14 @@ export default function MyStories() {
             className="rounded-2xl p-8 text-center"
             style={{ background: 'var(--card)', border: '1px solid var(--border)' }}
           >
-            <h2 className="text-base font-semibold" style={{ color: 'var(--foreground)' }}>
-              No stories yet
-            </h2>
-            <p className="mt-1 text-sm" style={{ color: 'var(--muted-foreground)' }}>
-              Start a new story and it will appear here after its first save.
-            </p>
+            <h2 className="text-base font-semibold" style={{ color: 'var(--foreground)' }}>{t('myStories.noStoriesYet')}</h2>
+            <p className="mt-1 text-sm" style={{ color: 'var(--muted-foreground)' }}>{t('myStories.startANewStoryAndItWillAppear')}</p>
             <button
               type="button"
               onClick={() => navigate('/editor')}
               className="mt-4 rounded-xl px-4 py-2 text-sm font-semibold"
               style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}
-            >
-              Create your first story
-            </button>
+            >{t('myStories.createYourFirstStory')}</button>
           </div>
         )}
 
@@ -159,9 +148,9 @@ export default function MyStories() {
                 </div>
 
                 <p className="text-xs" style={{ color: 'var(--muted-foreground)' }}>
-                  {story.chapterCount} {story.chapterCount === 1 ? 'chapter' : 'chapters'}
+                  {t('storyFeedPage.chapterCount', { count: story.chapterCount })}
                   {story.status === 'published' && (
-                    <> · {story.publishedChapterCount} published</>
+                    <> · {t('myStories.publishedCount', { count: story.publishedChapterCount })}</>
                   )}
                 </p>
 
@@ -172,7 +161,7 @@ export default function MyStories() {
                     className="min-h-11 flex-1 rounded-xl px-3 py-2 text-sm font-semibold transition-opacity hover:opacity-90"
                     style={{ background: 'var(--muted)', color: 'var(--foreground)' }}
                   >
-                    {story.status === 'draft' ? 'Continue writing' : 'Open story'}
+                    {t(story.status === 'draft' ? 'myStories.continueWriting' : 'myStories.openStory')}
                   </button>
                   {story.status === 'published' && (
                     <button
@@ -180,9 +169,7 @@ export default function MyStories() {
                       onClick={() => navigate(`/story/${encodeURIComponent(story.storyId)}`)}
                       className="min-h-11 flex-1 rounded-xl px-3 py-2 text-sm font-semibold transition-opacity hover:opacity-90"
                       style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}
-                    >
-                      View public story
-                    </button>
+                    >{t('myStories.viewPublicStory')}</button>
                   )}
                 </div>
               </article>
