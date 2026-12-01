@@ -1,8 +1,10 @@
+import WebsiteThemeSetting from '../components/WebsiteThemeSetting.jsx'
 import { useEffect, useRef, useState } from 'react'
-import { getFollowStatus, getProfile, setFollowing, setProfileHidden, updateProfile, uploadProfilePicture, profilePictureTypes } from '../lib/profileRepository.js'
+import { getFollowStatus, getProfile, setFollowing, setProfileHidden, updateProfile, uploadProfilePicture, profilePictureTypes, profilePictureMaxBytes } from '../lib/profileRepository.js'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
 import AchievementBadges from '../components/AchievementBadges.jsx'
+import PublicProfileStatistics from '../components/PublicProfileStatistics.jsx'
 import ReadingLibrary from '../components/ReadingLibrary.jsx'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
 import { listFeedStories } from '../lib/storyRepository.js'
@@ -255,6 +257,9 @@ export default function Profile() {
       if (pictureFile && !profilePictureTypes.includes(pictureFile.type)) {
         throw new Error(t('profile.pictureTypeError'))
       }
+      if (pictureFile && pictureFile.size > profilePictureMaxBytes) {
+        throw new Error('Profile picture must be 2 MB or smaller.')
+      }
       await updateProfile({ description, email, city })
       setProfile((prev) => ({ ...prev, description, email: email.trim(), city: city.trim() }))
       if (selectedLanguage !== activeLanguage) {
@@ -283,7 +288,7 @@ export default function Profile() {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-5 py-10 space-y-6">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">
           {profile.profilePictureUrl ? (
             <img
@@ -301,7 +306,7 @@ export default function Profile() {
           )}
           <div>
             <h1 className="text-2xl font-semibold">{profile.username}</h1>
-            {!isEditing && <p className="text-sm text-muted-foreground">{profile.email}</p>}
+            {!isEditing && isOwnProfile && <p className="text-sm text-muted-foreground">{profile.email}</p>}
           </div>
         </div>
         {isOwnProfile && !isEditing && (
@@ -329,6 +334,8 @@ export default function Profile() {
         )}
       </div>
 
+      <PublicProfileStatistics profile={profile} />
+
       {isEditing ? (
         <div className="space-y-4">
           <div className="space-y-1">
@@ -337,8 +344,20 @@ export default function Profile() {
               <input
                 id="profile-picture"
                 type="file"
+                accept="image/png,image/jpeg"
+                aria-describedby="profile-picture-help"
                 className="peer sr-only"
-                onChange={(e) => setPictureFile(e.target.files?.[0] ?? null)}
+                onChange={(e) => {
+                  const selected = e.target.files?.[0] ?? null
+                  if (selected && selected.size > profilePictureMaxBytes) {
+                    setPictureFile(null)
+                    setSaveError('Profile picture must be 2 MB or smaller.')
+                    e.target.value = ''
+                    return
+                  }
+                  setPictureFile(selected)
+                  setSaveError('')
+                }}
               />
               <label
                 htmlFor="profile-picture"
@@ -348,6 +367,8 @@ export default function Profile() {
               </label>
               <span className="text-sm text-muted-foreground">{pictureFile ? pictureFile.name : t('profile.noFile')}</span>
             </div>
+            <p id="profile-picture-help" className="text-sm text-muted-foreground">JPG or PNG only. Maximum file size: 2 MB.</p>
+            {saveError.startsWith('Profile picture') && <p className="text-sm text-red-600" role="alert">{saveError}</p>}
           </div>
           <div className="space-y-1">
             <label htmlFor="profile-email" className="text-sm font-semibold text-muted-foreground">{t('profile.email')}</label>
@@ -393,7 +414,7 @@ export default function Profile() {
             </select>
             <p className="text-xs text-muted-foreground">{t('profile.languageDescription')}</p>
           </div>
-          {saveError && <p className="text-sm text-red-600" role="alert">{saveError}</p>}
+          {saveError && !saveError.startsWith('Profile picture') && <p className="text-sm text-red-600" role="alert">{saveError}</p>}
           <div className="flex gap-2">
             <button
               type="button"
@@ -424,6 +445,10 @@ export default function Profile() {
           </p>
         </div>
       )}
+
+      {isOwnProfile && <WebsiteThemeSetting />}
+
+      <AchievementBadges earnedBadges={profile.earned_badges} showCatalog={isOwnProfile} />
 
       {isOwnProfile && (
         <section aria-labelledby="profile-privacy-heading" className="space-y-3 rounded-xl border border-border p-4">
@@ -492,8 +517,6 @@ export default function Profile() {
       )}
 
       <ReadingLibrary key={isOwnProfile ? 'own' : profile.username} username={profile.username} isOwnProfile={isOwnProfile} />
-
-      <AchievementBadges earnedBadges={profile.earned_badges} />
 
       
   <div className="space-y-2">
