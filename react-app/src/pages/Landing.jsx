@@ -4,15 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { useLocale } from '../i18n/useLocale.js'
 import { LANGUAGE_OPTIONS } from '../locales/index.js'
 
-const languageSuggestionDismissedKey = 'inkwell-language-suggestion-dismissed'
-
-function wasLanguageSuggestionDismissed() {
-  try {
-    return sessionStorage.getItem(languageSuggestionDismissedKey) === 'true'
-  } catch {
-    return false
-  }
-}
 
 const STATS = [
   { value: '142K+', labelKey: 'landing.stats.stories' },
@@ -43,7 +34,7 @@ const FEATURES = [
 export default function Landing() {
   const { t, i18n } = useTranslation()
   const { language, browserLanguage, hasStoredLanguage, setGuestLanguage } = useLocale()
-  const [suggestionDismissed, setSuggestionDismissed] = useState(wasLanguageSuggestionDismissed)
+  const [suggestionDismissed, setSuggestionDismissed] = useState(false)
   const showLanguageSuggestion =
     hasStoredLanguage && language !== browserLanguage && !suggestionDismissed
   const browserLanguageLabel =
@@ -55,11 +46,6 @@ export default function Landing() {
   }
 
   function dismissLanguageSuggestion() {
-    try {
-      sessionStorage.setItem(languageSuggestionDismissedKey, 'true')
-    } catch {
-      // The suggestion can still be dismissed for the current render.
-    }
     setSuggestionDismissed(true)
   }
 
@@ -107,7 +93,7 @@ export default function Landing() {
           <button
             type="button"
             onClick={dismissLanguageSuggestion}
-            className="rounded-md px-2 py-1 font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+            className="rounded-md border border-foreground px-3 py-1 font-semibold text-foreground hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
           >
             {i18n.t('common.no', { lng: browserLanguage })}
           </button>

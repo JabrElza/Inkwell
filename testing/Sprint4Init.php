@@ -298,6 +298,11 @@ try {
     foreach ($users as $username => $data) {
         $uuids[$username] = createTestUser($database, $username, $data[0], $data[1], $data[2], $data[3]);
     }
+
+    $database->prepare(
+        'UPDATE users SET language = \'en-US\' WHERE uuid = :uuid'
+    )->execute([':uuid' => $uuids['uncreativeusername']]);
+
     [$followingTestUuid, $noFollowersTestUuid, $followedAuthorUuid, $unfollowedAuthorUuid, $userAUuid, $userBUuid, $userCUuid, $userDUuid, $libraryTestUuid, $profileViewerUuid]
         = array_values($uuids);
 
