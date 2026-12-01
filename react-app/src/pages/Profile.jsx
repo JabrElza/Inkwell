@@ -57,14 +57,14 @@ export default function Profile() {
     let active = true
     privacyRequest.current?.abort()
     privacyRequest.current = null
-    setPrivacyBusy(false)
-    setPrivacyMessage('')
-    setPrivacyError('')
 
     async function loadProfile() {
       setStatus('loading')
       setProfile(null)
       setIsEditing(false)
+      setPrivacyBusy(false)
+      setPrivacyMessage('')
+      setPrivacyError('')
       try {
         const result = await getProfile(isOwnProfile ? undefined : requestedUsername)
         if (!active) return
@@ -548,7 +548,7 @@ export default function Profile() {
                 {story.storyTitle}
               </h3>
 
-              <p className="text-sm text-muted-foreground">{t('collaboratingStories.by')}{profile.username}
+              <p className="text-sm text-muted-foreground">{t('collaboratingStories.by')}{' '}{profile.username}
               </p>
 
               <Link
@@ -603,7 +603,7 @@ export default function Profile() {
                 {story.storyTitle}
               </h3>
 
-              <p className="text-sm text-muted-foreground">{t('collaboratingStories.by')}{story.author}
+              <p className="text-sm text-muted-foreground">{t('collaboratingStories.by')}{' '}{story.author}
               </p>
 
               <div className="flex flex-wrap items-center gap-2">

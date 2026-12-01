@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { searchStories } from '../lib/storyRepository.js'
 import { requiredTagOptions, storyGenres } from '../lib/tagRepository.js'
@@ -20,18 +20,6 @@ function UserSearch() {
   const controller = useRef(null)
   const debounceTimer = useRef(null)
 
-  useEffect(() => {
-    const query = username.trim()
-    if (query) {
-      debounceTimer.current = setTimeout(() => runUserSearch(query), 250)
-    }
-    return () => {
-      clearTimeout(debounceTimer.current)
-      requestId.current += 1
-      controller.current?.abort()
-    }
-  }, [username])
-
   function changeUsername(event) {
     const value = event.target.value
     requestId.current += 1
@@ -43,7 +31,7 @@ function UserSearch() {
     setStatus(value.trim() ? 'loading' : 'idle')
   }
 
-  async function runUserSearch(query) {
+  const runUserSearch = useCallback(async (query) => {
     const currentRequest = ++requestId.current
     controller.current?.abort()
     controller.current = null
@@ -96,7 +84,19 @@ function UserSearch() {
     } finally {
       if (currentRequest === requestId.current) controller.current = null
     }
-  }
+  }, [t])
+
+  useEffect(() => {
+    const query = username.trim()
+    if (query) {
+      debounceTimer.current = setTimeout(() => runUserSearch(query), 250)
+    }
+    return () => {
+      clearTimeout(debounceTimer.current)
+      requestId.current += 1
+      controller.current?.abort()
+    }
+  }, [runUserSearch, username])
 
   function submitUserSearch(event) {
     event.preventDefault()
@@ -152,12 +152,25 @@ export default function Search() {
   const [stories, setStories] = useState([])
   const [status, setStatus] = useState('loading')
   const [error, setError] = useState('')
+  const storyRequestId = useRef(0)
+  const selectedTagIds = useRef([])
 
   useEffect(() => {
+    const currentRequest = ++storyRequestId.current
     let active = true
-    searchStories()
-      .then((loaded) => { if (active) { setStories(loaded); setStatus('ready') } })
-      .catch(() => { if (active) { setError(t('search.storyLoadError')); setStatus('error') } })
+    searchStories(selectedTagIds.current)
+      .then((loaded) => {
+        if (!active || currentRequest !== storyRequestId.current) return
+        setStories(loaded)
+        setError('')
+        setStatus('ready')
+      })
+      .catch(() => {
+        if (!active || currentRequest !== storyRequestId.current) return
+        setStories([])
+        setError(t('search.storyLoadError'))
+        setStatus('error')
+      })
     return () => { active = false }
   }, [t])
 
@@ -171,14 +184,19 @@ export default function Search() {
       })
   }, [stories, term, sortOrder])
 
-  async function runSearch(selectedTagIds) {
-    setTagIds(selectedTagIds)
+  async function runSearch(nextTagIds) {
+    const currentRequest = ++storyRequestId.current
+    selectedTagIds.current = nextTagIds
+    setTagIds(nextTagIds)
     setStatus('loading')
     setError('')
     try {
-      setStories(await searchStories(selectedTagIds))
+      const loaded = await searchStories(nextTagIds)
+      if (currentRequest !== storyRequestId.current) return
+      setStories(loaded)
       setStatus('ready')
     } catch (caught) {
+      if (currentRequest !== storyRequestId.current) return
       setStories([])
       setError(caught instanceof Error ? caught.message : t('search.storySearchError'))
       setStatus('error')
@@ -271,7 +289,7 @@ export default function Search() {
 
       <h3 className="mt-1 text-lg">{story.storyTitle}</h3>
 
-      <p className="mt-1 text-sm text-muted-foreground">{t('collaboratingStories.by')}{story.author
+      <p className="mt-1 text-sm text-muted-foreground">{t('collaboratingStories.by')}{' '}{story.author
           ? <Link
               to={`/profile/${encodeURIComponent(story.author)}`}
               className="hover:text-foreground"

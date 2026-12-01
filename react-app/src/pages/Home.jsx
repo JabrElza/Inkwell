@@ -124,7 +124,7 @@ export default function Home() {
             </Link>
             <div className="flex min-w-0 flex-col items-start">
               <h2 className="w-full min-w-0 break-words [overflow-wrap:anywhere] text-xl leading-tight">{story.storyTitle}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">{t('collaboratingStories.by')}{story.author
+              <p className="mt-1 text-sm text-muted-foreground">{t('collaboratingStories.by')}{' '}{story.author
                 ? <Link to={`/profile/${encodeURIComponent(story.author)}`} className="hover:text-foreground">{story.author}</Link>
                 : t('common.unknownAuthor')}
               </p>
@@ -141,14 +141,14 @@ export default function Home() {
                 </div>
               )}
               <div className="mt-3 flex flex-wrap items-center gap-2">
-  <Link
-    to={`/story/${story.storyId}`}
-    state={{ returnTo: '/home', feedKey: 'home' }}
-    onClick={() => saveScrollForStory(story.storyId)}
-    className="inline-flex rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-  >{t('home.read')}</Link>
-  <BookmarkButton storyId={story.storyId} />
-</div>
+                <Link
+                  to={`/story/${story.storyId}`}
+                  state={{ returnTo: '/home', feedKey: 'home' }}
+                  onClick={() => saveScrollForStory(story.storyId)}
+                  className="inline-flex rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >{t('home.read')}</Link>
+                <BookmarkButton storyId={story.storyId} />
+              </div>
             </div>
           </article>
         ))}

@@ -16,7 +16,10 @@ export default function CollaboratingStories() {
         if (!response.ok || !data?.success) throw new Error(data?.error || t('collaboratingStories.loadError'));
         if (!Array.isArray(data.stories) || data.stories.some(s => !s.storyId || typeof s.storyTitle !== 'string'))
           throw new Error(t('collaboratingStories.invalidResponse'));
-        if (!cancelled) setStories([...new Map(data.stories.map(s => [s.storyId,s])).values()]);
+        if (!cancelled) {
+          setStories([...new Map(data.stories.map(s => [s.storyId,s])).values()]);
+          setError('');
+        }
       } catch(e) { if (!cancelled) setError(e.message); }
       finally { if (!cancelled) setLoading(false); }
     })();
@@ -37,7 +40,7 @@ export default function CollaboratingStories() {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h3 className="truncate text-lg font-semibold" style={{ fontFamily: 'Fraunces, serif' }}>{story.storyTitle}</h3>
-              <p className="mt-1 text-xs" style={{ color: 'var(--muted-foreground)' }}>{t('collaboratingStories.by')}{story.creatorUsername}</p>
+              <p className="mt-1 text-xs" style={{ color: 'var(--muted-foreground)' }}>{t('collaboratingStories.by')}{' '}{story.creatorUsername}</p>
               <p className="mt-1 text-xs" style={{ color: 'var(--muted-foreground)' }}>
                 {Array.isArray(story.genres) && story.genres.length > 0 ? story.genres.join(', ') : story.genre}
               </p>

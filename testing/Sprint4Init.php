@@ -292,11 +292,17 @@ try {
         'profileviewtest' => ['profilepass', 'profileviewtest@gmail.com', 'Profile', 'Viewer'],
         'DrMagnus' => ['RisenFromSlumber', 'MagnusHirschfeld@necromancy.edu', 'Magnus', 'Hirschfeld'],
         'uncreativeusername' => ['YOUSHALLPASS', 'hburgher@cook.in', 'Hamm', 'Burgher'],
+        'Sprint3Burger' => ['Sprint3Pass', 'Sprint3Burger@piz.za', 'Sprint3', 'Burger'],
     ];
     $uuids = [];
     foreach ($users as $username => $data) {
         $uuids[$username] = createTestUser($database, $username, $data[0], $data[1], $data[2], $data[3]);
     }
+
+    $database->prepare(
+        'UPDATE users SET language = \'en-US\' WHERE uuid = :uuid'
+    )->execute([':uuid' => $uuids['uncreativeusername']]);
+
     [$followingTestUuid, $noFollowersTestUuid, $followedAuthorUuid, $unfollowedAuthorUuid, $userAUuid, $userBUuid, $userCUuid, $userDUuid, $libraryTestUuid, $profileViewerUuid]
         = array_values($uuids);
 
@@ -314,6 +320,7 @@ try {
         'profileviewtest' => 'Profile viewing test account.',
         'DrMagnus' => 'Language feature test account.',
         'uncreativeusername' => 'Language feature test account.',
+        'Sprint3Burger' => 'Sprint 3 regression test account.',
     ];
     foreach ($users as $username => $_) {
         createProfile($database, $uuids[$username], $profiles[$username]);
@@ -420,6 +427,7 @@ try {
             'profileviewtest' => ['email' => 'profileviewtest@gmail.com', 'password' => 'profilepass', 'username' => 'profileviewtest'],
             'DrMagnus' => ['email' => 'MagnusHirschfeld@necromancy.edu', 'password' => 'RisenFromSlumber', 'username' => 'DrMagnus'],
             'uncreativeusername' => ['email' => 'hburgher@cook.in', 'password' => 'YOUSHALLPASS', 'username' => 'uncreativeusername'],
+            'Sprint3Burger' => ['email' => 'Sprint3Burger@piz.za', 'password' => 'Sprint3Pass', 'username' => 'Sprint3Burger'],
         ],
     ]);
 } catch (Throwable $exception) {
