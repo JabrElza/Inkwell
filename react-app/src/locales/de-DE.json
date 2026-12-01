@@ -708,7 +708,10 @@
     "annotationsCouldNotBeLoaded": "Anmerkungen konnten nicht geladen werden.",
     "emptyError": "Annotation kann nicht leer sein. Bitte schreiben Sie etwas vor dem Posten.",
     "tooLong": "Annotation muss {{count}} Zeichen oder weniger sein.",
-    "postError": "Keine Anmerkung posten können"
+    "postError": "Keine Anmerkung posten können",
+    "confirmDelete": "Diese Anmerkung löschen?",
+    "deleteError": "Anmerkung konnte nicht gelöscht werden",
+    "deleteBy": "Anmerkung von {{username}} löschen"
   },
   "authShell": {
     "rememberYourPassword": "Erinnern Sie sich an Ihr Passwort?"

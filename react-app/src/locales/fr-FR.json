@@ -708,7 +708,10 @@
     "annotationsCouldNotBeLoaded": "Les annotations ne pouvaient pas être chargées.",
     "emptyError": "L'annotation ne peut pas être vide. Veuillez écrire quelque chose avant de poster.",
     "tooLong": "L'annotation doit être de caractères {{count}} ou moins.",
-    "postError": "Impossible d'afficher l'annotation"
+    "postError": "Impossible d'afficher l'annotation",
+    "confirmDelete": "Supprimer cette annotation ?",
+    "deleteError": "Impossible de supprimer cette annotation",
+    "deleteBy": "Supprimer l’annotation de {{username}}"
   },
   "authShell": {
     "rememberYourPassword": "Tu te souviens de ton mot de passe ?"
