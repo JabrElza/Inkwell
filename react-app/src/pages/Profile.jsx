@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { getFollowStatus, getProfile, setFollowing, setProfileHidden, updateProfile, uploadProfilePicture, profilePictureTypes } from '../lib/profileRepository.js'
+import { getFollowStatus, getProfile, setFollowing, setProfileHidden, updateProfile, uploadProfilePicture, profilePictureTypes, profilePictureMaxBytes } from '../lib/profileRepository.js'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
 import AchievementBadges from '../components/AchievementBadges.jsx'
@@ -251,6 +251,9 @@ export default function Profile() {
       if (pictureFile && !profilePictureTypes.includes(pictureFile.type)) {
         throw new Error('The profile picture must be an image file (.png or .jpg).')
       }
+      if (pictureFile && pictureFile.size > profilePictureMaxBytes) {
+        throw new Error('Profile picture must be 2 MB or smaller.')
+      }
       await updateProfile({ description, email, city })
       setProfile((prev) => ({ ...prev, description, email: email.trim(), city: city.trim() }))
       if (pictureFile) {
@@ -332,17 +335,31 @@ export default function Profile() {
               <input
                 id="profile-picture"
                 type="file"
+                accept="image/png,image/jpeg"
+                aria-describedby="profile-picture-help"
                 className="peer sr-only"
-                onChange={(e) => setPictureFile(e.target.files?.[0] ?? null)}
+                onChange={(e) => {
+                  const selected = e.target.files?.[0] ?? null
+                  if (selected && selected.size > profilePictureMaxBytes) {
+                    setPictureFile(null)
+                    setSaveError('Profile picture must be 2 MB or smaller.')
+                    e.target.value = ''
+                    return
+                  }
+                  setPictureFile(selected)
+                  setSaveError('')
+                }}
               />
               <label
                 htmlFor="profile-picture"
                 className="cursor-pointer rounded-xl border border-border px-4 py-2 text-sm font-semibold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary"
               >
-                Upload profile picture
+                Upload photo (max 2 MB)
               </label>
               <span className="text-sm text-muted-foreground">{pictureFile ? pictureFile.name : 'No file chosen'}</span>
             </div>
+            <p id="profile-picture-help" className="text-sm text-muted-foreground">JPG or PNG only. Maximum file size: 2 MB.</p>
+            {saveError.startsWith('Profile picture') && <p className="text-sm text-red-600" role="alert">{saveError}</p>}
           </div>
           <div className="space-y-1">
             <label htmlFor="profile-email" className="text-sm font-semibold text-muted-foreground">Email</label>
@@ -372,7 +389,7 @@ export default function Profile() {
               className="w-full rounded-xl border border-border p-3 text-sm outline-none" />
             <p className="text-xs text-muted-foreground">Your city is used to find published stories from local authors.</p>
           </div>
-          {saveError && <p className="text-sm text-red-600" role="alert">{saveError}</p>}
+          {saveError && !saveError.startsWith('Profile picture') && <p className="text-sm text-red-600" role="alert">{saveError}</p>}
           <div className="flex gap-2">
             <button
               type="button"

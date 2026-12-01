@@ -109,6 +109,14 @@ try {
         $earnedBadges[] = 'five_chapters';
     }
 
+    $statement = $database->prepare(
+        "SELECT COUNT(*) FROM chapters c
+         JOIN stories s ON s.storyId = c.storyId
+         WHERE s.createdBy = :uuid AND s.status = 'published' AND c.status = 'published'"
+    );
+    $statement->execute([':uuid' => $profileUser['uuid']]);
+    $publicChapterCount = (int)$statement->fetchColumn();
+
     if ($database->query("SHOW TABLES LIKE 'comments'")->fetchColumn() !== false) {
         $statement = $database->prepare(
             'SELECT COUNT(*) FROM comments c
@@ -150,13 +158,17 @@ try {
     sendProfileResponse([
         'success' => true,
         'username' => $profileUser['username'],
-        'email' => $profileDetails['email'],
+        'email' => $isOwner ? $profileDetails['email'] : null,
         'description' => $profileDetails['description'] ?? '',
         'city' => $isOwner ? ($profileDetails['city'] ?? '') : '',
         'hidden' => $isHidden,
         'isHidden' => $isHidden,
         'stories_authored' => $storiesAuthored,
         'earned_badges' => $earnedBadges,
+        'statistics' => [
+            'publishedStories' => $publishedStoryCount,
+            'publishedChapters' => $publicChapterCount,
+        ],
         'profilePictureUrl' => profilePictureUrl($database, $profileUser['uuid']),
     ]);
 } catch (Throwable $exception) {
