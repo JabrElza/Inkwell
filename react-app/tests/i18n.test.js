@@ -3,6 +3,7 @@ import i18n from '../src/i18n/index.js'
 import { resolveLocale } from '../src/i18n/resolveLocale.js'
 import { DEFAULT_LOCALE, resources, SUPPORTED_LOCALES } from '../src/locales/index.js'
 import { setLanguage } from '../src/lib/api.js'
+import { genreLabel, localizedGenreOptions } from '../src/lib/tagRepository.js'
 
 function keyPaths(value, prefix = '') {
   return Object.entries(value).flatMap(([key, child]) => {
@@ -75,6 +76,35 @@ describe('locale catalogs', () => {
   ])('loads the %s catalog', async (locale, languageLabel) => {
     await i18n.changeLanguage(locale)
     expect(i18n.t('common.language')).toBe(languageLabel)
+  })
+
+  it.each([
+    ['de-DE', 'Statistiken', 'Veröffentlichte Geschichten', 'Verdiente Abzeichen'],
+    ['fr-FR', 'Statistiques', 'Histoires publiées', 'Badges obtenus'],
+    ['pt-BR', 'Estatísticas', 'Histórias publicadas', 'Distintivos conquistados'],
+    ['pt-PT', 'Estatísticas', 'Histórias publicadas', 'Distintivos conquistados'],
+  ])('localizes profile statistics for %s', async (locale, title, stories, badges) => {
+    await i18n.changeLanguage(locale)
+    expect(i18n.t('profile.statisticsTitle')).toBe(title)
+    expect(i18n.t('profile.publishedStories')).toBe(stories)
+    expect(i18n.t('profile.badgesEarned')).toBe(badges)
+  })
+
+  it.each([
+    ['de-DE', 'Science-Fiction', 'Historischer Roman'],
+    ['fr-FR', 'Science-fiction', 'Fiction historique'],
+    ['pt-BR', 'Ficção científica', 'Ficção histórica'],
+    ['pt-PT', 'Ficção científica', 'Ficção histórica'],
+  ])('localizes stored genre names for %s', async (locale, scienceFiction, historicalFiction) => {
+    await i18n.changeLanguage(locale)
+    expect(genreLabel('Science Fiction', i18n.t)).toBe(scienceFiction)
+    expect(genreLabel('historical_fiction', i18n.t)).toBe(historicalFiction)
+  })
+
+  it('sorts genre options by their localized labels', async () => {
+    await i18n.changeLanguage('de-DE')
+    const labels = localizedGenreOptions(i18n.t).map(({ label }) => label)
+    expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b)))
   })
 
   it('keeps interpolation variables in every catalog', () => {

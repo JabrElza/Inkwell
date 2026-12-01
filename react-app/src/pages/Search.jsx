@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { searchStories } from '../lib/storyRepository.js'
-import { requiredTagOptions, storyGenres } from '../lib/tagRepository.js'
+import { genreLabel, localizedGenreOptions, storyGenres } from '../lib/tagRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
 import BookmarkButton from '../components/BookmarkButton.jsx'
 import { useTranslation } from 'react-i18next'
@@ -179,10 +179,10 @@ export default function Search() {
     return stories
       .filter((story) => !needle || `${story.storyTitle ?? ''} ${story.author ?? ''}`.toLocaleLowerCase().includes(needle))
       .sort((a, b) => {
-        const comparison = (storyGenres(a)[0] || '').localeCompare(storyGenres(b)[0] || '')
+        const comparison = genreLabel(storyGenres(a)[0] || '', t).localeCompare(genreLabel(storyGenres(b)[0] || '', t))
         return sortOrder === 'genre-desc' ? -comparison : comparison
       })
-  }, [stories, term, sortOrder])
+  }, [stories, term, sortOrder, t])
 
   async function runSearch(nextTagIds) {
     const currentRequest = ++storyRequestId.current
@@ -236,7 +236,7 @@ export default function Search() {
       <div className="mt-5" aria-label={t('search.filterStoriesByGenre')}>
         <p className="mb-2 text-sm font-medium">{t('search.genre')}</p>
         <div className="flex flex-wrap gap-2">
-          {[{ id: '', name: 'All genres' }, ...requiredTagOptions].map((tag) => (
+          {[{ id: '', label: t('search.allGenres') }, ...localizedGenreOptions(t)].map((tag) => (
             <button
               key={tag.id}
               type="button"
@@ -244,7 +244,7 @@ export default function Search() {
               aria-pressed={tag.id ? tagIds.includes(tag.id) : tagIds.length === 0}
               className={`rounded-md border px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${(tag.id ? tagIds.includes(tag.id) : tagIds.length === 0) ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground'}`}
             >
-              {tag.id ? tag.name : t('search.allGenres')}
+              {tag.label}
             </button>
           ))}
         </div>
@@ -282,7 +282,7 @@ export default function Search() {
             key={genre}
             className="rounded-md bg-secondary px-2 py-1 text-xs text-secondary-foreground"
           >
-            {genre}
+            {genreLabel(genre, t)}
           </span>
         ))}
       </div>

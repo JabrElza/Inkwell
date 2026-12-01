@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
 import { useFeedScrollRestoration } from '../lib/feedScroll.js'
-import { storyGenres } from '../lib/tagRepository.js'
+import { genreLabel, storyGenres } from '../lib/tagRepository.js'
 import BookmarkButton from './BookmarkButton.jsx'
 import StoryPreview from './StoryPreview.jsx'
 import { useTranslation } from 'react-i18next'
@@ -47,7 +47,7 @@ function StoryCard({ story, selected, onSelect, onRead, feedKey }) {
         <div className="mt-1 flex flex-wrap gap-1">
           {storyGenres(story).map((genre) => (
             <span key={genre} className="rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
-              {genre}
+              {genreLabel(genre, t)}
             </span>
           ))}
         </div>

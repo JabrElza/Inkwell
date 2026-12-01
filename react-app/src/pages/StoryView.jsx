@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getChapter, getStory, getTableOfContents } from '../lib/storyRepository.js'
 import placeholderCover from '../assets/story-cover-placeholder.svg'
-import { storyGenres } from '../lib/tagRepository.js'
+import { genreLabel, storyGenres } from '../lib/tagRepository.js'
 import CommentSection from '../components/CommentSection.jsx'
 import AnnotatedChapter from '../components/AnnotatedChapter.jsx'
 import { getStoryRating, submitStoryRating } from '../lib/ratingRepository.js'
@@ -801,7 +801,7 @@ export default function StoryView() {
                   ? <Link to={`/profile/${encodeURIComponent(story.author)}`} className="hover:text-foreground">{story.author}</Link>
                   : t('common.unknownAuthor')}
               </p>
-              <div className="mt-2 flex flex-wrap gap-1">{storyGenres(story).map(genre => <span key={genre} className="rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">{genre}</span>)}</div>
+              <div className="mt-2 flex flex-wrap gap-1">{storyGenres(story).map(genre => <span key={genre} className="rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">{genreLabel(genre, t)}</span>)}</div>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">{story.description?.trim() || t('common.notAvailable')}</p>
               <p
   className="mt-2 text-sm"

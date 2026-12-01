@@ -33,3 +33,15 @@ export function storyGenres(story) {
 export function tagName(tagId) {
   return requiredTagOptions.find((option) => option.id === tagId)?.name ?? tagId
 }
+
+export function genreLabel(genre, translate) {
+  const option = requiredTagOptions.find(({ id, name }) => id === genre || name === genre)
+  if (!option) return genre
+  return translate(`genres.${option.id}`, { defaultValue: option.name })
+}
+
+export function localizedGenreOptions(translate) {
+  return requiredTagOptions
+    .map((option) => ({ ...option, label: genreLabel(option.id, translate) }))
+    .sort((a, b) => a.label.localeCompare(b.label))
+}
