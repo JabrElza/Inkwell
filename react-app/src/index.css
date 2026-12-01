@@ -194,3 +194,47 @@ select {
   .aha-toast { animation: aha-toast-in 250ms ease-out both; }
   .aha-toast-out { animation: aha-toast-out 250ms ease-in both; }
 }
+
+/* Holiday palettes layer over the existing light/dark preference. */
+:root[data-holiday-theme='thanksgiving'] {
+  --background: #fff8ef; --foreground: #41291c; --card: #ffedd5;
+  --card-foreground: #41291c; --primary: #9a3412; --primary-foreground: #fff;
+  --secondary: #f5d49b; --secondary-foreground: #41291c; --muted: #f9e5cd;
+  --muted-foreground: #74513a; --border: #dfb88b;
+  --surface-purple: #f5d49b; --surface-yellow: #ffedd5;
+}
+:root[data-holiday-theme='christmas'] {
+  --background: #f5faf5; --foreground: #17382b; --card: #e5f2e6;
+  --card-foreground: #17382b; --primary: #a51e35; --primary-foreground: #fff;
+  --secondary: #c8e3ce; --secondary-foreground: #17382b; --muted: #edf5eb;
+  --muted-foreground: #456653; --border: #aacbb2;
+  --surface-purple: #c8e3ce; --surface-yellow: #e5f2e6;
+}
+:root[data-holiday-theme='new_years'] {
+  --background: #f8f7ff; --foreground: #24213e; --card: #eeebfa;
+  --card-foreground: #24213e; --primary: #65419a; --primary-foreground: #fff;
+  --secondary: #f3df9c; --secondary-foreground: #382c13; --muted: #e8e4f3;
+  --muted-foreground: #5e5676; --border: #c9bfdf;
+  --surface-purple: #e0d5f6; --surface-yellow: #f3df9c;
+}
+:root[data-theme='dark'][data-holiday-theme='thanksgiving'] {
+  --background: #251b17; --foreground: #fff0dc; --card: #38271e;
+  --card-foreground: #fff0dc; --primary: #f4ad61; --primary-foreground: #301a0b;
+  --secondary: #604126; --secondary-foreground: #fff0dc; --muted: #34251d;
+  --muted-foreground: #e1c3a5; --border: #78563e;
+  --surface-purple: #604126; --surface-yellow: #38271e;
+}
+:root[data-theme='dark'][data-holiday-theme='christmas'] {
+  --background: #14251e; --foreground: #f0fff3; --card: #20392c;
+  --card-foreground: #f0fff3; --primary: #f49aa4; --primary-foreground: #49101b;
+  --secondary: #36583e; --secondary-foreground: #f0fff3; --muted: #263e30;
+  --muted-foreground: #c0d9c6; --border: #50735b;
+  --surface-purple: #36583e; --surface-yellow: #20392c;
+}
+:root[data-theme='dark'][data-holiday-theme='new_years'] {
+  --background: #1c192e; --foreground: #f9f4ff; --card: #302942;
+  --card-foreground: #f9f4ff; --primary: #f2d17c; --primary-foreground: #30230b;
+  --secondary: #51436c; --secondary-foreground: #f9f4ff; --muted: #383049;
+  --muted-foreground: #d0c5e3; --border: #67577e;
+  --surface-purple: #51436c; --surface-yellow: #302942;
+}
