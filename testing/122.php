@@ -52,6 +52,36 @@ final class LanguageTestRunner extends TestRunner
         }
     }
 
+    public function initializeDrMagnus(): void
+    {
+        $this->database = getDatabaseConnection();
+        $this->client->clearCookies();
+
+        $raw = $this->client->request('GET', $this->testing . '119.php');
+        $response = json_decode($raw, true);
+        $this->check(
+            'GET 119.php initialization',
+            true,
+            is_array($response) ? ($response['success'] ?? null) : null
+        );
+        if (!is_array($response) || ($response['success'] ?? null) !== true) {
+            throw new RuntimeException('DrMagnus fixture initialization failed');
+        }
+
+        $user = $response['user'] ?? null;
+        foreach ([
+            'username' => 'DrMagnus',
+            'email' => 'MagnusHirschfeld@necromancy.edu',
+            'language' => 'de-DE',
+        ] as $field => $expected) {
+            $this->check(
+                'Initialized DrMagnus ' . $field,
+                $expected,
+                is_array($user) ? ($user[$field] ?? null) : null
+            );
+        }
+    }
+
     public function request(
         string $method,
         string $endpoint,
@@ -86,6 +116,24 @@ final class LanguageTestRunner extends TestRunner
         $query = $this->database->prepare('SELECT language FROM users WHERE username = :username AND email = :email');
         $query->execute([':username' => $this->username, ':email' => $this->email]);
         $this->check('Stored language', $expected, $query->fetchColumn());
+    }
+
+    public function expectDrMagnusLanguage(string $expected): void
+    {
+        $response = $this->request('GET', 'Session.php');
+        $this->check('GET Session.php success', 'true', $response['success'] ?? null);
+        $this->check('GET Session.php guest', 'false', $response['guest'] ?? null);
+        $this->check('GET Session.php username', 'DrMagnus', $response['username'] ?? null);
+        $this->check('GET Session.php language', $expected, $response['language'] ?? null);
+
+        $query = $this->database->prepare(
+            'SELECT language FROM users WHERE username = :username AND email = :email'
+        );
+        $query->execute([
+            ':username' => 'DrMagnus',
+            ':email' => 'MagnusHirschfeld@necromancy.edu',
+        ]);
+        $this->check('Stored DrMagnus language', $expected, $query->fetchColumn());
     }
 
     public function signInAgain(): void
@@ -190,6 +238,28 @@ $results[] = runTest('Signed-in user changes language to fr-FR', static function
         $test->check('POST SetLanguage.php success', 'true', $response['success'] ?? null);
         $test->expectLanguage('fr-FR');
     });
+}, new LanguageTestRunner($client, $backend, $testing), $client);
+
+$results[] = runTest('DrMagnus fixture, sign-in, and language change', static function (LanguageTestRunner $test): void {
+    $test->initializeDrMagnus();
+
+    $login = $test->request('POST', 'SignIn.php', [
+        'email' => 'MagnusHirschfeld@necromancy.edu',
+        'password' => 'RisenFromSlumber',
+    ], [], true);
+    $test->check('POST SignIn.php DrMagnus login', 'true', $login['success'] ?? null);
+    $test->expectDrMagnusLanguage('de-DE');
+
+    $response = $test->request(
+        'POST',
+        'SetLanguage.php',
+        ['language' => 'fr-FR'],
+        [],
+        true
+    );
+    $test->check('POST SetLanguage.php DrMagnus success', 'true', $response['success'] ?? null);
+    $test->check('POST SetLanguage.php DrMagnus language', 'fr-FR', $response['language'] ?? null);
+    $test->expectDrMagnusLanguage('fr-FR');
 }, new LanguageTestRunner($client, $backend, $testing), $client);
 
 $results[] = runTest('Save, reject and retain language preferences', static function (LanguageTestRunner $test): void {
