@@ -33,7 +33,7 @@ function createTestUser(PDO $database,
         $database->prepare(
             'UPDATE users
              SET email = :email, username = :username, password = :password,
-                 firstName = :firstName, lastName = :lastName
+                 firstName = :firstName, lastName = :lastName, language = \'en-US\'
              WHERE uuid = :uuid'
         )->execute([
             ':uuid' => $existingUuid,
@@ -54,8 +54,8 @@ function createTestUser(PDO $database,
 
     // inserts user into DB
     $database->prepare(
-        'INSERT INTO users (uuid, email, username, password, firstName, lastName)
-         VALUES (:uuid, :email, :username, :password, :firstName, :lastName)'
+        'INSERT INTO users (uuid, email, username, password, firstName, lastName, language)
+         VALUES (:uuid, :email, :username, :password, :firstName, :lastName, \'en-US\')'
     )->execute([
         ':uuid' => $uuid,
         ':email' => $email,
@@ -265,6 +265,15 @@ try {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
     );
 
+    $stage = 'adding the users language column if it does not exist';
+    $languageColumn = $database->query("SHOW COLUMNS FROM users LIKE 'language'")->fetch();
+    if ($languageColumn === false) {
+        $database->exec(
+            "ALTER TABLE users
+             ADD COLUMN language VARCHAR(35) NOT NULL DEFAULT 'en-US'"
+        );
+    }
+
     $stage = 'starting the transaction';
     $database->beginTransaction();
 
@@ -280,6 +289,8 @@ try {
         'D' => ['papasoso', 'd@d.d', 'Dara', 'Durga Devi'],
         'librarytest' => ['librarypass', 'librarytest@gmail.com', 'Library', 'Tester'],
         'profileviewtest' => ['profilepass', 'profileviewtest@gmail.com', 'Profile', 'Viewer'],
+        'DrMagnus' => ['RisenFromSlumber', 'MagnusHirschfeld@necromancy.edu', 'Magnus', 'Hirschfeld'],
+        'uncreativeusername' => ['YOUSHALLPASS', 'hburgher@cook.in', 'Hamm', 'Burgher'],
     ];
     $uuids = [];
     foreach ($users as $username => $data) {
@@ -300,6 +311,8 @@ try {
         'D' => 'User D - published story D1 and unpublished story D2.',
         'librarytest' => 'Library feature test account.',
         'profileviewtest' => 'Profile viewing test account.',
+        'DrMagnus' => 'Language feature test account.',
+        'uncreativeusername' => 'Language feature test account.',
     ];
     foreach ($users as $username => $_) {
         createProfile($database, $uuids[$username], $profiles[$username]);
@@ -379,6 +392,8 @@ try {
             'D' => ['email' => 'd@d.d', 'password' => 'papasoso', 'username' => 'D', 'stories' => 'D1 published, D2 unpublished'],
             'librarytest' => ['email' => 'librarytest@gmail.com', 'password' => 'librarypass', 'username' => 'librarytest'],
             'profileviewtest' => ['email' => 'profileviewtest@gmail.com', 'password' => 'profilepass', 'username' => 'profileviewtest'],
+            'DrMagnus' => ['email' => 'MagnusHirschfeld@necromancy.edu', 'password' => 'RisenFromSlumber', 'username' => 'DrMagnus'],
+            'uncreativeusername' => ['email' => 'hburgher@cook.in', 'password' => 'YOUSHALLPASS', 'username' => 'uncreativeusername'],
         ],
     ]);
 } catch (Throwable $exception) {

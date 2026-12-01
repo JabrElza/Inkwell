@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/dbCredentials.php';
 require_once __DIR__ . '/Auth.php';
+require_once __DIR__ . '/Language.php';
 require_once __DIR__ . '/Response.php';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
@@ -124,9 +125,15 @@ try {
         throw new RuntimeException('Unable to hash password');
     }
 
+    $language = resolveAcceptedLanguage(
+        isset($_SERVER['HTTP_ACCEPT_LANGUAGE']) && is_string($_SERVER['HTTP_ACCEPT_LANGUAGE'])
+            ? $_SERVER['HTTP_ACCEPT_LANGUAGE']
+            : null
+    );
+
     $statement = $database->prepare(
-           'INSERT INTO users (uuid, email, username, password, firstName, lastName)
-            VALUES (:uuid, :email, :username, :password, :firstName, :lastName)'
+           'INSERT INTO users (uuid, email, username, password, firstName, lastName, language)
+            VALUES (:uuid, :email, :username, :password, :firstName, :lastName, :language)'
     );
 
     $statement->execute([
@@ -135,7 +142,8 @@ try {
         ':username' => $username,
         ':password' => $hashedPassword,
         ':firstName' => $firstName,
-        ':lastName' => $lastName
+        ':lastName' => $lastName,
+        ':language' => $language,
     ]);
 
     /*

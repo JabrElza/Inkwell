@@ -16,6 +16,7 @@ try {
 		'success : true',
 		'guest : false',
 		'username : "' . $user['username'] . '"',
+		'language : "' . ($user['language'] ?? 'en-US') . '"',
 	]);
 } catch (Throwable $exception) {
 	error_log('Session error: ' . $exception->getMessage());
