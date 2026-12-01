@@ -186,6 +186,8 @@
     "collaboratingOnAStoryBy": "Zusammenarbeit an einer Geschichte durch",
     "storyDetails": "Story Details",
     "storyTitle": "Story Title",
+    "storyLanguage": "Sprache der Geschichte",
+    "languageTaggingUnavailable": "Die Kennzeichnung der Sprache wird noch nicht unterstützt.",
     "storyDescription": "Geschichte Beschreibung",
     "tags": "Tags:",
     "addTag": "+ Tag hinzufügen",

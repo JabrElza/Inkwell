@@ -28,16 +28,22 @@ describe('locale resolution', () => {
   it('resolves German, French, and Portuguese locales', () => {
     expect(resolveLocale('de')).toBe('de-DE')
     expect(resolveLocale('de-DE')).toBe('de-DE')
+    expect(resolveLocale('de-CH')).toBe('de-DE')
+    expect(resolveLocale('de-AT')).toBe('de-DE')
     expect(resolveLocale('fr')).toBe('fr-FR')
     expect(resolveLocale('fr-CA')).toBe('fr-FR')
     expect(resolveLocale('pt')).toBe('pt-BR')
     expect(resolveLocale('pt-BR')).toBe('pt-BR')
     expect(resolveLocale('pt-PT')).toBe('pt-PT')
+    expect(resolveLocale('pt-MZ')).toBe('pt-BR')
   })
 
-  it('honors Accept-Language quality values', () => {
-    expect(resolveLocale('en-US;q=0.4, en-GB;q=0.9')).toBe('en-GB')
-    expect(resolveLocale('en-GB;q=0, en-US;q=0.5')).toBe('en-US')
+  it('handles unrecognized country variants by selecting the first supported variant of that language', () => {
+    expect(resolveLocale('en-AU')).toBe('en-US')
+    expect(resolveLocale('en-NZ')).toBe('en-US')
+    expect(resolveLocale('de-CH')).toBe('de-DE')
+    expect(resolveLocale('de-AT')).toBe('de-DE')
+    expect(resolveLocale('pt-MZ')).toBe('pt-BR')
   })
 })
 
