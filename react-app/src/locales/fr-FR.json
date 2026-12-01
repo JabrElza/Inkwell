@@ -17,7 +17,9 @@
     "notAvailable": "N/A",
     "home": "Sommaire",
     "draft": "Projet",
-    "published": "Publié"
+    "published": "Publié",
+    "yes": "Oui",
+    "no": "Non"
   },
   "navigation": {
     "feed": "Aliments pour animaux",
@@ -44,6 +46,7 @@
     "privacy": "Confidentialité",
     "signIn": "Connectez-vous",
     "createAccount": "Créer un compte",
+    "languageSuggestion": "Cette page est dans une autre langue. Passer en {{language}} ?",
     "tagline": "Auteurs aidant les auteurs — depuis 2024",
     "heroTitle": "Vos histoires méritent d'être lues.",
     "heroBody": "Inkwell est une plateforme où les auteurs publient, collaborent et grandissent — et où la lecture et la révision du travail de vos pairs mettent vos propres histoires devant plus de lecteurs.",

@@ -17,7 +17,9 @@
     "notAvailable": "N/A",
     "home": "Zuhause",
     "draft": "Entwurf",
-    "published": "Veröffentlicht"
+    "published": "Veröffentlicht",
+    "yes": "Ja",
+    "no": "Nein"
   },
   "navigation": {
     "feed": "Futtermittel",
@@ -44,6 +46,7 @@
     "privacy": "Datenschutz",
     "signIn": "Zeichen",
     "createAccount": "Konto erstellen",
+    "languageSuggestion": "Diese Seite ist in einer anderen Sprache. Zu {{language}} wechseln?",
     "tagline": "Autoren helfen Autoren - seit 2024",
     "heroTitle": "Ihre Geschichten verdienen es, gelesen zu werden.",
     "heroBody": "Inkwell ist eine Plattform, auf der Autoren veröffentlichen, zusammenarbeiten und wachsen - und auf der das Lesen und Überprüfen der Arbeit Ihrer Kollegen Ihre eigenen Geschichten vor mehr Leser stellt.",

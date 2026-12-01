@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test tests/statistics.test.mjs && vitest run tests/i18n.test.js"
+    "test": "node --test tests/statistics.test.mjs && vitest run tests/i18n.test.js tests/locale-context.test.jsx"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

@@ -1,5 +1,18 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { useLocale } from '../i18n/useLocale.js'
+import { LANGUAGE_OPTIONS } from '../locales/index.js'
+
+const languageSuggestionDismissedKey = 'inkwell-language-suggestion-dismissed'
+
+function wasLanguageSuggestionDismissed() {
+  try {
+    return sessionStorage.getItem(languageSuggestionDismissedKey) === 'true'
+  } catch {
+    return false
+  }
+}
 
 const STATS = [
   { value: '142K+', labelKey: 'landing.stats.stories' },
@@ -28,7 +41,27 @@ const FEATURES = [
 ]
 
 export default function Landing() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const { language, browserLanguage, hasStoredLanguage, setGuestLanguage } = useLocale()
+  const [suggestionDismissed, setSuggestionDismissed] = useState(wasLanguageSuggestionDismissed)
+  const showLanguageSuggestion =
+    hasStoredLanguage && language !== browserLanguage && !suggestionDismissed
+  const browserLanguageLabel =
+    LANGUAGE_OPTIONS.find(({ value }) => value === browserLanguage)?.label || browserLanguage
+
+  async function acceptBrowserLanguage() {
+    await setGuestLanguage(browserLanguage)
+    setSuggestionDismissed(true)
+  }
+
+  function dismissLanguageSuggestion() {
+    try {
+      sessionStorage.setItem(languageSuggestionDismissedKey, 'true')
+    } catch {
+      // The suggestion can still be dismissed for the current render.
+    }
+    setSuggestionDismissed(true)
+  }
 
   return (
     <div className="flex-1 flex flex-col bg-background">
@@ -52,6 +85,34 @@ export default function Landing() {
           </Link>
         </div>
       </header>
+      {showLanguageSuggestion && (
+        <div
+          className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b border-border bg-surface-yellow px-5 py-2.5 text-sm text-foreground"
+          role="status"
+          aria-live="polite"
+        >
+          <span>
+            {i18n.t('landing.languageSuggestion', {
+              lng: browserLanguage,
+              language: browserLanguageLabel,
+            })}
+          </span>
+          <button
+            type="button"
+            onClick={acceptBrowserLanguage}
+            className="rounded-md bg-foreground px-3 py-1 font-semibold text-background hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+          >
+            {i18n.t('common.yes', { lng: browserLanguage })}
+          </button>
+          <button
+            type="button"
+            onClick={dismissLanguageSuggestion}
+            className="rounded-md px-2 py-1 font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+          >
+            {i18n.t('common.no', { lng: browserLanguage })}
+          </button>
+        </div>
+      )}
 
       <section className="flex flex-col items-center gap-6 text-center px-6 py-20 bg-surface-purple">
         <div className="inline-flex rounded-lg bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground">

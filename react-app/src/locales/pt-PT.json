@@ -17,7 +17,9 @@
     "notAvailable": "N/A",
     "home": "Principal",
     "draft": "Rascunho",
-    "published": "Publicado"
+    "published": "Publicado",
+    "yes": "Sim",
+    "no": "Não"
   },
   "navigation": {
     "feed": "Alimentação",
@@ -44,6 +46,7 @@
     "privacy": "Privacidade",
     "signIn": "Entrar",
     "createAccount": "Criar conta",
+    "languageSuggestion": "Esta página está num idioma diferente. Mudar para {{language}}?",
     "tagline": "Autores que ajudam autores — desde 2024",
     "heroTitle": "As tuas histórias merecem ser lidas.",
     "heroBody": "Inkwell é uma plataforma onde os autores publicam, colaboram e crescem — e onde ler e revisar o trabalho de seus pares coloca suas próprias histórias na frente de mais leitores.",
