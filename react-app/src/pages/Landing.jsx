@@ -5,13 +5,6 @@ import { useLocale } from '../i18n/useLocale.js'
 import { LANGUAGE_OPTIONS } from '../locales/index.js'
 
 
-const STATS = [
-  { value: '142K+', labelKey: 'landing.stats.stories' },
-  { value: '38K', labelKey: 'landing.stats.authors' },
-  { value: '890K+', labelKey: 'landing.stats.reviews' },
-  { value: '97%', labelKey: 'landing.stats.improved' },
-]
-
 const FEATURES = [
   {
     titleKey: 'landing.features.writeTitle',
@@ -123,15 +116,6 @@ export default function Landing() {
           </Link>
         </div>
         <p className="text-xs text-muted-foreground">{t('landing.freeMessage')}</p>
-      </section>
-
-      <section className="grid grid-cols-2 sm:grid-cols-4 gap-8 max-w-4xl mx-auto w-full text-center px-6 py-10 bg-surface-yellow border-b border-border">
-        {STATS.map(({ value, labelKey }) => (
-          <div key={labelKey}>
-            <div className="font-serif text-3xl font-bold">{value}</div>
-            <div className="text-xs mt-1 text-muted-foreground">{t(labelKey)}</div>
-          </div>
-        ))}
       </section>
 
       <section className="flex flex-col items-center gap-10 px-6 py-16 bg-surface-purple">

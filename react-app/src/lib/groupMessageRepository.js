@@ -1,8 +1,6 @@
-// Set this to the same directory used by messageRepository.js before deploying.
-// Example: VITE_MESSAGE_API_BASE=/CSE442/2026-Fall/cse-442e/backend/
-const configuredBase = import.meta.env.DEV
-  ? '/backend/'
-  : '/CSE442/2026-Fall/cse-442e/backend/'
+// Leave this unset to use the backend folder next to the app.
+// Example: VITE_MESSAGE_API_BASE=/inkwell/backend/
+const configuredBase = import.meta.env.VITE_MESSAGE_API_BASE
 
 function endpoint(filename, query) {
   const base = configuredBase

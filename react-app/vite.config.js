@@ -4,20 +4,14 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  // relative base so built asset URLs work when deployed under any subpath (e.g. /CSE442/2026-Fall/cse-442e/)
+  // relative base so built asset URLs work when deployed under any subpath
   base: './',
   plugins: [react(), tailwindcss()],
   server: {
-    // Forward backend/*.php calls from `npm run dev` to the PHP backend (and its database) on aptitude.
+    // Forward backend/*.php calls from `npm run dev` to the PHP backend running in Docker.
     proxy: {
-      '/backend': {
-        target: 'https://aptitude.cse.buffalo.edu',
-        changeOrigin: true,
-        secure: true,
-        rewrite: (path) => `/CSE442/2026-Fall/cse-442e${path}`,
-        cookieDomainRewrite: 'localhost',
-        cookiePathRewrite: '/',
-      },
+      '/backend': 'http://localhost:8080',
+      '/uploads': 'http://localhost:8080',
     },
   },
 })

@@ -377,29 +377,12 @@ export default function SignUp() {
       {/* Right decorative panel */}
       <div className="hidden lg:flex w-1/2 relative overflow-hidden bg-surface-yellow">
 
-        <div className="relative z-10 flex flex-col justify-between w-full p-12">
-
-          <div className="grid grid-cols-3 gap-6 text-center">
-            <div>
-              <p className="font-serif text-3xl font-bold text-foreground">{t('signUp.122k')}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{t('landing.stats.stories')}</p>
-            </div>
-
-            <div>
-              <p className="font-serif text-3xl font-bold text-foreground">{t('signUp.38k')}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{t('landing.stats.authors')}</p>
-            </div>
-
-            <div>
-              <p className="font-serif text-3xl font-bold text-foreground">{t('signUp.890k')}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{t('landing.stats.reviews')}</p>
-            </div>
-          </div>
+        <div className="relative z-10 flex flex-col justify-center w-full p-12">
 
           <div className="max-w-md space-y-4">
-            <blockquote className="font-serif text-3xl font-semibold leading-tight text-foreground">{t('signUp.inkwellChangedHowIThinkAboutFeedbackIve')}</blockquote>
+            <blockquote className="font-serif text-3xl font-semibold leading-tight text-foreground">{t('landing.heroTitle')}</blockquote>
 
-            <p className="text-sm text-muted-foreground">{t('signUp.avaSinclairAuthor')}</p>
+            <p className="text-sm text-muted-foreground">{t('landing.heroBody')}</p>
           </div>
 
         </div>

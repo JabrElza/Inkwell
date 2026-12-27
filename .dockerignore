@@ -1,0 +1,6 @@
+.git
+**/node_modules
+react-app/dist
+testing
+uploads
+backend/config.local.php

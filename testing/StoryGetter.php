@@ -6,8 +6,8 @@ require_once __DIR__ . '/../backend/dbCredentials.php';
 
 $defaultUsernames = ['A', 'B', 'C', 'D'];
 
-// Verify request is from the correct host (aptitude.cse.buffalo.edu only)
-$allowedHost = 'aptitude.cse.buffalo.edu';
+// Verify request is from the correct host (local only)
+$allowedHost = 'localhost:8080';
 $currentHost = $_SERVER['HTTP_HOST'] ?? '';
 
 if ($currentHost !== $allowedHost) {

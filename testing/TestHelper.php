@@ -72,7 +72,7 @@ function testRequireDeveloperHost(): void
 
     http_response_code(403);
     testSetJsonHeaders();
-    echo json_encode(['success' => false, 'error' => 'Developer tests may only run locally or on aptitude']);
+    echo json_encode(['success' => false, 'error' => 'Developer tests may only run locally']);
     exit;
 }
 
@@ -81,10 +81,8 @@ function testIsDeveloperHost(string $hostHeader): bool
     $host = strtolower(trim((string)(parse_url('http://' . $hostHeader, PHP_URL_HOST) ?: ''), '[]'));
     $isLocal = in_array($host, ['localhost', '127.0.0.1', '::1'], true)
         || str_ends_with($host, '.localhost');
-    $isAptitude = $host === 'aptitude.cse.buffalo.edu'
-        || str_ends_with($host, '.aptitude.cse.buffalo.edu');
 
-    return $isLocal || $isAptitude;
+    return $isLocal;
 }
 
 function testSendResults(array $results): never

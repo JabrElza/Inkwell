@@ -57,7 +57,7 @@ try {
             . "Regards,\n"
             . "The Inkwell Team";
 
-        $headers = "From: The Inkwell Team <no-reply@aptitude.cse.buffalo.edu>\r\n"
+        $headers = "From: The Inkwell Team <no-reply@localhost>\r\n"
             . "Content-Type: text/plain; charset=utf-8";
 
         if (!mail($email, $subject, $body, $headers)) {
