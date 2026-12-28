@@ -248,6 +248,13 @@ export default function Messages() {
     }
   }
 
+  // Enter sends the message, Shift+Enter starts a new line.
+  function sendOnEnter(event) {
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    if (!event.repeat && !threadLoading && event.currentTarget.value.trim()) event.currentTarget.form.requestSubmit()
+  }
+
   async function handleSend(event) {
     event.preventDefault()
     const current = selectedRef.current
@@ -334,7 +341,7 @@ export default function Messages() {
           </div>
           <form onSubmit={handleSend} noValidate className="border-t border-border px-5 py-4">
             {sendError && <p id="thread-send-error" role="alert" className="aha-error mb-2 text-sm text-danger">{sendError}</p>}
-            <div className="flex items-end gap-3"><textarea aria-label={t('messages.writeAMessage')} aria-describedby={sendError ? 'thread-send-error' : undefined} rows={2} value={draft} disabled={sending} onChange={(event) => { setDraft(event.target.value); setSendError('') }} placeholder={t('messages.writeAMessage2')} className={`${input} min-w-0 flex-1`} /><button type="submit" disabled={sending || threadLoading} className={button}>{sending ? t('common.sending') : t('common.send')}</button></div>
+            <div className="flex items-end gap-3"><textarea aria-label={t('messages.writeAMessage')} aria-describedby={sendError ? 'thread-send-error' : undefined} rows={2} value={draft} readOnly={sending} onKeyDown={sendOnEnter} onChange={(event) => { setDraft(event.target.value); setSendError('') }} placeholder={t('messages.writeAMessage2')} className={`${input} min-w-0 flex-1`} /><button type="submit" disabled={sending || threadLoading} className={button}>{sending ? t('common.sending') : t('common.send')}</button></div>
           </form>
         </> : <div className="flex flex-1 items-center justify-center px-6 text-center"><p className="text-muted-foreground">{t('messages.selectAConversationOrClickToStartA')}</p></div>}
       </section>
@@ -360,7 +367,7 @@ export default function Messages() {
               <p className="mt-2 text-xs text-muted-foreground">{t('messages.recipientsSelected', { count: recipients.length })}</p>
             </>
             {recipientError && <p id="send-to-error" role="alert" className="aha-error mt-2 text-sm text-danger">{recipientError}</p>}
-            <div className="mt-4"><label htmlFor="group-message" className="mb-1 block text-sm font-medium">{t('messages.message')}</label><textarea id="group-message" aria-label={t('messages.message')} rows={4} disabled={starting} value={initialMessage} aria-invalid={Boolean(creationError)} aria-describedby={creationError ? 'create-group-error' : undefined} onChange={(event) => { setInitialMessage(event.target.value); setCreationError('') }} className={input} placeholder={t('messages.writeAMessage2')} /><p className="mt-1 text-xs text-muted-foreground">{Array.from(initialMessage).length}{t('messages.2000Characters')}</p>{creationError && <p id="create-group-error" role="alert" className="aha-error mt-2 text-sm text-danger">{creationError}</p>}</div>
+            <div className="mt-4"><label htmlFor="group-message" className="mb-1 block text-sm font-medium">{t('messages.message')}</label><textarea id="group-message" aria-label={t('messages.message')} rows={4} disabled={starting} value={initialMessage} aria-invalid={Boolean(creationError)} aria-describedby={creationError ? 'create-group-error' : undefined} onKeyDown={sendOnEnter} onChange={(event) => { setInitialMessage(event.target.value); setCreationError('') }} className={input} placeholder={t('messages.writeAMessage2')} /><p className="mt-1 text-xs text-muted-foreground">{Array.from(initialMessage).length}{t('messages.2000Characters')}</p>{creationError && <p id="create-group-error" role="alert" className="aha-error mt-2 text-sm text-danger">{creationError}</p>}</div>
             <button type="submit" disabled={starting} className={`${button} mt-4 w-full`}>{starting ? t('common.sending') : t('common.send')}</button>
           </form>
         </div>
